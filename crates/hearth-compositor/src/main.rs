@@ -26,6 +26,7 @@ mod service;
 mod shell_protocol;
 mod stage;
 mod state;
+mod text;
 mod windows;
 
 use std::path::PathBuf;
