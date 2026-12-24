@@ -19,6 +19,8 @@ QtObject {
     readonly property string muted: qsTr("Muted")
     readonly property string cancel: qsTr("Cancel")
     readonly property string manageStorage: qsTr("Manage storage")
+    //: Closes the on-screen keyboard, over a program.
+    readonly property string close: qsTr("Close")
     //: The name of a player who chose none: %1 is a number, from 1.
     readonly property string defaultName: qsTr("Profile %1")
     readonly property string enterName: qsTr("Enter a name")
@@ -463,6 +465,9 @@ QtObject {
         case TextEntryView.DoneKey:
             //: On the key of the on-screen keyboard that accepts the text.
             return qsTr("Done");
+        case TextEntryView.EnterKey:
+            //: On the key of the on-screen keyboard that does what Enter does in a program.
+            return qsTr("Enter");
         default:
             return "";
         }
@@ -496,6 +501,9 @@ QtObject {
             return qsTr("Caret right");
         case TextEntryView.RevealKey:
             return revealed ? qsTr("Hide password") : qsTr("Show password");
+        case TextEntryView.SideKey:
+            //: The spoken name of the key that moves the on-screen keyboard to the other side of the screen: from the bottom to the top, and back.
+            return qsTr("Move the keyboard");
         default:
             return keyWord(kind, symbols);
         }
