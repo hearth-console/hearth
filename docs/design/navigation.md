@@ -421,6 +421,7 @@ Conditions, the values of `when`: one condition or several joined by ", " (all h
 | `game-drive-away` | The game is on a drive that is not connected |
 | `disk-to-prepare` | A drive that keeps no game of this console can be erased to keep some |
 | `buttons-placed` | The game's buttons can be moved ([Buttons of a game](content.md#buttons-of-a-game)) |
+| `tab-sorted` | The library shows a tab that the player can sort and filter ([Library](experience.md#library)) |
 | `more-than-row` | The console holds more games than the recent row shows ([Home](experience.md#home)) |
 | `several-profiles` | The console has two profiles or more |
 | `profiles-full` | The console has eight profiles or more, so none can be added |
