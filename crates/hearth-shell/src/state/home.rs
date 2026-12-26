@@ -173,8 +173,10 @@ impl Home {
         self.sorting = None;
     }
 
-    /// Shows a tab of the library on its first tile.
+    /// Shows a tab of the library on its first tile, without the panel that
+    /// sorts if it does not sort that tab.
     pub fn show_tab(&mut self, tab: LibraryTab) {
+        self.sorting.take_if(|_| !tab.is_sorted());
         self.library_tab = tab;
         self.library_focus = 0;
     }

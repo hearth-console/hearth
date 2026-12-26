@@ -102,13 +102,24 @@ impl Shell {
         games
     }
 
-    /// A game removed may leave no platform to choose from.
+    /// A game removed may leave no platform to choose from. The focus of the panel leaves a
+    /// row that goes.
     pub(super) fn forget_gone_platform(&mut self) {
         let platforms = self.platforms();
         self.home
             .filter
             .platform
             .take_if(|platform| !platforms.contains(platform));
+        let rows = self.sorting_rows();
+        if let Some(focus) = &mut self.home.sorting
+            && !rows.contains(focus)
+        {
+            *focus = if rows.contains(&SortingRow::Platform(None)) {
+                SortingRow::Platform(None)
+            } else {
+                SortingRow::NeverPlayed
+            };
+        }
     }
 
     /// Whether the library has the input, with no layer over it.

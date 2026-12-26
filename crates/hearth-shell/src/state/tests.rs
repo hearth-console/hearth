@@ -1451,6 +1451,48 @@ fn a_platform_goes_with_its_last_game() -> TestResult {
 }
 
 #[test]
+fn the_panel_keeps_its_focus_when_a_drive_comes_back_without_a_platform() -> TestResult {
+    for reset in [false, true] {
+        let mut titles = (0..14).map(game).collect::<Result<Vec<_>, _>>()?;
+        titles[0].system = SystemId::Nds;
+        titles[0].place = GamesPlace::Drive(DRIVE);
+        let mut console = Console::with(opened(Library::new(titles, HashMap::new()), attended()));
+        console.open_library();
+        let platform = SortingRow::Platform(Some(SystemId::Nds));
+        console.arrange(platform);
+        if reset {
+            console.press(Action::Down);
+            console.press(Action::Down);
+            assert_eq!(console.shell.sorting(), Some(SortingRow::Reset));
+        }
+        console.connect_drive(true)?;
+        let rows = console.shell.sorting_rows();
+        assert!(!rows.contains(&platform));
+        assert_eq!(console.shell.sorting(), Some(SortingRow::NeverPlayed));
+        assert!(!console.shell.is_filtered());
+    }
+    Ok(())
+}
+
+#[test]
+fn the_panel_goes_to_all_platforms_when_the_focused_one_goes() -> TestResult {
+    let mut titles = (0..14).map(game).collect::<Result<Vec<_>, _>>()?;
+    titles[0].system = SystemId::Nds;
+    titles[0].place = GamesPlace::Drive(DRIVE);
+    titles[1].system = SystemId::Pc;
+    let mut console = Console::with(opened(Library::new(titles, HashMap::new()), attended()));
+    let order = vec![SystemId::Nds, SystemId::Gba, SystemId::Pc];
+    console.input(Input::PlatformOrder(order));
+    console.open_library();
+    let platform = SortingRow::Platform(Some(SystemId::Nds));
+    console.arrange(platform);
+    console.connect_drive(true)?;
+    assert!(!console.shell.sorting_rows().contains(&platform));
+    assert_eq!(console.shell.sorting(), Some(SortingRow::Platform(None)));
+    Ok(())
+}
+
+#[test]
 fn a_jump_goes_by_letter_by_name_and_by_page_otherwise() -> TestResult {
     let mut titles = (0..20).map(game).collect::<Result<Vec<_>, _>>()?;
     for (index, title) in titles.iter_mut().enumerate() {
