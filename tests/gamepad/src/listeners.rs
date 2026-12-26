@@ -3,6 +3,8 @@
 
 use std::fs;
 use std::io::ErrorKind;
+use std::net::{Ipv4Addr, TcpListener};
+use std::thread;
 
 use anyhow::{Context, Result, ensure};
 
@@ -15,6 +17,9 @@ const UNIX_LISTENS: u32 = 1 << 16;
 
 /// systemd-resolved, on 127.0.0.53 and 127.0.0.54, as `/proc/net` writes them.
 const RESOLVER: [&str; 2] = ["3500007F:0035", "3600007F:0035"];
+
+/// Where [`listen_for_the_console_alone`] listens.
+const CONSOLE_PORT: u16 = 8099;
 
 /// DHCP clients.
 const DHCP_PORTS: [u16; 2] = [68, 546];
@@ -44,6 +49,19 @@ pub fn ensure_none() -> Result<()> {
         found.join("\n")
     );
     println!("nothing listens on the console");
+    Ok(())
+}
+
+/// Listens on the loopback address of the console, where `tests/program` tries to come in from
+/// the network of a program.
+pub fn listen_for_the_console_alone() -> Result<()> {
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, CONSOLE_PORT))
+        .context("cannot listen on the loopback address")?;
+    thread::spawn(move || {
+        for peer in listener.incoming() {
+            println!("a peer of the loopback address: {peer:?}");
+        }
+    });
     Ok(())
 }
 

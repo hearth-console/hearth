@@ -359,6 +359,7 @@ fn drive(handheld: bool, command: Mode) -> Result<Controller> {
             let recording = read(&recording)?;
             let mut driver = Driver::start_with_drive(handheld)?;
             listeners::ensure_none()?;
+            listeners::listen_for_the_console_alone()?;
             driver.install_program()?;
             play_in_turn(&mut driver, &recording)?;
             driver

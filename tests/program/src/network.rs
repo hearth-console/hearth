@@ -13,11 +13,13 @@ use anyhow::{Context, Result, ensure};
 const SERVER: (Ipv4Addr, u16) = (Ipv4Addr::new(10, 0, 2, 100), 80);
 const GREETING: &str = "reached\n";
 
-/// The resolver of the console, which listens for the console alone.
-const CONSOLE_RESOLVER: (Ipv4Addr, u16) = (Ipv4Addr::new(127, 0, 0, 53), 53);
+/// The router of the console's network, at the port where `tests/gamepad` listens on the
+/// loopback address of the console: pasta can take one for the other.
+const ROUTER: (Ipv4Addr, u16) = (Ipv4Addr::new(10, 0, 2, 2), 8099);
 
-/// A name for the address of [`CONSOLE_RESOLVER`] that only that resolver knows.
+/// A name for the address of the console's resolver that only that resolver knows.
 const RESOLVER_NAME: &str = "_localdnsstub";
+const RESOLVER: Ipv4Addr = Ipv4Addr::new(127, 0, 0, 53);
 
 const PATIENCE: Duration = Duration::from_secs(5);
 
@@ -30,7 +32,7 @@ pub fn check() -> Result<()> {
     ensure!(greeting == GREETING, "the server said {greeting:?}");
 
     ensure!(
-        connect(CONSOLE_RESOLVER).is_err(),
+        connect(ROUTER).is_err(),
         "a loopback address of the console is in reach"
     );
 
@@ -38,7 +40,7 @@ pub fn check() -> Result<()> {
         .to_socket_addrs()
         .context("the resolver does not answer")?;
     ensure!(
-        addresses.any(|address| address.ip() == CONSOLE_RESOLVER.0),
+        addresses.any(|address| address.ip() == RESOLVER),
         "the resolver does not know itself"
     );
 

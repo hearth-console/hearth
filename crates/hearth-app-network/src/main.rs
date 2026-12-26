@@ -6,7 +6,7 @@
 //! `pasta` then joins the network of the engine to the console's, until the
 //! connection ends.
 
-use std::io::{self, BufRead as _, BufReader, Write as _};
+use std::io::{self, Read as _, Write as _};
 use std::os::fd::AsFd as _;
 use std::os::unix::net::UnixStream;
 use std::process::{Child, ChildStdout, Command, ExitCode, Stdio};
@@ -46,30 +46,16 @@ fn serve() -> anyhow::Result<()> {
         .context("cannot tell which engine asks")?
         .pid;
     let mut pasta = join(engine)?;
-    let mut connection = UnixStream::from(connection);
-    connection
-        .write_all(b"1")
-        .context("the engine left before its network was ready")?;
-    let ended = watch(&connection, &pasta)?;
-    pasta.child.kill().context("cannot stop pasta")?;
-    let status = pasta.child.wait().context("cannot wait for pasta")?;
-    ensure!(
-        ended == Ended::Engine,
-        "pasta ended before the program, which has no network any more: {status}"
-    );
-    Ok(())
+    let mut output = pasta.stdout.take().context("pasta has no output")?;
+    let carried = carry(connection.into(), &mut output);
+    pasta.kill().context("cannot stop pasta")?;
+    let status = pasta.wait().context("cannot wait for pasta")?;
+    carried.with_context(|| format!("pasta ended with {status}"))
 }
 
-/// The process that carries the network.
-struct Pasta {
-    child: Child,
-    /// Open for as long as pasta runs.
-    output: ChildStdout,
-}
-
-/// Joins the network of `engine` to the console's.
-fn join(engine: Pid) -> anyhow::Result<Pasta> {
-    let mut child = Command::new("pasta")
+/// Starts to join the network of `engine` to the console's.
+fn join(engine: Pid) -> anyhow::Result<Child> {
+    Command::new("pasta")
         .args(["--foreground", "--quiet", "--config-net", "--no-netns-quit"])
         // It writes its process number once the network is ready.
         .args(["--pid", "/proc/self/fd/1"])
@@ -84,37 +70,44 @@ fn join(engine: Pid) -> anyhow::Result<Pasta> {
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .spawn()
-        .context("cannot start pasta")?;
-    let output = child.stdout.take().context("pasta has no output")?;
-    let mut output = BufReader::new(output);
-    let mut number = String::new();
-    output
-        .read_line(&mut number)
-        .context("cannot wait for pasta")?;
-    ensure!(!number.is_empty(), "pasta failed: {}", child.wait()?);
-    Ok(Pasta {
-        child,
-        output: output.into_inner(),
-    })
+        .context("cannot start pasta")
+}
+
+/// Tells the engine when its network is ready, then waits for its end.
+fn carry(mut engine: UnixStream, pasta: &mut ChildStdout) -> anyhow::Result<()> {
+    ensure!(
+        first(&engine, pasta)? == Side::Pasta,
+        "the engine left before its network was ready"
+    );
+    let mut number = [0; 32];
+    let length = pasta.read(&mut number).context("cannot read pasta")?;
+    ensure!(length > 0, "pasta failed");
+    engine
+        .write_all(b"1")
+        .context("the engine left as its network was ready")?;
+    ensure!(
+        first(&engine, pasta)? == Side::Engine,
+        "the program has no network any more"
+    );
+    Ok(())
 }
 
 #[derive(Debug, PartialEq, Eq)]
-enum Ended {
+enum Side {
     Engine,
     Pasta,
 }
 
-/// Waits for the end of the engine, which is that of its connection, or of pasta.
-/// Neither says anything more.
-fn watch(connection: &UnixStream, pasta: &Pasta) -> anyhow::Result<Ended> {
-    let mut ends = [
-        PollFd::new(connection, PollFlags::IN),
-        PollFd::new(&pasta.output, PollFlags::IN),
+/// Which side speaks or ends first. The engine never speaks.
+fn first(engine: &UnixStream, pasta: &ChildStdout) -> anyhow::Result<Side> {
+    let mut sides = [
+        PollFd::new(engine, PollFlags::IN),
+        PollFd::new(pasta, PollFlags::IN),
     ];
-    retry_on_intr(|| poll(&mut ends, None)).context("cannot wait for the engine")?;
-    Ok(if ends[0].revents().is_empty() {
-        Ended::Pasta
+    retry_on_intr(|| poll(&mut sides, None)).context("cannot wait for the engine and pasta")?;
+    Ok(if sides[0].revents().is_empty() {
+        Side::Pasta
     } else {
-        Ended::Engine
+        Side::Engine
     })
 }

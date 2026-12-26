@@ -1,14 +1,21 @@
--- A game plays and records streams, and is nothing else to the console: a node
--- that would be an output, a microphone or a filter for everyone, or that
--- would keep an output for itself, is removed before any policy sees it.
--- Permissions cannot say this, since they are about the objects of others.
-
-STREAMS = {
-  ["Stream/Output/Audio"] = true,
-  ["Stream/Input/Audio"] = true,
-}
+-- A game plays streams, and is nothing else to the console: a node that would
+-- record, that would be an output, a microphone or a filter for everyone, or
+-- that would keep an output for itself, is removed before any policy sees it,
+-- or as soon as it changes into one. Permissions cannot say this, since they
+-- are about the objects of others.
 
 log = Log.open_topic ("s-hearth")
+
+function isStream (node)
+  return node:get_property ("media.class") == "Stream/Output/Audio"
+      and node:get_property ("node.link-group") == nil
+      and not node.properties:get_boolean ("node.exclusive")
+end
+
+function remove (node)
+  log:warning (node, "removed a node that a game may not have")
+  node:request_destroy ()
+end
 
 SimpleEventHook {
   name = "hearth/remove-nodes-of-games",
@@ -29,14 +36,16 @@ SimpleEventHook {
       return
     end
 
-    if STREAMS [node:get_property ("media.class")]
-        and node:get_property ("node.link-group") == nil
-        and not node.properties:get_boolean ("node.exclusive") then
+    if isStream (node) then
+      node:connect ("notify::properties", function (changed)
+        if not isStream (changed) then
+          remove (changed)
+        end
+      end)
       return
     end
 
-    log:warning (node, "removed a node that a game may not have")
-    node:request_destroy ()
+    remove (node)
     event:stop_processing ()
   end
 }:register ()
