@@ -39,7 +39,15 @@ struct Args {
     #[command(flatten)]
     machine: Machine,
     #[command(subcommand)]
-    command: Mode,
+    command: Command,
+}
+
+#[derive(Subcommand)]
+enum Command {
+    #[command(flatten)]
+    Drive(Mode),
+    /// Unplugs the gamepad of the process that drives the console, which can then be ended.
+    Unplug,
 }
 
 /// The virtual machine that the console runs on.
@@ -151,7 +159,11 @@ enum Mode {
 
 fn main() -> Result<()> {
     let Args { machine, command } = Args::parse();
-    let _controller = drive(machine, command)?;
+    let mode = match command {
+        Command::Drive(mode) => mode,
+        Command::Unplug => return gadget::unplug(),
+    };
+    let _controller = drive(machine, mode)?;
     println!("done");
     // A player's gamepad stays plugged in: a game whose own goes is paused.
     loop {
@@ -159,9 +171,9 @@ fn main() -> Result<()> {
     }
 }
 
-/// Does what `command` asks for, and returns the gamepad, still plugged in.
-fn drive(machine: Machine, command: Mode) -> Result<Controller> {
-    let driver = match command {
+/// Does what `mode` asks for, and returns the gamepad, still plugged in.
+fn drive(machine: Machine, mode: Mode) -> Result<Controller> {
+    let driver = match mode {
         Mode::Replay { recording } => {
             let recording = read(&recording)?;
             systemctl(&[], &["stop", INPUT_PLUMBER])?;

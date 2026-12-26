@@ -181,16 +181,6 @@ impl Gadget {
         Ok(())
     }
 
-    pub fn unplug(&mut self) -> Result<()> {
-        write(Path::new(DEVICE_SOCKET), "-1")?;
-        let deadline = Instant::now() + UNPLUG_TIMEOUT;
-        while !is_unwired()? {
-            ensure!(Instant::now() < deadline, "the gamepad is still plugged in");
-            thread::sleep(POLL_INTERVAL);
-        }
-        Ok(())
-    }
-
     /// Waits up to `limit` until the guest's driver has made an evdev node for the controller.
     pub fn wait_driver(&self, limit: Duration) -> Result<()> {
         let deadline = Instant::now() + limit;
@@ -220,6 +210,31 @@ impl Gadget {
     pub fn send(&mut self, report: &[u8; REPORT_LEN]) -> io::Result<()> {
         self.input.write_all(report)
     }
+}
+
+impl Drop for Gadget {
+    fn drop(&mut self) {
+        if let Err(err) = unplug() {
+            eprintln!("cannot unplug the gamepad: {err:#}");
+        }
+    }
+}
+
+/// Cuts the wire, if there is one, and waits until both controllers have let go of it. To be
+/// called before the process that made the gadget ends: `usbip-vudc` tells the function of a
+/// wired gadget that the host is gone even if the function has just been removed, and crashes
+/// the kernel.
+pub fn unplug() -> Result<()> {
+    if is_unwired()? {
+        return Ok(());
+    }
+    write(Path::new(DEVICE_SOCKET), "-1")?;
+    let deadline = Instant::now() + UNPLUG_TIMEOUT;
+    while !is_unwired()? {
+        ensure!(Instant::now() < deadline, "the gamepad is still plugged in");
+        thread::sleep(POLL_INTERVAL);
+    }
+    Ok(())
 }
 
 /// Wires the device controller to the first port of the host controller. The kernel keeps

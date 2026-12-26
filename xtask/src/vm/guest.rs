@@ -458,6 +458,7 @@ Before=hearth-session.service user@1000.service
 Type=exec
 ExecStartPre=/usr/bin/modprobe --all usbip-vudc vhci-hcd libcomposite usb_f_fs
 {before}ExecStart=/run/payload/{GAMEPAD_BINARY} {options}{mode}
+ExecStop=/run/payload/{GAMEPAD_BINARY} unplug
 ",
         scenario
     )
