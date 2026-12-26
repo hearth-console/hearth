@@ -52,6 +52,11 @@ hearth-test-timedated = { path = "../hearth-test-timedated" }
 hearth-test-udisks = { path = "../hearth-test-udisks" }
 
 [[test]]
+name = "slow_frames"
+path = "tests/slow_frames/main.rs"
+harness = false
+
+[[test]]
 name = "text_fits"
 path = "tests/text_fits/main.rs"
 harness = false

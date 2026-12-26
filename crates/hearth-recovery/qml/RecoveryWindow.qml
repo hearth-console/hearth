@@ -34,13 +34,9 @@ Rectangle {
         metrics: metrics
         leaving: root.controller.shuttingDown
         still: true
-        opacity: root.controller.shuttingDown || !root.primary ? 1 : 0
-        visible: opacity > 0
-
+        showing: root.controller.shuttingDown || !root.primary
         // Over a game, the first picture is the boot scene itself.
-        CrossFade on opacity {
-            enabled: root.controller.shown
-        }
+        fades: root.controller.shown
     }
 
     Connections {

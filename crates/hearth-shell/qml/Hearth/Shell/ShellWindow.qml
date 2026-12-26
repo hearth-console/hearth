@@ -76,18 +76,9 @@ Rectangle {
         anchors.fill: parent
         metrics: metrics
         leaving: root.shuttingDown
-        opacity: root.shell.screen === Shell.Starting || root.shuttingDown || !root.prepared ? 1 : 0
-        visible: opacity > 0
-
-        Behavior on opacity {
-            // A first screen ready for the first frame shows at once.
-            enabled: root.shown
-
-            NumberAnimation {
-                duration: Tokens.durationSlow
-                easing.type: Tokens.easingMove
-            }
-        }
+        showing: root.shell.screen === Shell.Starting || root.shuttingDown || !root.prepared
+        // A first screen ready for the first frame shows at once.
+        fades: root.shown
     }
 
     Connections {

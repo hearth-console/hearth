@@ -8,11 +8,20 @@ Rectangle {
     id: root
 
     required property Metrics metrics
+    // Whether the scene covers what is under it, which it does at once unless
+    // it fades.
+    property bool showing: true
+    property bool fades: false
     // Whether the console powers off or restarts.
     property bool leaving: false
     // Whether the logo stays still, as with reduced motion.
     property bool still: Motion.reduced
 
+    property real cover: showing ? 1 : 0
+    // An animation may advance by one refresh of the screen per frame, however
+    // long the frame takes. As the console stops, which nothing holds for long,
+    // the fade is never behind this, which follows the time that has passed.
+    readonly property real leastCover: leaving ? smooth(part(fadeClock.elapsedTime * 1000, 0, Tokens.durationSlow)) : 0
     // Since the flame lit, or began to go out, in seconds.
     property real elapsed: clock.elapsedTime
     readonly property var moment: still ? atRest : leaving ? goesOut(elapsed) : lights(elapsed)
@@ -86,13 +95,20 @@ Rectangle {
     }
 
     color: Tokens.bgBase
+    opacity: Math.max(cover, leastCover)
+    visible: opacity > 0
     onLeavingChanged: {
+        fadeClock.reset();
         leftover = leaving ? lights(elapsed) : lights(0);
         clock.reset();
     }
     // The next time that the scene shows, it starts anew.
     onVisibleChanged: if (!visible)
         clock.reset()
+
+    CrossFade on cover {
+        enabled: root.fades
+    }
 
     Wordmark {
         id: logo
@@ -120,5 +136,11 @@ Rectangle {
         id: clock
 
         running: root.visible && !root.still && (!root.leaving || elapsedTime < 0.7)
+    }
+
+    FrameAnimation {
+        id: fadeClock
+
+        running: root.leaving && root.leastCover < 1
     }
 }
