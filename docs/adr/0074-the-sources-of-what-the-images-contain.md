@@ -15,8 +15,8 @@ An image has about 290 source packages for PC and 330 for ARM, counting the cont
 **`cargo xtask sources`** does it in two steps. `list` writes the packages, from mkosi's own configuration for the PC image and from the databases of the container for ARM. `publish` fetches what is missing:
 
 - The recipe of a package is found from its name, its version and its date: the tag of that version at Arch, the last commit before the build at Arch Linux ARM, whose repository only has the recipes that it changes, and the commit that `image/proton/install.sh` names for Proton. Its version must be that of the package.
-- `makepkg` reads the recipe, as a user without rights and without the environment, since a recipe is a script. No program that the command starts is given the password of the registry. Each source is then checked against the recipe's hash, in the way `makepkg` computes it.
-- `sources.toml` has what no recipe says: where a source has moved, which submodules of Proton the image does without, and where the sources of the files that it takes already built are. The authors of these last ones give no hash for them.
+- `makepkg` reads the recipe, as a user without rights and without the environment, since a recipe is a script. No program that the command starts is given the password of the registry. Each source is then checked against the recipe's hash, in the way `makepkg` computes it. Some GitLab servers give an archive in another format than the one asked: its tar is compressed again as its name tells, and must then have the recipe's hash.
+- `sources.toml` has what no recipe says: where a source has moved, which repositories a recipe names and no longer uses, which submodules of Proton the image does without, and where the sources of the files that it takes already built are. The authors of these last ones give no hash for them.
 
 **Each week, and for each release.** The weekly run on `main` takes the sources while they still exist, soon after a change of snapshot. A release publishes its list under its number before its draft appears, and stops if a source is missing or if the public cannot read the list.
 

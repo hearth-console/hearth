@@ -30,4 +30,5 @@ It publishes what it finds even when something is missing, then fails and names 
 
 - **The server did not answer**: run it again; only what is missing is fetched.
 - **The address is gone, or gives another file**: find the same version elsewhere (the project's other mirrors, `sources.archlinux.org/sources/packages`, Debian) and add it to `[moved]` in `sources.toml`.
+- **No source says at which commit a repository is**: the recipe takes a submodule that its sources no longer have. Check that nothing is built from it, and add its address to the first `unused` of `sources.toml`, not to that of `[proton]`.
 - **A new part has no sources of its own**, such as a file taken as it is: give the reason in `[parts]` of the same file.

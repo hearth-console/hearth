@@ -51,6 +51,13 @@ impl Checkout {
                     "http.lowSpeedLimit=1000",
                     "-c",
                     "http.lowSpeedTime=300",
+                    // Arch Linux's server refuses to answer more than 600 requests in ten
+                    // minutes, and says when to ask again. Git only waits for that at the start
+                    // of a fetch: one that is refused later starts again below.
+                    "-c",
+                    "http.maxRetries=5",
+                    "-c",
+                    "http.maxRetryTime=900",
                 ])
                 .args(["fetch", "--quiet", "--no-tags"])
                 .args(arguments);

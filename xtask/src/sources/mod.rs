@@ -12,7 +12,7 @@ mod parts;
 mod recipe;
 mod registry;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, Permissions};
 use std::io;
 use std::os::unix::fs::PermissionsExt;
@@ -98,6 +98,8 @@ struct Exceptions {
     parts: BTreeMap<String, String>,
     /// The files to take for sources whose own address no longer answers.
     moved: BTreeMap<String, Moved>,
+    /// The repositories that a recipe names as submodules, and that no commit pins.
+    unused: BTreeSet<String>,
     proton: Proton,
 }
 

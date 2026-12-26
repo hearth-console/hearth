@@ -1,5 +1,8 @@
 # What `cargo xtask sources` cannot read in a recipe (ADR 0074).
 
+# Repositories that a recipe still takes as submodules, and that its sources no longer have.
+unused = ["https://github.com/ucb-bar/berkeley-softfloat-3.git"]
+
 # The parts of parts.toml whose sources are elsewhere, and where.
 [parts]
 "Game titles of libretro-database" = "the image has the files as their authors write them"
@@ -23,11 +26,6 @@ sha256 = "6984c9bd754be2fbcf896a0a8bd5b659cd231935a3cce7b8554bfc25ceac91e7"
 [moved."https://releases.pagure.org/volume_key/volume_key-0.3.12.tar.xz"]
 address = "https://deb.debian.org/debian/pool/main/v/volume-key/volume-key_0.3.12.orig.tar.xz"
 sha256 = "6ca3748fc1dad22c450bbf6601d4e706cb11c5e662d11bb4aeb473a9cd77309b"
-
-# Its server now answers in this format whatever is asked; the tar in it is the same.
-[moved."https://gitlab.freedesktop.org/xdg/shared-mime-info/-/archive/2.5.1/shared-mime-info-2.5.1.tar.bz2"]
-address = "https://gitlab.freedesktop.org/xdg/shared-mime-info/-/archive/2.5.1/shared-mime-info-2.5.1.tar.gz"
-sha256 = "ea248ea157b7fa0165f4fe282c84919fa84c3f175553642f229c8f1ab7539128"
 
 [proton]
 # The submodules that nothing in the image is built from: the recipe does not build the

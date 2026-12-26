@@ -1,7 +1,9 @@
 //! Fetches the sources that a recipe names and checks them against the hashes it gives.
 
 use std::collections::BTreeSet;
+use std::ffi::OsStr;
 use std::fs::{self, File};
+use std::io::{Read, Seek};
 use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 
@@ -60,6 +62,10 @@ impl<'a> Fetcher<'a> {
                     "the recipe lacks its file {address}"
                 );
             } else if let Some(moved) = self.exceptions.moved.get(address) {
+                // The recipe may name the other file too, with its own hash.
+                if sources.iter().any(|source| source.address == moved.address) {
+                    continue;
+                }
                 let hash = Hash {
                     program: "sha256sum",
                     value: moved.sha256.clone(),
@@ -97,7 +103,8 @@ impl<'a> Fetcher<'a> {
                 file(source, directory)?;
             }
         }
-        place_submodules(&submodules, checkouts, directory, work)
+        let unused = &self.exceptions.unused;
+        place_submodules(&submodules, unused, checkouts, directory, work)
     }
 }
 
@@ -217,8 +224,10 @@ fn mercurial(
 
 /// Puts each of `submodules` in `directory`, at the commit that one of `checkouts`, or another
 /// submodule, has for it. If they have several, the others go beside it, under their commit.
+/// None has one for the addresses in `unused`.
 fn place_submodules(
     submodules: &[(String, Repository)],
+    unused: &BTreeSet<String>,
     mut checkouts: Vec<Checkout>,
     directory: &Path,
     work: &Path,
@@ -255,11 +264,15 @@ fn place_submodules(
             commits.push(pin.commit);
         }
     }
-    for ((name, _), commits) in submodules.iter().zip(&placed) {
-        ensure!(
-            !commits.is_empty(),
-            "no source says at which commit {name} is"
-        );
+    for ((name, repository), commits) in submodules.iter().zip(&placed) {
+        if unused.contains(&repository.address) {
+            ensure!(commits.is_empty(), "{name} is not unused");
+        } else {
+            ensure!(
+                !commits.is_empty(),
+                "no source says at which commit {name} is"
+            );
+        }
     }
     Ok(())
 }
@@ -309,9 +322,39 @@ impl Hash {
 
 fn checked_download(address: &str, hash: &Hash, file: &Path) -> Result<()> {
     download(address, file)?;
+    if address.contains("/-/archive/") {
+        compress_as_named(file).with_context(|| format!("failed to read {address}"))?;
+    }
     let computed = output(Command::new(hash.program).arg(file))?;
     hash.check(&computed)
         .with_context(|| format!("{address} is not the expected file"))
+}
+
+/// Gives an archive that GitLab made the format that its name tells. Some servers give the one
+/// that they made first, whichever is asked.
+fn compress_as_named(file: &Path) -> Result<()> {
+    let mut start = Vec::new();
+    File::open(file)?.take(2).read_to_end(&mut start)?;
+    let named = file.extension().and_then(OsStr::to_str);
+    let (given, arguments): (_, &[&str]) = match (start.as_slice(), named) {
+        (b"BZ", Some("gz")) => ("bzip2", &["gzip", "--no-name"]),
+        ([0x1f, 0x8b], Some("bz2")) => ("gzip", &["bzip2"]),
+        _ => return Ok(()),
+    };
+    let mut tar = tempfile::tempfile()?;
+    run_command(
+        Command::new(given)
+            .args(["--decompress", "--stdout"])
+            .stdin(File::open(file)?)
+            .stdout(tar.try_clone()?),
+    )?;
+    tar.rewind()?;
+    run_command(
+        Command::new(arguments[0])
+            .args(&arguments[1..])
+            .stdin(tar)
+            .stdout(File::create(file)?),
+    )
 }
 
 fn download(address: &str, file: &Path) -> Result<()> {
@@ -365,6 +408,30 @@ mod tests {
         );
         assert!(Repository::parse("--upload-pack=command").is_err());
         assert!(Repository::parse("ext::command#tag=v1").is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn an_archive_in_another_format_gets_that_of_its_name() -> Result<()> {
+        let directory = tempfile::tempdir()?;
+        let path = |name: &str| directory.path().join(name);
+        fs::write(path("tool.tar"), "content")?;
+        let compressed = |arguments: &[&str]| {
+            output(
+                Command::new(arguments[0])
+                    .args(&arguments[1..])
+                    .stdin(File::open(path("tool.tar"))?),
+            )
+        };
+        let gzip = compressed(&["gzip", "--no-name"])?;
+        let bzip2 = compressed(&["bzip2"])?;
+        for given in [&gzip, &bzip2] {
+            for (name, expected) in [("tool.tar.gz", &gzip), ("tool.tar.bz2", &bzip2)] {
+                fs::write(path(name), given)?;
+                compress_as_named(&path(name))?;
+                assert_eq!(&fs::read(path(name))?, expected);
+            }
+        }
         Ok(())
     }
 
@@ -424,13 +491,23 @@ mod tests {
         };
         let files = path("files");
         let wanted = [("lib".to_owned(), repository("lib"))];
-        place_submodules(&wanted, checkouts, &files, &path("work"))?;
+        let none = BTreeSet::new();
+        place_submodules(&wanted, &none, checkouts, &files, &path("work"))?;
         assert!(files.join("lib/old").is_file());
         assert!(!files.join("lib/new").exists());
         assert!(files.join(format!("lib-{second}/new")).is_file());
 
         let orphan = [("gone".to_owned(), repository("gone"))];
-        assert!(place_submodules(&orphan, Vec::new(), &files, &path("work")).is_err());
+        let place = |submodules: &[_], unused: &BTreeSet<_>, checkouts| {
+            place_submodules(submodules, unused, checkouts, &path("other"), &path("work"))
+        };
+        assert!(place(&orphan, &none, Vec::new()).is_err());
+        let unused = BTreeSet::from([orphan[0].1.address.clone()]);
+        place(&orphan, &unused, Vec::new())?;
+        let unused = BTreeSet::from([wanted[0].1.address.clone()]);
+        fs::create_dir(path("three"))?;
+        let checkouts = vec![with_lib(&path("three"), &first)?];
+        assert!(place(&wanted, &unused, checkouts).is_err());
         Ok(())
     }
 
