@@ -1,8 +1,8 @@
 #!/bin/sh
 # Corrects the sound profiles of ARM machines, which come with alsa-ucm-conf
 # (BSD-3-Clause), with the patches beside this script: each says what it is for.
-# Tried with the controls of these machines on a simulated card, unverified on a
-# machine. Called by third-party.sh.
+# Tried with the controls of these machines on a simulated card, or read in the
+# sources only, unverified on a machine. Called by third-party.sh.
 #
 # A patch is dropped once a release of alsa-ucm-conf includes it.
 set -eu

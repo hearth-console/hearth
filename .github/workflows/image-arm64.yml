@@ -155,7 +155,7 @@ jobs:
       - name: Build image
         run: cargo --locked xtask image --family "$FAMILY" --workspace-dir "$RUNNER_TEMP/mkosi"
       - name: Save the packages and the boot loaders of the family
-        if: ${{ !cancelled() && steps.built.outputs.cache-hit != 'true' && hashFiles('out/families/*/loaders.inputs') != '' }}
+        if: ${{ !cancelled() && steps.built.outputs.cache-hit != 'true' && hashFiles('out/families/*/packages.inputs') != '' && hashFiles('out/families/*/loaders.inputs') != '' }}
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: *built

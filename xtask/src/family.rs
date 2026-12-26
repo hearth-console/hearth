@@ -1,6 +1,7 @@
 //! Families of machines whose image has packages of its own (ADR 0069), and the cards that
 //! start them.
 
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::{env, fs};
@@ -117,6 +118,8 @@ impl Family {
         if fs::read_to_string(&marker).is_ok_and(|built| built == inputs) {
             return Ok(());
         }
+        // Until the end, the output is that of no inputs, even if this build fails.
+        remove_file_if_present(&marker)?;
         recreate_dir(&output)?;
         let work = self.output.join("work");
         recreate_dir(&work)?;
@@ -130,6 +133,15 @@ impl Family {
         fs::remove_dir_all(&work)
             .with_context(|| format!("failed to remove {}", work.display()))?;
         fs::write(&marker, inputs).with_context(|| format!("failed to write {}", marker.display()))
+    }
+}
+
+fn remove_file_if_present(path: &Path) -> Result<()> {
+    match fs::remove_file(path) {
+        Err(error) if error.kind() != ErrorKind::NotFound => {
+            Err(error).with_context(|| format!("failed to remove {}", path.display()))
+        }
+        _ => Ok(()),
     }
 }
 
@@ -207,6 +219,23 @@ mod tests {
             runs()?,
             "packages\nloaders\nloaders\nloaders\npackages\nloaders\n"
         );
+        Ok(())
+    }
+
+    #[test]
+    fn what_a_failed_build_leaves_is_not_taken_for_a_finished_one() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let family = family(root.path())?;
+        family.build("date 1")?;
+        let script = family.sources.join("packages/build.sh");
+        let recipe = fs::read(&script)?;
+        fs::write(&script, "#!/bin/sh\nexit 1\n")?;
+        assert!(family.build("date 1").is_err());
+
+        fs::write(&script, recipe)?;
+        family.build("date 1")?;
+        let runs = fs::read_to_string(root.path().join("runs"))?;
+        assert_eq!(runs, "packages\nloaders\npackages\n");
         Ok(())
     }
 
