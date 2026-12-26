@@ -1,14 +1,17 @@
 //! An installer run to its end, unattended
-//! ([ADR 0054](../../../docs/adr/0054-installers-of-windows-games.md)).
+//! ([ADR 0054](../../../docs/adr/0054-installers-of-windows-games.md)), or on a
+//! display, where the player answers it
+//! ([ADR 0056](../../../docs/adr/0056-a-pointer-moved-by-the-controller.md)).
 //!
 //! What it writes is staged: a failure needs no care, and the service manager
 //! may kill the engine at any time.
 
+use std::env;
 use std::fs::File;
 use std::path::Path;
 use std::process::{Child, ExitStatus};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use anyhow::{Context as _, ensure};
 use clap::ValueEnum;
@@ -20,11 +23,14 @@ use hearth_program::{Exit, Failure, StatusContext as _, namespace};
 use crate::Install;
 use crate::environment::Environment;
 use crate::layers::{Layers, finish_setup};
-use crate::progress::{Activity, Reading};
+use crate::progress::{Activity, Reading, notes_shortcuts};
 use crate::proton::{Proton, Server};
 
-/// The installer failed, or waits for a player who cannot answer it.
-const REFUSED: u8 = 3;
+/// The installer failed.
+const FAILED: u8 = 3;
+
+/// The installer waits for a player who cannot answer it.
+const ASKS: u8 = 5;
 
 /// Time a step of Proton or Wine around the installer may take. Each takes
 /// seconds, but a game that runs meanwhile may leave it little of the machine.
@@ -32,6 +38,9 @@ const STEP_TIMEOUT: Duration = Duration::from_secs(1800);
 
 /// How often the installer is looked at.
 const POLL_INTERVAL: Duration = Duration::from_millis(500);
+
+/// Between two looks at whether shortcuts are being noted.
+const SHORTCUT_INTERVAL: Duration = Duration::from_millis(50);
 
 /// Where Wine reads which driver draws its windows.
 const DRIVERS_KEY: &str = r"HKCU\Software\Wine\Drivers";
@@ -49,16 +58,22 @@ pub enum InstallerKind {
 }
 
 impl InstallerKind {
-    /// The command line, for Windows, that runs `installer` unattended.
-    fn command(self, installer: &Path) -> anyhow::Result<Vec<String>> {
+    /// The command line, for Windows, that runs `installer`.
+    fn command(self, installer: &Path, audience: Audience) -> anyhow::Result<Vec<String>> {
         let installer = windows_path(installer)?;
-        let (before, after): (&[&str], &[&str]) = match self {
-            InstallerKind::Nsis => (&[], &["/S"]),
-            InstallerKind::Inno => (
-                &[],
-                &["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-"],
-            ),
-            InstallerKind::Msi => (&["msiexec", "/i"], &["/qn", "/norestart"]),
+        let before: &[&str] = match self {
+            InstallerKind::Nsis | InstallerKind::Inno => &[],
+            InstallerKind::Msi => &["msiexec", "/i"],
+        };
+        let after: &[&str] = match (self, audience) {
+            (InstallerKind::Nsis, Audience::Nobody) => &["/S"],
+            (InstallerKind::Nsis, Audience::Player) => &[],
+            (InstallerKind::Inno, Audience::Nobody) => {
+                &["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-"]
+            }
+            (InstallerKind::Inno, Audience::Player) => &["/NORESTART", "/SP-"],
+            (InstallerKind::Msi, Audience::Nobody) => &["/qn", "/norestart"],
+            (InstallerKind::Msi, Audience::Player) => &["/norestart"],
         };
         Ok(before
             .iter()
@@ -74,6 +89,14 @@ impl InstallerKind {
     }
 }
 
+/// Who sees the installer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Audience {
+    Nobody,
+    /// A player, on the display of the unit.
+    Player,
+}
+
 /// `path` as Windows programs see it, on the drive that is the whole system.
 fn windows_path(path: &Path) -> anyhow::Result<String> {
     let path = path.to_str().context("the installer's path is not UTF-8")?;
@@ -85,11 +108,15 @@ pub fn run(install: &Install) -> Result<u8, Failure> {
     File::open(&install.installer)
         .with_context(|| format!("cannot read {}", install.installer.display()))
         .status(Exit::CONTENT)?;
+    let audience = match env::var_os("WAYLAND_DISPLAY") {
+        Some(_) => Audience::Player,
+        None => Audience::Nobody,
+    };
     let command = install
         .kind
-        .command(&install.installer)
+        .command(&install.installer, audience)
         .status(Exit::CONTENT)?;
-    let status = install_with(install, &command).status(Exit::FAILURE)?;
+    let status = install_with(install, &command, audience).status(Exit::FAILURE)?;
     match status {
         Some(status) if install.kind.succeeded(status) => {
             tracing::info!("installed");
@@ -97,18 +124,22 @@ pub fn run(install: &Install) -> Result<u8, Failure> {
         }
         Some(status) => {
             tracing::warn!(%status, "the installer failed");
-            Ok(REFUSED)
+            Ok(FAILED)
         }
         None => {
             tracing::warn!("the installer waits for an answer");
-            Ok(REFUSED)
+            Ok(ASKS)
         }
     }
 }
 
 /// Runs the installer over the environment: how it ended, or `None` if it was
-/// ended because it did nothing.
-fn install_with(install: &Install, command: &[String]) -> anyhow::Result<Option<ExitStatus>> {
+/// ended because it did nothing for nobody to see.
+fn install_with(
+    install: &Install,
+    command: &[String],
+    audience: Audience,
+) -> anyhow::Result<Option<ExitStatus>> {
     let cache = cache_directory().context("CACHE_DIRECTORY is not set")?;
     let unit = runtime_directory()?;
     let name = unit
@@ -139,11 +170,24 @@ fn install_with(install: &Install, command: &[String]) -> anyhow::Result<Option<
         )?)?;
         end()
     };
-    set_driver(&["add", "/d", "null"])?;
-    let mut installer = spawn(proton.run_without_display(data).args(command))?;
-    let status = watch(&mut installer, reading)?;
-    end()?;
-    set_driver(&["delete"])?;
+    let status = match audience {
+        Audience::Nobody => {
+            set_driver(&["add", "/d", "null"])?;
+            let mut installer = spawn(proton.run_without_display(data).args(command))?;
+            let status = watch(&mut installer, reading)?;
+            wait_for_shortcuts();
+            end()?;
+            set_driver(&["delete"])?;
+            status
+        }
+        Audience::Player => {
+            let mut installer = spawn(proton.run_prepared(data).args(command))?;
+            let status = installer.wait()?;
+            wait_for_shortcuts();
+            end()?;
+            Some(status)
+        }
+    };
     layers.unmount()?;
     scratch.remove()?;
     finish_setup(&install.staging_dir)?;
@@ -176,6 +220,19 @@ fn watch(installer: &mut Child, mut reading: Reading) -> anyhow::Result<Option<E
     }
 }
 
+/// Waits until the installer's shortcuts are noted, which goes on after it has
+/// ended: the library finds the game and its title there.
+fn wait_for_shortcuts() {
+    let start = Instant::now();
+    while notes_shortcuts() {
+        if start.elapsed() > STEP_TIMEOUT {
+            tracing::warn!("a shortcut is still not noted");
+            return;
+        }
+        thread::sleep(SHORTCUT_INTERVAL);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -184,11 +241,11 @@ mod tests {
     fn each_installer_is_asked_for_silence_in_its_own_way() -> anyhow::Result<()> {
         let installer = Path::new("/run/media/Setup Quest.exe");
         assert_eq!(
-            InstallerKind::Nsis.command(installer)?,
+            InstallerKind::Nsis.command(installer, Audience::Nobody)?,
             [r"Z:\run\media\Setup Quest.exe", "/S"]
         );
         assert_eq!(
-            InstallerKind::Msi.command(Path::new("/quest.msi"))?,
+            InstallerKind::Msi.command(Path::new("/quest.msi"), Audience::Nobody)?,
             ["msiexec", "/i", r"Z:\quest.msi", "/qn", "/norestart"]
         );
         Ok(())

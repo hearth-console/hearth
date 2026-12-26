@@ -63,7 +63,8 @@ impl Memory {
                 game: 1344,
                 ..one_screen
             },
-            // On an output of four times the pixels.
+            // On an output of four times the pixels. The player also answers a game that
+            // installs, with the on-screen keyboard over it, a window of its own.
             Scenario::WindowsGame => Self {
                 compositor: 512,
                 shell: 1024,
