@@ -17344,6 +17344,27 @@ fn a_held_key_over_a_program_stops_under_another_layer() -> TestResult {
 }
 
 #[test]
+fn the_keyboard_over_a_program_types_nothing_during_a_sleep() -> TestResult {
+    let mut console = at_an_app(false)?;
+    console.shell.preferences.reduced_motion = false;
+    console.open_program_keyboard();
+    let typed = |effect: &Effect| matches!(effect, Effect::Type(_));
+    console.input(Input::Pressed(Action::Context));
+    let mut effects = console.input(Input::GoingToSleep);
+    effects.extend(console.wait(FLAME_MS + 5_000));
+    effects.extend(console.input(Input::Woke));
+    assert_eq!(console.shell.flame_phase(), FlamePhase::Rises);
+    effects.extend(console.press(Action::Accept));
+    effects.extend(console.wait(FLAME_MS));
+    assert!(!effects.iter().any(typed), "{effects:?}");
+
+    assert!(console.types(), "it is there again");
+    console.input(Input::Released(Action::Context));
+    assert!(console.press(Action::Accept).iter().any(typed));
+    Ok(())
+}
+
+#[test]
 fn an_app_that_asks_opens_the_keyboard_and_closes_it() -> TestResult {
     let mut console = at_an_app(true)?;
     assert_eq!(
