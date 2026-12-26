@@ -342,9 +342,11 @@ Each profile has its own save directory for a game,
 nothing of profiles, and keeps there everything a game keeps for a player.
 The directory's content belongs to the engine; the library creates the
 directory and reads the sizes and dates of the files in it, never their
-contents. The name `.revision` in it is reserved for the library
+contents, unless it copies or compares whole saves. Names that begin with a point,
+at the top of it, are reserved for the library
 ([ADR 0046](../docs/adr/0046-saves-and-profiles-across-consoles.md)): an engine
-neither writes nor removes it. `hearth-emu` keeps there one container
+neither writes nor removes them. What an engine calls `<name>.work` there is worth
+nothing once it has exited, and is left out of a copy. `hearth-emu` keeps there one container
 per game and a `core/` directory for files a core writes itself
 ([ADR 0013](../docs/adr/0013-game-saves.md)). A save the core exposes as
 memory is durable within 5 seconds of the game writing it; a file the core
@@ -434,6 +436,15 @@ The library then keeps `setup/` in the directory of the game, whose
 What a recipe downloads is unpacked in such a unit too, without an engine: it
 sees the archive and an empty directory, and may create no socket but
 `AF_UNIX` ones. `bsdtar` or `unsquashfs` reads the archive.
+
+`curl` downloads each file in such a unit, without an engine either. It is the
+one unit with the network of the console: it may create `AF_INET`, `AF_INET6`
+and `AF_NETLINK` sockets, and sees the resolver file of the network service. Of
+the player's files, it sees the directory it writes in, and nothing else.
+`LimitFSIZE` stops it at the most bytes that the file may have. What came of the
+file stays when the download fails or is stopped, and the next one goes on with
+it, unless the server does not give the rest alone: the file is then asked for
+anew.
 
 An engine whose manifest has `prepare` has the programs of its systems prepare
 the player's files, when a recipe says so:
