@@ -1,6 +1,6 @@
 [package]
 name = "hearth-test-gamepad"
-description = "Replays a controller recording through a USB gamepad on the guest's dummy host controller, for VM scenarios."
+description = "Replays a controller recording through a USB gamepad on a virtual host controller of the guest, for VM scenarios."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,7 +11,7 @@ publish.workspace = true
 anyhow.workspace = true
 clap.workspace = true
 evdev = "0.13"
-rustix = { version = "1", features = ["mount"] }
+rustix = { version = "1", features = ["event", "mount"] }
 serde_json.workspace = true
 
 [lints]
