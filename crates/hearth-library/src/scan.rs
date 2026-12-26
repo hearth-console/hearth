@@ -26,9 +26,11 @@ use crate::installers;
 use crate::interrupt::{Interrupt, REMOVAL_REPORTED_WITHIN};
 use crate::library::{Library, Result};
 use crate::package::{self, Archive, Entry, Package, PackageError};
+use crate::pe::Product;
 use crate::programs::{self, FoundRecipe};
 use crate::recipe::{self, RECIPE_EXTENSION};
 use crate::title;
+use crate::updates::Destination;
 use crate::windows;
 
 /// Deepest folder level searched, the drive's root being level 0.
@@ -57,6 +59,7 @@ pub struct Candidate {
     /// one file.
     pub(crate) files: Vec<GameFile>,
     pub(crate) cover: Option<Cover>,
+    pub(crate) destination: Destination,
 }
 
 /// Where a game is. That of a set of discs without a list is where its first disc is.
@@ -73,6 +76,7 @@ pub(crate) enum Source {
     Installer {
         path: PathBuf,
         kind: InstallerKind,
+        product: Product,
     },
     ZipEntry {
         path: PathBuf,
@@ -118,6 +122,12 @@ impl Candidate {
     /// Whether both are the same file or folder of a drive that was read twice.
     pub fn is_same_source(&self, other: &Self) -> bool {
         self.source == other.source
+    }
+
+    /// Whether it is a game's folder, whose copy over a game shares the files that did not
+    /// change.
+    pub fn is_folder(&self) -> bool {
+        matches!(self.source, Source::Folder { .. })
     }
 
     /// The title shown before the game is imported.
@@ -213,6 +223,15 @@ pub enum Reason {
     NotRecognised,
     /// "Encrypted game": the keys of its console still protect it.
     Encrypted,
+    /// "Doesn't go with" the game that it was for: its installer fails over it, or changes
+    /// nothing of it.
+    DoesNotGoWith,
+    /// It goes after another one for the same game, which was not added.
+    AfterAnother,
+    /// The game that it is for is open.
+    GameOpen,
+    /// Its installer leaves no game, and may be for one of those on the console.
+    ForWhichGame,
     /// "Can't be installed here": its installer leaves no game; or what a recipe
     /// downloads is not what the recipe says, or does not go together.
     NotInstalled,
@@ -241,6 +260,18 @@ impl From<PackageError> for Reason {
 pub struct NotImported {
     pub file: FileName,
     pub reason: Reason,
+    /// The title of the game on the console that it was for.
+    pub game: Option<String>,
+}
+
+impl NotImported {
+    pub(crate) fn new(file: FileName, reason: Reason) -> Self {
+        Self {
+            file,
+            reason,
+            game: None,
+        }
+    }
 }
 
 /// What a drive holds.
@@ -470,20 +501,18 @@ impl Library {
             }
             match recipe::read_with_digest(&path) {
                 Ok((recipe, _)) if recipe.claim_to_be_hearths().is_some() => {
-                    contents.refused.push(NotImported {
-                        file: FileName::of(&path),
-                        reason: Reason::NotRecognised,
-                    });
+                    contents
+                        .refused
+                        .push(NotImported::new(FileName::of(&path), Reason::NotRecognised));
                 }
                 Ok((recipe, digest)) => read.push((path, recipe, digest)),
                 Err(error) => {
                     warn!(path = %path.display(), %error, "cannot take a recipe");
                     let reason = Reason::from(error);
                     unread |= reason == Reason::Unreadable;
-                    contents.refused.push(NotImported {
-                        file: FileName::of(&path),
-                        reason,
-                    });
+                    contents
+                        .refused
+                        .push(NotImported::new(FileName::of(&path), reason));
                 }
             }
         }
@@ -527,9 +556,13 @@ impl Library {
         contents.games.sort_by_key(|game| game.cover.is_none());
         let mut seen = HashSet::new();
         contents.games.retain(|game| seen.insert(game.source_key()));
+        let on_console = self.windows_games()?;
         for game in &mut contents.games {
             let (name, size) = game.source_key();
-            game.already_on_console = self.has_source(&name, size)?;
+            game.already_on_console = self.has_source(&name, size, &on_console)?;
+            if !game.already_on_console {
+                game.destination.game = Self::destination(game, &on_console);
+            }
         }
         contents
             .games
@@ -649,15 +682,15 @@ impl WindowsGame {
                 },
                 files,
                 cover: self.cover,
+                destination: Destination::default(),
             }),
             Ok(None) => return true,
             Err(error) => {
                 warn!(dir = %self.dir.display(), ?error, "cannot take the folder of a game");
                 read = error != PackageError::Unreadable;
-                contents.refused.push(NotImported {
-                    file: FileName::of(&self.dir),
-                    reason: error.into(),
-                });
+                contents
+                    .refused
+                    .push(NotImported::new(FileName::of(&self.dir), error.into()));
             }
         }
         examined.retain(|found| !found.path.starts_with(&self.dir));
@@ -752,10 +785,9 @@ fn examine(
         .unwrap_or_default();
     let beside = cover_of(images.beside(&name), At::File);
     let refuse = |contents: &mut DriveContents, reason: Reason| {
-        contents.refused.push(NotImported {
-            file: FileName::of(path),
-            reason,
-        });
+        contents
+            .refused
+            .push(NotImported::new(FileName::of(path), reason));
         reason != Reason::Unreadable
     };
 
@@ -772,10 +804,7 @@ fn examine(
             Err(error) if is_disc(kind) => {
                 discs.push(Disc {
                     name,
-                    game: Err(NotImported {
-                        file: FileName::of(path),
-                        reason: error.into(),
-                    }),
+                    game: Err(NotImported::new(FileName::of(path), error.into())),
                 });
                 return error != PackageError::Unreadable;
             }
@@ -794,6 +823,7 @@ fn examine(
                 path: path.to_owned(),
             },
             cover: beside,
+            destination: Destination::default(),
         };
         if is_disc(kind) && format.system == discs::SYSTEM {
             *has_disc = true;
@@ -852,6 +882,7 @@ fn examine(
                 file_size,
                 package,
             },
+            destination: Destination::default(),
         });
         return true;
     }
@@ -912,10 +943,7 @@ fn examine(
             Ok(game) => game,
             Err(error) => {
                 read &= error != PackageError::Unreadable;
-                let refusal = NotImported {
-                    file: FileName::of_entry(path, &entry),
-                    reason: error.into(),
-                };
+                let refusal = NotImported::new(FileName::of_entry(path, &entry), error.into());
                 if is_disc(kind) {
                     discs.push(Disc {
                         name: entry.name,
@@ -940,6 +968,7 @@ fn examine(
                 path: path.to_owned(),
                 entry,
             },
+            destination: Destination::default(),
         };
         if is_disc(kind) && format.system == discs::SYSTEM {
             *has_disc = true;

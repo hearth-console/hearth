@@ -143,9 +143,10 @@ pub const GAMES_CHECK_BINARY: &str = "hearth-games-systemd";
 /// The Windows test game, which it expects there too.
 const WINDOWS_GAME: &str = "windows/Hearth Test/hearth-test.exe";
 
-/// The installer of that game, which the Windows game scenario expects, and the one that asks a
-/// question.
+/// The installer of that game, which the Windows game scenario expects, its patch, and the one
+/// that asks a question.
 const WINDOWS_INSTALLER: &str = "windows-installer/Hearth Test Setup.msi";
+const WINDOWS_PATCH: &str = "windows-installer/Hearth Test Patch.msi";
 const ASKING_INSTALLER: &str = "windows-installer/Hearth Asking Setup.msi";
 
 /// The driver those scenarios expect besides: Vulkan on the processor, for Direct3D, from the
@@ -256,6 +257,7 @@ pub fn payload_files(scenario: Scenario) -> &'static [&'static str] {
             GAMEPAD_BINARY,
             PLAY_RECORDING,
             WINDOWS_INSTALLER,
+            WINDOWS_PATCH,
             ASKING_INSTALLER,
             VULKAN_DRIVER,
         ],
@@ -1575,6 +1577,7 @@ mod tests {
             (Scenario::MachineFit, HEAVY_GAME),
             (Scenario::MachineFit, REFUSED_GAME),
             (Scenario::WindowsGame, WINDOWS_INSTALLER),
+            (Scenario::WindowsGame, WINDOWS_PATCH),
             (Scenario::WindowsGame, ASKING_INSTALLER),
             (Scenario::NativeGame, RECIPE),
             (Scenario::NativeGame, RECIPE_DOWNLOAD),

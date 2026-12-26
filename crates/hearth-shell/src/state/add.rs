@@ -1,6 +1,7 @@
 //! The page "Add": the places games come from, and the list of the transfers
 //! under way (`docs/design/content.md`, "Add").
 
+use hearth_games::GameId;
 use hearth_library::{Candidate, Hold, Need, Place, Transfer, TransferId};
 
 use super::transfers::{
@@ -253,18 +254,34 @@ impl Shell {
             return TransferAction::of(entry);
         }
         match entry.phase {
+            Phase::Waiting if self.installer_lacks_games_drive(id) => &[TransferAction::Remove],
             Phase::Open if self.installer_waits(id) => &[TransferAction::Open],
             Phase::Open | Phase::Installing => &[],
-            _ if self.installer_of(id).is_some() && !self.recovering => {
+            _ if self.find_installer(id).is_some() && !self.recovering => {
                 &[TransferAction::Open, TransferAction::Remove]
             }
             _ => &[TransferAction::Remove],
         }
     }
 
+    /// The game of the console that the installer of a transfer goes into.
+    fn installer_game(&self, id: TransferId) -> Option<GameId> {
+        self.transfers.get(id)?.installer.as_ref()?.game()
+    }
+
+    /// Whether the drive for games of the game that an installer goes into is away.
+    pub fn installer_lacks_games_drive(&self, id: TransferId) -> bool {
+        let game = self.installer_game(id);
+        game.and_then(|game| self.library.position(&game))
+            .is_some_and(|game| self.missing_drive(game).is_some())
+    }
+
     /// The installer of a transfer, on a connected drive.
-    pub fn installer_of(&self, id: TransferId) -> Option<&Candidate> {
-        self.find_installer(id).map(|(_, installer)| installer)
+    pub fn installer_of(&self, id: TransferId) -> Option<Candidate> {
+        let (_, installer) = self.find_installer(id)?;
+        let mut installer = installer.clone();
+        installer.send_to(self.transfers.get(id)?.program);
+        Some(installer)
     }
 
     /// Whether the installer of a transfer has yet to show its first window.
@@ -342,7 +359,11 @@ impl Shell {
             self.tell_installer_waits(id);
             return Vec::new();
         };
-        let place = self.new_games_place();
+        // A game that it goes into stays where it is.
+        let place = self
+            .installer_game(id)
+            .and_then(|game| self.place_of(Some(&game)))
+            .unwrap_or_else(|| self.new_games_place());
         let effects = self.change_transfers(|transfers| transfers.open_installer(id, drive, place));
         if !effects.is_empty() {
             self.session = Some(Session::new(Program::Installer(id), None));

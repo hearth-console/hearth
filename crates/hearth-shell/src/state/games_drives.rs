@@ -199,11 +199,6 @@ impl Shell {
         vec![Effect::StoreSettings]
     }
 
-    /// Bytes that games may still take where the new ones go, once known.
-    pub fn free_for_games(&self) -> Option<u64> {
-        self.free_in(self.new_games_place())
-    }
-
     /// Bytes that games may still take in `place`, once known.
     pub(super) fn free_in(&self, place: GamesPlace) -> Option<u64> {
         let free = self.drives.free(place)?;
@@ -321,7 +316,7 @@ impl Shell {
             self.notify(kind, Subject::Game(game));
             return Vec::new();
         }
-        if self.import.copies_to(place) || self.transfers.write_to(place) {
+        if self.import_writes_to(place) || self.transfers.write_to(place) {
             return self.ask_to_wait();
         }
         let partition = self.drives.partition(id);

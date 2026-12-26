@@ -215,7 +215,8 @@ impl Library {
             .room
             .saturating_add(to_write(&transaction, request.place)?)
             .saturating_add(request.place.reserve());
-        if needed > free {
+        // One held back before it takes any room waits, however full the place is.
+        if request.room > 0 && needed > free {
             return Ok(None);
         }
         let transfer = transaction.query_row(
@@ -258,6 +259,16 @@ impl Library {
         let changed = self.db().execute(
             "UPDATE transfers SET carrier = ?2, hold = ?3 WHERE id = ?1",
             params![id.0, carrier.name(), hold.map(Hold::name)],
+        )?;
+        Ok(changed == 1)
+    }
+
+    /// Records what a transfer that waits asks for from now on, and what holds it back. False
+    /// when the list has no such transfer.
+    pub fn hold_again(&self, id: TransferId, subject: &str, hold: Hold) -> Result<bool> {
+        let changed = self.db().execute(
+            "UPDATE transfers SET subject = ?2, hold = ?3 WHERE id = ?1",
+            params![id.0, subject, hold.name()],
         )?;
         Ok(changed == 1)
     }
