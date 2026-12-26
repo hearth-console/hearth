@@ -85,15 +85,15 @@ impl Film {
     }
 
     /// Once QEMU has ended, fails unless the film shows a start and a power-off without a
-    /// seam.
-    pub fn check(self) -> Result<()> {
+    /// seam. `emulated` tells that QEMU emulates the processor.
+    pub fn check(self, emulated: bool) -> Result<()> {
         let reels = self
             .camera
             .join()
             .map_err(|_| anyhow!("the camera panicked"))?
             .context("the outputs could not be filmed")?;
         for reel in reels {
-            check(&reel.frames)
+            check(&reel.frames, emulated)
                 .with_context(|| format!("the film of {}", reel.output.connector))?;
         }
         Ok(())
@@ -165,8 +165,9 @@ fn film(
 /// compositor's background; then come the boot scene, unless the first screen is ready
 /// before it, and screens. Once the power key is held, it shows screens, which darken
 /// behind the power menu until the console turns off, then the boot scene, whose flame
-/// goes out, then nothing.
-fn check(frames: &[Frame]) -> Result<()> {
+/// goes out, then nothing. That flame lasts half a second, in which an emulated processor may
+/// draw no picture: the scene then shows without it, as the background.
+fn check(frames: &[Frame], emulated: bool) -> Result<()> {
     let first = frames
         .iter()
         .position(|frame| !matches!(frame.shown, Shown::Nothing | Shown::Other))
@@ -204,7 +205,9 @@ fn check(frames: &[Frame]) -> Result<()> {
     )
     .context("at the power-off")?;
     ensure!(
-        end.iter().any(|frame| frame.shown == Shown::BootScene),
+        end.iter()
+            .any(|frame| frame.shown == Shown::BootScene
+                || emulated && frame.shown == Shown::Background),
         "the boot scene does not show at the power-off"
     );
     Ok(())
@@ -240,6 +243,10 @@ mod tests {
 
     /// Whether the film of `start`, then of `end` with the power key held, passes.
     fn passes(start: &[Shown], end: &[Shown]) -> bool {
+        passes_on(false, start, end)
+    }
+
+    fn passes_on(emulated: bool, start: &[Shown], end: &[Shown]) -> bool {
         let frame = |powering_off| {
             move |&shown: &Shown| Frame {
                 shown,
@@ -252,7 +259,7 @@ mod tests {
             .map(frame(false))
             .chain(end.iter().map(frame(true)))
             .collect();
-        check(&frames).is_ok()
+        check(&frames, emulated).is_ok()
     }
 
     /// Films a machine whose QEMU ends before the first picture.
@@ -290,6 +297,19 @@ mod tests {
         assert!(passes(&[Background, Screen], &end));
         assert!(passes(&start, &[Screen, BootScene, Nothing]));
         assert!(passes(&start, &[BootScene]));
+    }
+
+    #[test]
+    fn an_emulated_machine_may_miss_the_flame_that_goes_out() {
+        use Shown::{Background, BootScene, Nothing, Screen};
+        let start = [Background, BootScene, Screen];
+        for (end, passes) in [
+            (&[Screen, BootScene, Nothing][..], true),
+            (&[Screen, Background, Nothing], true),
+            (&[Screen, Nothing], false),
+        ] {
+            assert_eq!(passes_on(true, &start, end), passes, "{end:?}");
+        }
     }
 
     #[test]
