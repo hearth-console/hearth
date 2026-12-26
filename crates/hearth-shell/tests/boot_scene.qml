@@ -12,7 +12,7 @@ Item {
     // What is done, how long it is left, then what holds.
     readonly property var steps: [
         {
-            act: () => scene.visible = true,
+            act: () => scene.showing = true,
             wait: 2500,
             holds: () => scene.moment.name === 1 && scene.moment.opacity === 1 && moves()
         },
@@ -27,7 +27,7 @@ Item {
         },
         {
             act: () => {
-                scene.visible = false;
+                scene.showing = false;
                 scene.leaving = false;
             },
             wait: 200,
@@ -37,7 +37,7 @@ Item {
             // Over a screen, the H shows alone from the first picture.
             act: () => {
                 scene.leaving = true;
-                scene.visible = true;
+                scene.showing = true;
                 check(scene.moment.name === 0 && scene.moment.letters === 0 && scene.moment.opacity === 1, "the H is not alone");
             },
             wait: 1000,
@@ -89,7 +89,7 @@ Item {
     BootScene {
         id: scene
 
-        visible: false
+        showing: false
         metrics: metrics
     }
 
