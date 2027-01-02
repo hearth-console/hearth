@@ -34,8 +34,8 @@ const MAX_IDS: usize = 256;
 /// The players that this console passes on without having them, at most.
 const MAX_PLAYERS: usize = 256;
 
-/// Bytes of the name of a picture at most.
-const MAX_AVATAR: usize = 128;
+/// Bytes of the name of a picture, or of a theme, at most.
+const MAX_ASSET_NAME: usize = 128;
 
 /// The states that a shared value comes from at most. A player who changes one a hundred
 /// times a year takes forty years to reach it.
@@ -540,6 +540,9 @@ fn shown(profile: &Profile) -> PlayerLook {
         name,
         number,
         avatar: profile.avatar.clone(),
+        theme: Some(&profile.theme)
+            .filter(|theme| !theme.is_empty())
+            .cloned(),
     }
 }
 
@@ -553,8 +556,17 @@ fn join(db: &Connection, profile: &Profile, absent: &Absent, prefer: Prefer) -> 
         (false, true) => true,
         _ => matches!(prefer, Prefer::Home),
     };
+    let (kept, left) = if is_home {
+        (&home.value, &here.value)
+    } else {
+        (&here.value, &home.value)
+    };
     let look = Shared {
-        value: if is_home { &home.value } else { &here.value }.clone(),
+        value: PlayerLook {
+            // One that was chosen says more than none.
+            theme: kept.theme.as_ref().or(left.theme.as_ref()).cloned(),
+            ..kept.clone()
+        },
         revision: Revision::from_all([&here.revision, &home.revision])?,
     };
     join_favourites(db, &profile.id, &absent.player.ids)?;
@@ -591,6 +603,16 @@ fn apply_look(db: &Connection, profile: &ProfileId, look: &PlayerLook) -> Result
         "UPDATE profiles SET name = ?2, number = ?3, avatar = ?4 WHERE id = ?1",
         params![profile.to_string(), look.name, look.number, look.avatar],
     )?;
+    match &look.theme {
+        Some(theme) => db.execute(
+            "INSERT OR REPLACE INTO themes (profile, theme) VALUES (?1, ?2)",
+            params![profile.to_string(), theme],
+        )?,
+        None => db.execute(
+            "DELETE FROM themes WHERE profile = ?1",
+            [profile.to_string()],
+        )?,
+    };
     Ok(())
 }
 
@@ -663,16 +685,19 @@ fn is_valid(player: &Player) -> bool {
             && (1..=MAX_PROFILE_NAME).contains(&name.chars().count())
             && !name.contains(|c: char| c.is_control() || is_bidi_format(c))
     };
-    let is_avatar = look.avatar.len() <= MAX_AVATAR
-        && look
-            .avatar
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'/' | b'.'))
-        && !look.avatar.split('/').any(|part| part == "..")
-        && !look.avatar.starts_with('/');
+    let is_asset = |name: &String| {
+        name.len() <= MAX_ASSET_NAME
+            && name
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'/' | b'.'))
+            && !name.split('/').any(|part| part == "..")
+            && !name.starts_with('/')
+    };
+    let is_theme = |name: &String| !name.is_empty() && is_asset(name);
     (1..=MAX_IDS).contains(&player.ids.len())
         && player.look.revision.ancestors.len() <= MAX_ANCESTORS
-        && is_avatar
+        && is_asset(&look.avatar)
+        && look.theme.as_ref().is_none_or(is_theme)
         && match (&look.name, look.number) {
             (Some(name), None) => is_name(name),
             (None, Some(number)) => number > 0,

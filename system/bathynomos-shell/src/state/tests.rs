@@ -155,6 +155,7 @@ pub(super) fn opening_for(profiles: Vec<Profile>, library: Library) -> Input {
         library,
         current: profiles[0].id,
         profiles,
+        layouts: BTreeMap::new(),
     }
 }
 
@@ -15006,6 +15007,10 @@ impl Console {
     }
 }
 
+fn stores_layout(effects: &[Effect]) -> bool {
+    matches!(effects, [Effect::StoreLayout(..)])
+}
+
 #[test]
 fn the_buttons_of_a_game_follow_the_layout_chosen_for_it() -> Result<(), Box<dyn std::error::Error>>
 {
@@ -15013,14 +15018,14 @@ fn the_buttons_of_a_game_follow_the_layout_chosen_for_it() -> Result<(), Box<dyn
     assert_eq!(console.places(), [Position::East, Position::South]);
     assert_eq!(console.shell.layout_choice(0), LayoutChoice::Console);
 
-    assert_eq!(console.press(Action::Left), [Effect::StoreSettings]);
+    assert!(stores_layout(&console.press(Action::Left)));
     assert_eq!(console.shell.layout_choice(0), LayoutChoice::Matching);
     assert_eq!(console.places(), [Position::South, Position::East]);
     assert_eq!(console.shell.layout_choice(1), LayoutChoice::Console);
 
-    assert_eq!(console.press(Action::Right), [Effect::StoreSettings]);
+    assert!(stores_layout(&console.press(Action::Right)));
     assert_eq!(
-        console.shell.settings().game_layouts,
+        console.shell.game_layouts,
         BTreeMap::new(),
         "a game that follows the console's setting is not kept"
     );
@@ -15030,7 +15035,7 @@ fn the_buttons_of_a_game_follow_the_layout_chosen_for_it() -> Result<(), Box<dyn
         .preferences
         .change(SettingsRow::ButtonsInGames, true);
     assert_eq!(console.places(), [Position::South, Position::East]);
-    assert_eq!(console.press(Action::Right), [Effect::StoreSettings]);
+    assert!(stores_layout(&console.press(Action::Right)));
     assert_eq!(console.shell.layout_choice(0), LayoutChoice::Original);
     assert_eq!(console.places(), [Position::East, Position::South]);
     Ok(())
@@ -15086,7 +15091,7 @@ fn a_button_does_what_the_player_chooses() -> Result<(), Box<dyn std::error::Err
         Some(GameButton::A),
         "the first one, as L1 does nothing"
     );
-    assert_eq!(console.press(Action::Accept), [Effect::StoreSettings]);
+    assert!(stores_layout(&console.press(Action::Accept)));
     assert_eq!(console.focused_choice(), None);
     assert_eq!(console.places(), [Position::L1, Position::South]);
     assert_eq!(console.shell.layout_choice(0), LayoutChoice::Custom);
@@ -15094,7 +15099,7 @@ fn a_button_does_what_the_player_chooses() -> Result<(), Box<dyn std::error::Err
     console.press(Action::Accept);
     console.press(Action::Down);
     assert_eq!(console.focused_choice(), Some(GameButton::B));
-    assert_eq!(console.press(Action::Accept), [Effect::StoreSettings]);
+    assert!(stores_layout(&console.press(Action::Accept)));
     assert_eq!(
         console.places(),
         [Position::South, Position::L1],
@@ -15110,9 +15115,36 @@ fn a_button_does_what_the_player_chooses() -> Result<(), Box<dyn std::error::Err
         (LayoutChoice::Custom, vec![Position::South, Position::L1]),
         "the player's own layout is kept"
     );
-    let mut again = opened(library_with_buttons(20)?, console.shell.settings());
-    again.handle(0, Input::Marks(ButtonMarks::Nintendo));
-    assert_eq!(again.layout_choice(0), LayoutChoice::Custom);
+    Ok(())
+}
+
+#[test]
+fn the_buttons_chosen_on_another_console_take_the_place_of_those_here()
+-> Result<(), Box<dyn std::error::Error>> {
+    let mut console = on_the_buttons_page()?;
+    console.press(Action::Left);
+    let game = console.shell.library.get(0).ok_or("a game")?.id;
+    let layout = GameLayout {
+        choice: LayoutChoice::Original,
+        ..GameLayout::default()
+    };
+    let layouts = BTreeMap::from([(game, layout)]);
+    let changed = crate::home_devices::Report::LayoutsChanged;
+    assert_eq!(
+        console.input(Input::HomeDevices(changed)),
+        [Effect::ReadLayouts]
+    );
+    console.input(Input::LayoutsRead(layouts.clone()));
+    let choice = console.shell.layout_choice(0);
+    assert_eq!(
+        choice,
+        LayoutChoice::Matching,
+        "the change made here is not stored yet"
+    );
+    console.input(Input::LayoutStored(Some(layouts)));
+    assert_eq!(console.shell.layout_choice(0), LayoutChoice::Original);
+    console.input(Input::LayoutsRead(BTreeMap::new()));
+    assert_eq!(console.shell.layout_choice(0), LayoutChoice::Console);
     Ok(())
 }
 
@@ -15164,7 +15196,7 @@ fn y_gives_the_layout_of_the_console_back() -> Result<(), Box<dyn std::error::Er
     console.press(Action::Quick);
     assert_eq!(console.press(Action::Action), [], "nor under quick access");
     console.press(Action::Quick);
-    assert_eq!(console.press(Action::Action), [Effect::StoreSettings]);
+    assert!(stores_layout(&console.press(Action::Action)));
     assert_eq!(console.shell.layout_choice(0), LayoutChoice::Console);
     assert_eq!(console.places(), [Position::East, Position::South]);
     console.presses(Action::Up, 3);
@@ -15223,8 +15255,8 @@ fn places_that_are_not_the_buttons_of_the_game_do_not_count()
 -> Result<(), Box<dyn std::error::Error>> {
     let library = library_with_buttons(1)?;
     let game = library.get(0).ok_or("a game")?.id;
-    let mut settings = attended();
-    settings.game_layouts.insert(
+    let mut shell = opened(library, attended());
+    shell.game_layouts.insert(
         game,
         GameLayout {
             choice: LayoutChoice::Custom,
@@ -15232,7 +15264,6 @@ fn places_that_are_not_the_buttons_of_the_game_do_not_count()
             back: BackButtons::from([(BackButton::L4, GameButton::Start)]),
         },
     );
-    let shell = opened(library, settings);
     assert_eq!(shell.layout_choice(0), LayoutChoice::Console);
     assert!(!shell.resets_buttons(0), "nor does Start on the back");
     Ok(())
@@ -15279,7 +15310,7 @@ fn a_button_on_the_back_takes_nothing_from_the_front() -> Result<(), Box<dyn std
     );
     console.press(Action::Down);
     assert_eq!(console.focused_choice(), Some(GameButton::A));
-    assert_eq!(console.press(Action::Accept), [Effect::StoreSettings]);
+    assert!(stores_layout(&console.press(Action::Accept)));
     assert_eq!(console.shell.does(L4), Some(GameButton::A));
     assert_eq!(console.places(), [Position::East, Position::South]);
     assert_eq!(console.shell.layout_choice(0), LayoutChoice::Console);
@@ -15292,9 +15323,35 @@ fn a_button_on_the_back_takes_nothing_from_the_front() -> Result<(), Box<dyn std
         Some(GameButton::A),
         "under any layout"
     );
-    assert_eq!(console.press(Action::Action), [Effect::StoreSettings]);
+    assert!(stores_layout(&console.press(Action::Action)));
     assert_eq!(console.shell.does(L4), None);
-    assert_eq!(console.shell.settings().game_layouts, BTreeMap::new());
+    assert_eq!(console.shell.game_layouts, BTreeMap::new());
+    Ok(())
+}
+
+#[test]
+fn a_layout_that_does_not_fit_here_is_still_kept() -> Result<(), Box<dyn std::error::Error>> {
+    let mut console = on_the_buttons_page_of_a_machine()?;
+    let game = console.shell.library.get(0).ok_or("a game")?.id;
+    let elsewhere = GameLayout {
+        choice: LayoutChoice::Custom,
+        custom: Some(toml::from_str("a = \"south\"")?),
+        ..GameLayout::default()
+    };
+    console.shell.game_layouts.insert(game, elsewhere.clone());
+    assert_eq!(console.shell.layout_choice(0), LayoutChoice::Console);
+
+    console.go_to(Action::Left, TO_L4);
+    console.press(Action::Accept);
+    console.press(Action::Down);
+    assert!(stores_layout(&console.press(Action::Accept)));
+    assert_eq!(
+        console.shell.stored_layout(&game),
+        GameLayout {
+            back: BackButtons::from([(BackButton::L4, GameButton::A)]),
+            ..elsewhere
+        }
+    );
     Ok(())
 }
 
@@ -15312,8 +15369,8 @@ fn a_button_on_the_back_can_do_nothing_again() -> Result<(), Box<dyn std::error:
         "what it does"
     );
     console.press(Action::Up);
-    assert_eq!(console.press(Action::Accept), [Effect::StoreSettings]);
-    assert_eq!(console.shell.settings().game_layouts, BTreeMap::new());
+    assert!(stores_layout(&console.press(Action::Accept)));
+    assert_eq!(console.shell.game_layouts, BTreeMap::new());
     Ok(())
 }
 
@@ -15321,15 +15378,14 @@ fn a_button_on_the_back_can_do_nothing_again() -> Result<(), Box<dyn std::error:
 fn an_open_game_sees_what_a_button_on_the_back_repeats() -> Result<(), Box<dyn std::error::Error>> {
     let library = library_with_buttons(1)?;
     let game = library.get(0).ok_or("a game")?.id;
-    let mut settings = attended();
-    settings.game_layouts.insert(
+    let mut console = Console::with(opened(library, attended()));
+    console.shell.game_layouts.insert(
         game,
         GameLayout {
             back: BackButtons::from([(BackButton::R5, GameButton::B)]),
             ..GameLayout::default()
         },
     );
-    let mut console = Console::with(opened(library, settings));
     console.press(Action::Accept);
     for (marks, seen) in console.shell.game_buttons().ok_or("a game is open")? {
         assert_eq!(

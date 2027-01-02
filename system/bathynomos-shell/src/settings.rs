@@ -26,8 +26,6 @@ pub struct Settings {
     pub preferences: Preferences,
     /// Which screens are on beside each external display.
     pub displays: Memory,
-    /// The buttons of the games that do not follow the console's setting.
-    pub game_layouts: BTreeMap<GameId, GameLayout>,
     /// The ids of the engines of the player's that run a system in place of the one that
     /// would without a choice.
     pub engine_choices: HashMap<SystemId, String>,
@@ -35,7 +33,8 @@ pub struct Settings {
     pub game_screens: BTreeMap<GameId, GameScreens>,
 }
 
-/// Where the buttons of one game are, and what repeats them.
+/// Where the buttons of one game are, and what repeats them. The library keeps those of the games
+/// that do not follow the console's setting, for all the consoles of a home.
 #[derive(Clone, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
 pub struct GameLayout {
     #[serde(rename = "layout")]
@@ -46,6 +45,34 @@ pub struct GameLayout {
     /// What the buttons on the back do, under any layout.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub back: BackButtons,
+}
+
+impl GameLayout {
+    /// The ones that `library` keeps. What another console wrote may be of a newer version: a
+    /// layout that this one cannot read is as if there was none.
+    pub fn all(
+        library: &bathynomos_library::Library,
+    ) -> Result<BTreeMap<GameId, Self>, bathynomos_library::Error> {
+        let layouts = library.layouts()?.into_iter();
+        Ok(layouts
+            .filter_map(|(game, buttons)| {
+                let layout = serde_json::from_value(buttons)
+                    .inspect_err(|error| warn!(%game, %error, "the buttons of a game are ignored"));
+                Some((game, layout.ok()?))
+            })
+            .collect())
+    }
+
+    /// Has `library` keep it for `game`. False when it does not take it.
+    pub fn store(
+        &self,
+        library: &bathynomos_library::Library,
+        game: &GameId,
+    ) -> Result<bool, bathynomos_library::Error> {
+        let is_kept = *self != Self::default();
+        let buttons = is_kept.then(|| serde_json::to_value(self)).transpose();
+        library.set_layout(game, buttons.map_err(io::Error::from)?)
+    }
 }
 
 /// The values of "Button layout", for one game.
@@ -318,8 +345,6 @@ struct Stored {
     #[serde(skip_serializing_if = "Option::is_none")]
     new_games_drive: Option<String>,
     displays: Vec<StoredDisplay>,
-    /// By game id.
-    game_buttons: BTreeMap<String, GameLayout>,
     /// By system id.
     engines: BTreeMap<String, String>,
     /// By game id.
@@ -442,13 +467,11 @@ impl Settings {
             .filter_map(|display| reader.read::<StoredDisplay>("displays", display))
             .map(|display| (display.key, display.mode))
             .collect();
-        let game_layouts = reader.take_by_id("game-buttons");
         let game_screens = reader.take_by_id("game-screens");
         let engine_choices = reader.take_by_id("engines");
         Self {
             preferences,
             displays,
-            game_layouts,
             engine_choices,
             game_screens,
         }
@@ -507,7 +530,6 @@ impl Settings {
                     key: key.clone(),
                 })
                 .collect(),
-            game_buttons: by_id(&self.game_layouts),
             game_screens: by_id(&self.game_screens),
             engines: by_id(&self.engine_choices),
         };
@@ -677,6 +699,42 @@ mod tests {
 
     type TestResult = Result<(), Box<dyn std::error::Error>>;
 
+    /// A library gives back the buttons that it was told to keep, and a layout of a newer version
+    /// of another console stands for none.
+    #[test]
+    fn the_buttons_of_games_are_kept_by_the_library() -> Result<(), Box<dyn std::error::Error>> {
+        let data = tempfile::tempdir()?;
+        let library = bathynomos_library::Library::open(
+            data.path(),
+            &data.path().join("catalog"),
+            Path::new(bathynomos_library::DISC_READER),
+        )?;
+        let games = [1, 2, 3].map(|number| GameId::from_digest([number; 32]));
+        let layouts = [
+            GameLayout {
+                choice: LayoutChoice::Matching,
+                custom: None,
+                back: BackButtons::from([(BackButton::L5, GameButton::Start)]),
+            },
+            GameLayout {
+                choice: LayoutChoice::Custom,
+                custom: Some(toml::from_str("a = \"south\"\nb = \"r1\"")?),
+                back: BackButtons::new(),
+            },
+        ];
+        for (game, layout) in games.iter().zip(&layouts) {
+            assert!(layout.store(&library, game)?);
+        }
+        let newer = serde_json::json!({ "layout": "a layout of a newer version" });
+        assert!(library.set_layout(&games[2], Some(newer))?);
+        let kept = BTreeMap::from([0, 1].map(|index| (games[index], layouts[index].clone())));
+        assert_eq!(GameLayout::all(&library)?, kept);
+
+        assert!(GameLayout::default().store(&library, &games[0])?);
+        assert!(!GameLayout::all(&library)?.contains_key(&games[0]));
+        Ok(())
+    }
+
     #[test]
     fn stored_settings_come_back() -> TestResult {
         let dir = tempfile::tempdir()?;
@@ -725,25 +783,6 @@ mod tests {
             (Key::Connector("HDMI-A-1".into()), Mode::ThisScreen),
         ];
         settings.engine_choices = HashMap::from([(SystemId::Gba, "a-runner".into())]);
-        let custom = toml::from_str("a = \"south\"\nb = \"r1\"")?;
-        settings.game_layouts = BTreeMap::from([
-            (
-                GameId::from_digest([1; 32]),
-                GameLayout {
-                    choice: LayoutChoice::Matching,
-                    custom: None,
-                    back: BackButtons::from([(BackButton::L5, GameButton::Start)]),
-                },
-            ),
-            (
-                GameId::from_digest([2; 32]),
-                GameLayout {
-                    choice: LayoutChoice::Custom,
-                    custom: Some(custom),
-                    back: BackButtons::new(),
-                },
-            ),
-        ]);
         settings.game_screens = BTreeMap::from([(
             GameId::from_digest([1; 32]),
             GameScreens {
@@ -804,16 +843,6 @@ connector = "DP-3"
 [[displays]]
 mode = "both"
 identity = { make = "Samsung", model = "S90", serial = "7" }
-
-[game-buttons.0101010101010101010101010101010101010101010101010101010101010101]
-layout = "original"
-custom = { a = "l1", b = "east" }
-
-[game-buttons.0202020202020202020202020202020202020202020202020202020202020202]
-layout = "a layout of a newer version"
-
-[game-buttons.not-a-game]
-layout = "original"
 
 [engines]
 gba = "a-runner"
@@ -879,18 +908,6 @@ layout = "stacked"
         assert_eq!(
             settings.engine_choices,
             HashMap::from([(SystemId::Gba, "a-runner".into())])
-        );
-        let custom = toml::from_str("a = \"l1\"\nb = \"east\"")?;
-        assert_eq!(
-            settings.game_layouts,
-            BTreeMap::from([(
-                GameId::from_digest([1; 32]),
-                GameLayout {
-                    choice: LayoutChoice::Original,
-                    custom: Some(custom),
-                    back: BackButtons::new(),
-                },
-            )])
         );
         assert_eq!(
             settings.game_screens,

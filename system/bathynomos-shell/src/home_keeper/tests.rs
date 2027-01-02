@@ -19,6 +19,7 @@ use super::*;
 use crate::home_devices::{
     ElsewhereGame, HomeTransfer, HomeTransferFailure, HomeTransferState, NotTaken, Runs, VersionId,
 };
+use crate::settings::{GameLayout, LayoutChoice};
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
@@ -518,6 +519,23 @@ fn a_save_goes_on_where_it_was_left_on_another_console() -> TestResult {
     salon.wait_for("the end of the news", |report| {
         (report == Report::WentFurther(salon.player, game, None)).then_some(())
     })
+}
+
+#[test]
+fn the_buttons_of_a_game_reach_the_other_consoles() -> TestResult {
+    let (salon, bedroom, game) = shared()?;
+    let layout = GameLayout {
+        choice: LayoutChoice::Matching,
+        ..GameLayout::default()
+    };
+    assert!(layout.store(&salon.library, &game)?);
+    salon.changes.try_send(Local::Changed)?;
+    bedroom.wait_for("the buttons of the game", |report| {
+        matches!(report, Report::LayoutsChanged).then_some(())
+    })?;
+    let kept = GameLayout::all(&bedroom.library)?;
+    assert_eq!(kept.get(&game), Some(&layout));
+    Ok(())
 }
 
 #[test]

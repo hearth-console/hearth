@@ -659,6 +659,7 @@ fn player(ids: &[ProfileId], name: &str) -> io::Result<Player> {
         name: Some(name.to_owned()),
         number: None,
         avatar: "cat".to_owned(),
+        theme: None,
     };
     Ok(Player {
         ids: ids.iter().copied().collect(),

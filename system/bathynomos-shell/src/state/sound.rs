@@ -238,6 +238,7 @@ impl Shell {
                             Effect::SetVolume(_)
                                 | Effect::SetBrightness(_)
                                 | Effect::StoreSettings
+                                | Effect::StoreLayout(_)
                                 | Effect::ScrollText { .. }
                         )
                     });

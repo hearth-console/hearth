@@ -47,7 +47,7 @@
 //! of the current profile while a game's unit is left, and any other change
 //! leaves the game alone.
 
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 use std::mem;
 use std::pin::pin;
 use std::sync::Arc;
@@ -77,7 +77,7 @@ use crate::library::Library;
 use crate::logind::{self, Inhibit};
 use crate::paths::Paths;
 use crate::profiles;
-use crate::settings::Settings;
+use crate::settings::{GameLayout, Settings};
 use crate::state::{Discs, Input, RecoveredGame, TransferEvent, TransferRun, TransferStopped};
 
 #[derive(Debug, Clone)]
@@ -128,6 +128,10 @@ pub enum Command {
     /// Stores the settings, gives the open game those of games, and puts in use the
     /// engines that developer mode asks for.
     StoreSettings(Settings),
+    /// Reads the buttons of the games, after the changes asked for before.
+    ReadLayouts,
+    /// Stores the buttons of a game.
+    StoreLayout(GameId, GameLayout),
     /// Records that the first boot is done up to a step.
     RecordFirstBoot(Step),
 }
@@ -796,6 +800,16 @@ impl<R: Fn(Input) + Clone + Send + 'static> Supervisor<R> {
             }
             Command::TellController(controller) => self.tell_controller(controller).await,
             Command::StoreSettings(settings) => self.store(settings).await,
+            Command::ReadLayouts => {
+                if let Some(layouts) = self.layouts().await {
+                    (self.report)(Input::LayoutsRead(layouts));
+                }
+                false
+            }
+            Command::StoreLayout(game, layout) => {
+                self.store_layout(game, layout).await;
+                false
+            }
             Command::RecordFirstBoot(step) => {
                 self.record_first_boot(step).await;
                 false
@@ -851,6 +865,26 @@ impl<R: Fn(Input) + Clone + Send + 'static> Supervisor<R> {
             Ok(None) => error!(%game, "no such game to mark"),
             Err(error) => error!(%error, "cannot record a favourite"),
         }
+    }
+
+    /// Answers with what the library then keeps, whether it took the change or not.
+    async fn store_layout(&self, game: GameId, layout: GameLayout) {
+        let library = Arc::clone(&self.library);
+        let stored = blocking::unblock(move || layout.store(&library, &game)).await;
+        match stored {
+            Ok(true) => {}
+            Ok(false) => error!(%game, "the library takes no more buttons of games"),
+            Err(error) => error!(%game, %error, "cannot store the buttons of a game"),
+        }
+        (self.report)(Input::LayoutStored(self.layouts().await));
+    }
+
+    async fn layouts(&self) -> Option<BTreeMap<GameId, GameLayout>> {
+        let library = Arc::clone(&self.library);
+        blocking::unblock(move || GameLayout::all(&library))
+            .await
+            .inspect_err(|error| error!(%error, "cannot read the buttons of the games"))
+            .ok()
     }
 
     /// Stores the settings and gives the open game its own; returns whether it
@@ -1427,6 +1461,8 @@ fn waits_for_closing(command: &Command, closing_current: bool, held: &VecDeque<C
         | Command::ReadSession
         | Command::SetFavourite { .. }
         | Command::StoreSettings(_)
+        | Command::ReadLayouts
+        | Command::StoreLayout(..)
         | Command::RecordFirstBoot(_) => false,
     }
 }

@@ -302,6 +302,8 @@ pub enum Report {
     Save(ProfileId, GameId, SaveState),
     /// Another console changed the players of this one, or what they did.
     PlayersChanged,
+    /// Another console changed the buttons of games.
+    LayoutsChanged,
     /// A newer save of a game that is open here came from the console of this name; none once
     /// it is no longer the newer, as when the player saved here since.
     WentFurther(ProfileId, GameId, Option<String>),

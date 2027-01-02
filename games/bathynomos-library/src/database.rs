@@ -49,9 +49,10 @@ const SCHEMA: i64 = 1;
 ///
 /// The tables of the home (`crate::home`) hold what the other devices told, and what tells
 /// the revision of a value from one that was changed since. All of it comes again from the
-/// others, or is asked again, once it is lost. `layouts` has the buttons of the games,
-/// `save_states` and `game_states` what a save and a game held when their files were last
-/// read, and `profile_moves` the profiles whose id is being changed, with the new one.
+/// others, or is asked again, once it is lost, but for `layouts`, the buttons of the games, of
+/// a console that has no home. `save_states` and `game_states` are what a save and a game held
+/// when their files were last read, and `profile_moves` the profiles whose id is being
+/// changed, with the new one.
 ///
 /// `plays` declares no reference, so that a history outlives a damaged row of its profile or
 /// game, which the library writes anew; nor do the accounts, lists, unlocks and progress of

@@ -1066,6 +1066,7 @@ async fn what_the_players_share_reaches_every_console() -> TestResult {
                 name: Some("Ada".to_owned()),
                 number: None,
                 avatar: "fox".to_owned(),
+                theme: None,
             },
             revision: Revision::from_all([])?,
         },

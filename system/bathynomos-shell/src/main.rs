@@ -4,6 +4,7 @@
 //! lives; the game supervisor runs on its own thread and reports back
 //! through the Qt event loop.
 
+use std::collections::BTreeMap;
 use std::env;
 use std::fs::File;
 use std::io::ErrorKind;
@@ -13,7 +14,7 @@ use std::sync::{Arc, mpsc};
 use std::thread::{self, JoinHandle};
 
 use anyhow::{Context, anyhow};
-use bathynomos_games::{Engines, Games, ProfileId, SystemId};
+use bathynomos_games::{Engines, GameId, Games, ProfileId, SystemId};
 use bathynomos_library::{BathynomosApps, Catalogues, Profile};
 use bathynomos_shell::bridge::host::Host;
 use bathynomos_shell::catalogues;
@@ -35,7 +36,7 @@ use bathynomos_shell::paths::{
 };
 use bathynomos_shell::profiles;
 use bathynomos_shell::recipes::{self, Recipes};
-use bathynomos_shell::settings::Settings;
+use bathynomos_shell::settings::{GameLayout, Settings};
 use bathynomos_shell::state::{Input, Shell};
 use bathynomos_shell::supervisor::{Command, Supervisor};
 use bathynomos_shell::transfers::Transfers;
@@ -218,6 +219,7 @@ fn run(cli: Cli) -> anyhow::Result<i32> {
                     library,
                     profiles,
                     player,
+                    layouts,
                     first_step,
                 } = match opened {
                     Ok(opened) => opened,
@@ -265,6 +267,7 @@ fn run(cli: Cli) -> anyhow::Result<i32> {
                     library: library.clone(),
                     profiles,
                     current: player,
+                    layouts,
                 });
                 let keepers = if installs {
                     Vec::new()
@@ -557,6 +560,7 @@ struct Opened {
     library: Library,
     profiles: Vec<Profile>,
     player: ProfileId,
+    layouts: BTreeMap<GameId, GameLayout>,
     first_step: Option<Step>,
 }
 
@@ -599,10 +603,11 @@ async fn open(paths: &Paths, wanted: Wanted) -> anyhow::Result<Opened> {
         .await
         .inspect_err(|error| error!(%error, "cannot open the catalogues"))
         .ok();
-    let ((profiles, player), titles, engines) = blocking::unblock(move || {
+    let ((profiles, player), titles, layouts, engines) = blocking::unblock(move || {
         let profiles = profiles::open(&reader)?;
+        let layouts = GameLayout::all(&reader)?;
         let engines = InUse::load(engines, wanted, &reader);
-        Ok::<_, bathynomos_library::Error>((profiles, reader.games()?, engines))
+        Ok::<_, bathynomos_library::Error>((profiles, reader.games()?, layouts, engines))
     })
     .await
     .context("cannot read the library")?;
@@ -610,6 +615,7 @@ async fn open(paths: &Paths, wanted: Wanted) -> anyhow::Result<Opened> {
         library: Library::playable(titles, player.history, Systems::of(&engines.get())),
         profiles,
         player: player.profile,
+        layouts,
         engines,
         games,
         store,

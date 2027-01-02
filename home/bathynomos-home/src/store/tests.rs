@@ -361,6 +361,7 @@ fn look(name: &str) -> PlayerLook {
         name: Some(name.to_owned()),
         number: None,
         avatar: "birds/robin".to_owned(),
+        theme: None,
     }
 }
 

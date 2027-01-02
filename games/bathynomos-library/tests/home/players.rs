@@ -16,6 +16,12 @@ fn name_of(console: &Console) -> TestResult<ProfileName> {
     Ok(profile.ok_or("no profile")?.name)
 }
 
+fn theme_of(console: &Console) -> TestResult<String> {
+    let profiles = console.library.profiles()?;
+    let profile = profiles.into_iter().find(|one| one.id == console.player);
+    Ok(profile.ok_or("no profile")?.theme)
+}
+
 #[test]
 fn nothing_is_told_of_a_profile_before_the_player_has_said_who_it_is() -> TestResult {
     let (salon, bedroom) = paired()?;
@@ -99,6 +105,30 @@ fn a_new_name_follows_the_player() -> TestResult {
     bedroom.library.rename_profile(&bedroom.player, "Two")?;
     exchange(&salon, &bedroom)?;
     assert_eq!(name_of(&salon)?, name_of(&bedroom)?);
+    assert_settled(&salon, &bedroom)
+}
+
+#[test]
+fn a_theme_follows_the_player_and_a_player_without_one_takes_it() -> TestResult {
+    let (salon, bedroom) = paired()?;
+    salon.library.rename_profile(&salon.player, "Ada")?;
+    assert!(bedroom.library.set_theme(&bedroom.player, "light")?);
+    salon
+        .library
+        .answer_for_profile(&salon.player, ProfileAnswer::Add)?;
+    bedroom.learn_from(&salon)?;
+    bedroom
+        .library
+        .answer_for_profile(&bedroom.player, ProfileAnswer::SameAs(salon.player))?;
+    exchange(&salon, &bedroom)?;
+    for console in [&salon, &bedroom] {
+        assert_eq!(name_of(console)?, ProfileName::Chosen("Ada".to_owned()));
+        assert_eq!(theme_of(console)?, "light");
+    }
+    // One that only a newer version has.
+    assert!(salon.library.set_theme(&salon.player, "aurora")?);
+    exchange(&salon, &bedroom)?;
+    assert_eq!(theme_of(&bedroom)?, "aurora");
     assert_settled(&salon, &bedroom)
 }
 

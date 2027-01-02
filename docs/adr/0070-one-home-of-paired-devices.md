@@ -104,7 +104,7 @@ The shell keeps the list, in a file of its own, and signs an entry only once the
 
 ### Changed on both sides
 - **Saves**: by the rules of 0046. The player chooses, and what is not chosen is kept.
-- **The rest never asks.** Favourites and layouts have revisions too. When both sides moved, a favourite stays one, play times add up as they already do, and for a layout the smaller id wins: arbitrary, the same everywhere, and made again in seconds.
+- **The rest never asks.** Favourites, layouts and the look of a profile have revisions too. When both sides moved, a favourite stays one, play times add up as they already do, and for a layout the smaller id wins: arbitrary, the same everywhere, and made again in seconds. So does a look, whole: its name, its picture and its theme have one revision. Only when two consoles first meet does a player without a theme take that of the other.
 - **Places in books and films.** An application that was offline compares the date of its own clock with the server's, so a wrong clock can lose a place or put back an old one. Instead, it remembers the last place the server told, beside the one it owes. If the server still says that one, the new place is told. If not, both moved: the server's is left alone, and the next opening on this device offers both.
 
 ### Signing in to media servers

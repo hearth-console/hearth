@@ -132,6 +132,7 @@ impl Local {
             Input::Profile(profiles::Report::ReadAgain(..)) => None,
             Input::Profile(_)
             | Input::Marked { .. }
+            | Input::LayoutStored(_)
             | Input::Played { .. }
             | Input::Recovered(_)
             | Input::GameExited(_)
@@ -697,7 +698,8 @@ impl<R: Fn(Report)> Keeper<R> {
                 self.look_further();
                 self.saves_changed();
             }
-            Part::Layouts | Part::Wanted => {}
+            Part::Layouts => self.tell(Report::LayoutsChanged),
+            Part::Wanted => {}
         }
     }
 

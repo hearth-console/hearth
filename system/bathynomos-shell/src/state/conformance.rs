@@ -7173,6 +7173,7 @@ impl State {
             profiles,
             // They tell where buttons are, not where anything leads.
             game_layouts: _,
+            layouts_stored: _,
             engine_choices,
             // They tell where the screens of a game are.
             game_screens: _,

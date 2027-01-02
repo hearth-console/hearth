@@ -9,7 +9,7 @@ Status: accepted (2026-12-28). Applies [0046](0046-saves-and-profiles-across-con
 
 ### Where it is
 - **What names the console is a file**, `<data>/home/device.json`, which only the user of the session reads: its two keys, the signed list of devices, the friends, the revision of its list of games. A database repaired in part could lose the removal of a stolen device. One write replaces the file, so a console is in one home or in another, never in between.
-- **What can be told again is in tables**: players, favourites, play times, layouts, the lists of games. They are lost with the database without losing a save.
+- **What can be told again is in tables**: players, favourites, play times, layouts, the lists of games. They are lost with the database without losing a save. A console with no home has nobody to tell it the layouts again: the player chooses them anew.
 - **Saves that wait beside the current one, or that are carried for another console, are directories** with the save described in `save.json` and its files under their digests. A link or a mark of an overlay is only a word there, until the save takes its place.
 - **An earlier save is a whole save directory**, as 0046 replaced it. Its record goes with it.
 

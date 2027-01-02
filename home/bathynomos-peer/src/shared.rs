@@ -28,6 +28,9 @@ pub struct PlayerLook {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub number: Option<u32>,
     pub avatar: String,
+    /// The name of a theme, which a device may not know; `None` until the player chooses one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub theme: Option<String>,
 }
 
 /// What a player did with a game, beside the saves.

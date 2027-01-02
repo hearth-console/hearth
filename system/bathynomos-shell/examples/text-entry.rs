@@ -3,7 +3,7 @@
 //! `bathynomos-compositor`, prints the text entered, and has no library, games
 //! or system services.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::time::SystemTime;
 
 use anyhow::{Context, anyhow};
@@ -104,6 +104,7 @@ fn main() -> anyhow::Result<()> {
             library,
             current: player.id,
             profiles: vec![player],
+            layouts: BTreeMap::new(),
         },
         Input::ScreenReady,
     ] {

@@ -1,7 +1,7 @@
 //! A console without a screen: the real state and its controller, driven by the
 //! inputs of a player and of the system.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::error::Error;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -728,6 +728,7 @@ impl Console {
                 library,
                 current: profiles[0].id,
                 profiles,
+                layouts: BTreeMap::new(),
             },
         );
         shell.handle(0, Input::ScreenReady);

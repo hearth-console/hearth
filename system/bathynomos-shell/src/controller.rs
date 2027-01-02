@@ -1085,6 +1085,10 @@ impl ShellController {
             Effect::RecordFirstBoot(step) => Command::RecordFirstBoot(step),
             Effect::TellController => Command::TellController(self.shell.controller_hints()),
             Effect::StoreSettings => Command::StoreSettings(self.shell.settings()),
+            Effect::ReadLayouts => Command::ReadLayouts,
+            Effect::StoreLayout(game) => {
+                Command::StoreLayout(game, self.shell.stored_layout(&game))
+            }
             Effect::ConfigureDisplays {
                 serial,
                 enabled,

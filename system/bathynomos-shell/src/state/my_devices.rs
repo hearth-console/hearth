@@ -657,6 +657,7 @@ impl Shell {
             },
             Report::Added(id) => self.device_added(id),
             Report::Save(player, game, state) => return self.save_reported(player, game, state),
+            Report::LayoutsChanged => return vec![Effect::ReadLayouts],
             Report::PlayersChanged => return vec![Effect::Profile(ProfileRequest::ReadAgain)],
             Report::WentFurther(player, game, console) => self.went_further(player, game, console),
             Report::EarlierSaves(player, game, saves) => {

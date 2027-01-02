@@ -200,7 +200,7 @@ Up and down move along a side, left and right cross to the callout of the same r
 
 **A back button** does nothing until the player chooses. Its list starts with "Nothing", and a choice takes nothing from the button that does the same: the row says "Also on" before its glyph. The choice leaves the layout as it is and holds under any of them.
 
-The layout applies at once, to the paused game too, and is kept by game id in the settings file of the console. Custom is kept while another layout is chosen, and holds one place for each button, the same on every controller, while the others follow the marks of each. When the buttons an engine gives a console change, a Custom layout made before no longer fits and the game goes back to Same as Settings.
+The layout applies at once, to the paused game too, and is kept by game id in the library, which passes it on to the other consoles of the home; one changed on another console applies as soon as it arrives, in the middle of a game too. Custom is kept while another layout is chosen, and holds one place for each button, the same on every controller, while the others follow the marks of each. A Custom layout that does not fit the buttons of the engine on this console, because they changed or because it was made on a console with another engine, is kept but not used: the game is Same as Settings here.
 
 Hints: Y Reset, unless the layout is Same as Settings and no back button has a choice, which it goes back to; B Back; Adjust on the layout, A Choose on a button. Back: B returns to the page of the game with Buttons focused.
 
