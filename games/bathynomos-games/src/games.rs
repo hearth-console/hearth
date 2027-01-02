@@ -134,6 +134,9 @@ pub struct Launch<'a> {
     pub installed: bool,
     /// Absolute directory for the profile's saves of the game, which must exist.
     pub save_dir: &'a Path,
+    /// The profile's save directories for the other games of the console, for an engine that shows
+    /// them to the game.
+    pub console_saves: &'a [PathBuf],
     /// The shell's picture settings, which the engine starts with.
     pub picture: PictureSettings,
     /// Whether the game may make controllers vibrate.
@@ -253,6 +256,7 @@ impl Games {
             content_dir,
             installed,
             save_dir,
+            console_saves,
             picture,
             vibration,
             gpu,
@@ -276,6 +280,10 @@ impl Games {
         let files = absolute_utf8(files)?;
         let content = absolute_utf8(content)?;
         let save_dir = absolute_utf8(save_dir)?;
+        let shares_saves = engine.saves(system).is_some_and(|saves| saves.shared);
+        let console_saves = shares_saves
+            .then(|| console_saves.iter().map(|dir| absolute_utf8(dir)).collect())
+            .transpose()?;
 
         let _exclusive = self.0.exclusive.lock().await;
         if let Some((loaded, _)) = self.loaded_units().await?.into_iter().next() {
@@ -333,6 +341,7 @@ impl Games {
             player: engine.player(),
             files,
             save_dir,
+            console_saves,
             achievements: session.map(|session| (achievements_file.as_str(), session)),
             drives: app.is_some_and(|app| app.drives),
             history_off: app.is_some_and(|app| !app.keeps_history),

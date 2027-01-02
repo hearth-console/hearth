@@ -35,6 +35,8 @@ pub const ACHIEVEMENTS: &str = "format = 1\n";
 pub const UNLOCKED: (u32, u64) = (7, 1_700_000_000);
 /// How far the player is in another once the game was paused: its id, the count and the target.
 pub const PROGRESS: (u32, u32, u32) = (8, 37, 100);
+/// The file that another game of the console saved.
+pub const OTHER_SAVE: &str = "other-save";
 /// The file the probe writes in its cache directory.
 pub const CACHE_FILE: &str = "cache-written";
 
@@ -236,6 +238,19 @@ fn write_report(options: &Options) -> anyhow::Result<()> {
     check(
         "save-dir-writable".to_owned(),
         reachable(fs::write(options.save_dir.join("written"), b"save")),
+    );
+    check(
+        "console-saves-read-only".to_owned(),
+        match env::var_os("CONSOLE_SAVES") {
+            Some(dir) => {
+                let save = Path::new(&dir).join("0").join(OTHER_SAVE);
+                match (fs::read(&save), File::options().write(true).open(&save)) {
+                    (Ok(_), Err(error)) if error.kind() == ErrorKind::ReadOnlyFilesystem => Ok(()),
+                    other => Err(format!("{other:?}")),
+                }
+            }
+            None => Err("CONSOLE_SAVES unset".to_owned()),
+        },
     );
     let cache_dir = env::var_os("CACHE_DIRECTORY");
     check(

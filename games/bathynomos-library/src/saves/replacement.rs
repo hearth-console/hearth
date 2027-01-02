@@ -376,6 +376,19 @@ impl Library {
         Ok(())
     }
 
+    /// As [`Library::settle_saves_of`], for a reader of these saves: what cannot be completed
+    /// stays as it is, and keeps nothing from the others.
+    pub(crate) fn settle_readable_saves_of(&self, profile: &ProfileId) -> io::Result<()> {
+        for decided in self.decided()? {
+            if decided.parts.iter().any(|part| part.profile == *profile)
+                && let Err(error) = self.settle(&decided)
+            {
+                warn!(%profile, %error, "other games read an earlier save");
+            }
+        }
+        Ok(())
+    }
+
     /// Completes the replacements that were interrupted, when the library opens. One that
     /// cannot be waits for the next start of its games.
     pub(crate) fn resume_replacements(&self) {

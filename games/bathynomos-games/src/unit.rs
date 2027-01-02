@@ -252,6 +252,9 @@ pub(crate) fn address_families(system: SystemId) -> &'static [&'static str] {
 /// Where a game unit sees the file of the achievements to watch.
 pub(crate) const ACHIEVEMENTS: &str = "/run/bathynomos-achievements.toml";
 
+/// Where a unit sees the save directories of the other games of the console, each under a number.
+const CONSOLE_SAVES: &str = "/run/bathynomos/console-saves";
+
 /// Everything a game unit is started from.
 pub(crate) struct UnitPlan<'a> {
     pub unit: &'a UnitName,
@@ -268,6 +271,9 @@ pub(crate) struct UnitPlan<'a> {
     /// The game's file, or the directory of its files.
     pub files: &'a str,
     pub save_dir: &'a str,
+    /// The save directories of the other games of the console, which the unit reads. None for an
+    /// engine whose games read nothing of each other.
+    pub console_saves: Option<Vec<&'a str>>,
     /// The file of the achievements to watch, if there is one, and whose they are.
     pub achievements: Option<(&'a str, &'a Session)>,
     /// Whether the unit has the USB drives.
@@ -314,6 +320,11 @@ impl UnitPlan<'_> {
         environment.extend(
             self.achievements
                 .map(|(_, session)| format!("{ENV_ACHIEVEMENTS}={}", json!(session))),
+        );
+        environment.extend(
+            self.console_saves
+                .as_ref()
+                .map(|_| format!("CONSOLE_SAVES={CONSOLE_SAVES}")),
         );
         environment.extend(self.history_off.then(|| HISTORY_OFF.to_owned()));
         let mut written = vec![
@@ -362,6 +373,12 @@ impl UnitPlan<'_> {
             self.drives.then(drives),
             network.then(resolver),
         ];
+        let console_saves = self.console_saves.iter().flatten().enumerate();
+        let read = read
+            .into_iter()
+            .flatten()
+            .chain(console_saves.map(|(rank, dir)| bind_console_save(rank, dir)))
+            .collect::<Vec<_>>();
         let mut properties = vec![
             (
                 "Description",
@@ -387,10 +404,7 @@ impl UnitPlan<'_> {
                 Variant::from(vec![format!("{ENV_ENGINE}={}", self.engine).into_bytes()]),
             ),
             ("Environment", Variant::from(environment)),
-            (
-                "BindReadOnlyPaths",
-                Variant::from(read.into_iter().flatten().collect::<Vec<_>>()),
-            ),
+            ("BindReadOnlyPaths", Variant::from(read)),
             ("BindPaths", Variant::from(written)),
             (
                 "DeviceAllow",
@@ -446,6 +460,12 @@ fn bind(path: &str) -> Bind {
 
 fn bind_at(path: &str, place: &str) -> Bind {
     (path.to_owned(), place.to_owned(), false, MS_REC)
+}
+
+/// Absent when the save was deleted meanwhile: the game starts without it.
+fn bind_console_save(rank: usize, dir: &str) -> Bind {
+    let place = format!("{CONSOLE_SAVES}/{rank}");
+    (dir.to_owned(), place, true, MS_REC)
 }
 
 /// Absent on a machine without a GPU, controllers, sound server or journal: the engine
@@ -829,6 +849,7 @@ mod tests {
         paths: RuntimePaths,
         content: String,
         save_dir: String,
+        console_saves: Option<Vec<&'static str>>,
         achievements: Option<(String, Session)>,
         drives: bool,
         history_off: bool,
@@ -849,6 +870,7 @@ mod tests {
                 ),
                 content: "/games/a.gba".into(),
                 save_dir: "/saves/a".into(),
+                console_saves: None,
                 achievements: None,
                 drives: false,
                 history_off: false,
@@ -876,6 +898,7 @@ mod tests {
                 player: self.player.as_ref(),
                 files: &self.content,
                 save_dir: &self.save_dir,
+                console_saves: self.console_saves.clone(),
                 achievements: self
                     .achievements
                     .as_ref()
@@ -991,6 +1014,28 @@ mod tests {
             );
             assert_eq!(find(&properties, "PrivateNetwork")?, &Variant::from(true));
         }
+        Ok(())
+    }
+
+    #[test]
+    fn a_game_reads_the_saves_of_the_others_and_cannot_write_them() -> TestResult {
+        let fixture = Fixture {
+            console_saves: Some(vec!["/saves/b"]),
+            ..Fixture::new()
+        };
+        let properties = fixture.properties()?;
+        let save = Variant::from((
+            "/saves/b".to_owned(),
+            "/run/bathynomos/console-saves/0".to_owned(),
+            true,
+            MS_REC,
+        ));
+        assert!(elements(&properties, "BindReadOnlyPaths")?.contains(&save));
+        assert!(!elements(&properties, "BindPaths")?.contains(&save));
+        let variable = Variant::from("CONSOLE_SAVES=/run/bathynomos/console-saves".to_owned());
+        assert!(elements(&properties, "Environment")?.contains(&variable));
+        let alone = Fixture::new().properties()?;
+        assert!(!elements(&alone, "Environment")?.contains(&variable));
         Ok(())
     }
 

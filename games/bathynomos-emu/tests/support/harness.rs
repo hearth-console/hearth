@@ -18,6 +18,8 @@ pub struct Launch<'a> {
     pub options: &'a [&'a str],
     /// The unit's `CACHE_DIRECTORY`, if it has one.
     pub cache: Option<&'a Path>,
+    /// The unit's `CONSOLE_SAVES`, for an engine whose games read the saves of each other.
+    pub console_saves: Option<&'a Path>,
 }
 
 pub trait GameHost {
@@ -66,7 +68,9 @@ impl GameHost for Session {
                 .arg(&game)
                 .env("BATHYNOMOS_GAME", launch.file_name)
                 .env_remove("CACHE_DIRECTORY")
-                .envs(launch.cache.map(|cache| ("CACHE_DIRECTORY", cache)));
+                .env_remove("CONSOLE_SAVES")
+                .envs(launch.cache.map(|cache| ("CACHE_DIRECTORY", cache)))
+                .envs(launch.console_saves.map(|saves| ("CONSOLE_SAVES", saves)));
             Ok(command)
         })
     }

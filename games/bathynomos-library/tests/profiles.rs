@@ -527,6 +527,30 @@ fn a_save_is_listed_with_its_profile_title_size_and_date() -> TestResult {
 }
 
 #[test]
+fn a_game_can_read_what_the_player_saved_in_the_others_of_its_console() -> TestResult {
+    let console = Console::new(&["a", "b", "c", "d"])?;
+    let (ada, alan) = (console.profile("Ada")?, console.profile("Alan")?);
+    for game in ["a", "b", "c"] {
+        console.save(&ada, game, b"save")?;
+    }
+    console.save(&alan, "d", b"another player's")?;
+    console
+        .library
+        .create_save_dir(&ada, &id_of("d"), Some("example-runner"))?
+        .ok_or("no such profile")?;
+    let of_console = |system| {
+        let saves = console.library.console_saves(&ada, system, &id_of("a"))?;
+        Ok::<_, bathynomos_library::Error>(BTreeSet::from_iter(saves))
+    };
+    let others = BTreeSet::from(["b", "c"].map(|game| console.save_dir(&ada, game)));
+    assert_eq!(of_console(SystemId::Gba)?, others);
+    assert!(of_console(SystemId::Psp)?.is_empty());
+    console.library.remove(&id_of("b"), |_| {})?;
+    assert_eq!(of_console(SystemId::Gba)?, others);
+    Ok(())
+}
+
+#[test]
 fn what_an_engine_keeps_goes_with_the_game_or_the_player() -> TestResult {
     let console = Console::new(&["a", "b"])?;
     let (ada, alan) = (console.profile("Ada")?, console.profile("Alan")?);

@@ -432,6 +432,7 @@ impl Console {
             content: &game.disc(),
             options: &arguments.iter().map(String::as_str).collect::<Vec<_>>(),
             cache: Some(cache),
+            console_saves: None,
         })
     }
 
@@ -898,6 +899,7 @@ fn a_disc_that_is_not_one_is_refused() -> anyhow::Result<()> {
         content: &[0xA5; 0x1000],
         options: &arguments.iter().map(String::as_str).collect::<Vec<_>>(),
         cache: None,
+        console_saves: None,
     })?;
     ensure!(game.exit_code()? == 2, "log:\n{}", game.log());
     Ok(())

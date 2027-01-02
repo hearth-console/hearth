@@ -253,6 +253,7 @@ fn run(visible: &Visible) -> anyhow::Result<()> {
         content: &disc.cue,
         options: &arguments.iter().map(String::as_str).collect::<Vec<_>>(),
         cache: None,
+        console_saves: None,
     };
     let is_saved =
         || bathynomos_test_save::saved_ram(&saves).is_some_and(|card| game::is_saved(&card));
@@ -299,6 +300,7 @@ fn swanstation_runs_a_disc_in_one_file() -> anyhow::Result<()> {
             .map(String::as_str)
             .collect::<Vec<_>>(),
         cache: None,
+        console_saves: None,
     })?;
     game.connect()?;
     NTSC.wait_for(&session, game::FIRST, &game)
@@ -321,6 +323,7 @@ fn a_kept_playstation_save_is_read() -> anyhow::Result<()> {
                 content: &disc.cue,
                 options: &arguments.iter().map(String::as_str).collect::<Vec<_>>(),
                 cache: None,
+                console_saves: None,
             };
             let running = session.start_game_with(&launch, &companions)?;
             running.connect()?;

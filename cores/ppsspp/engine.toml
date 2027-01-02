@@ -51,6 +51,7 @@ opengl-es = "3.0"
 [saves.psp]
 media = ["system-storage"]
 resume_points = false
+shared = true
 
 [buttons.psp.original]
 cross = "south"

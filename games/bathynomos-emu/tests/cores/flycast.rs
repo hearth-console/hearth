@@ -225,6 +225,7 @@ fn host(session: &Session, game: Game, gpu_power: &str, cache: &Path) -> anyhow:
         content: &game.disc(),
         options: &arguments.iter().map(String::as_str).collect::<Vec<_>>(),
         cache: Some(cache),
+        console_saves: None,
     })
 }
 
@@ -601,6 +602,7 @@ fn a_file_that_holds_no_disc_is_refused() -> anyhow::Result<()> {
         content: &[0xA5; 0x1000],
         options: &arguments.iter().map(String::as_str).collect::<Vec<_>>(),
         cache: None,
+        console_saves: None,
     })?;
     ensure!(game.exit_code()? == 2, "log:\n{}", game.log());
     Ok(())

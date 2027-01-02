@@ -25,7 +25,7 @@ use std::path::{Path, PathBuf};
 use std::str::FromStr;
 use std::time::SystemTime;
 
-use bathynomos_games::{GameId, InvalidGameId, ProfileId, is_engine_id};
+use bathynomos_games::{GameId, InvalidGameId, ProfileId, SystemId, is_engine_id};
 use bathynomos_save::RevisionId;
 use rusqlite::OptionalExtension;
 use tracing::{error, warn};
@@ -121,6 +121,36 @@ impl Library {
         sync_dir(&profile_dir)?;
         sync_dir(self.saves_dir())?;
         Ok(Some(save_dir))
+    }
+
+    /// The save directories of the games of `system` that `profile` played, but for `game`, with
+    /// BathynomOS's own engine: what a game of that console can read of the others, in no
+    /// particular order. One that left the library is among them, as its save is.
+    pub fn console_saves(
+        &self,
+        profile: &ProfileId,
+        system: SystemId,
+        game: &GameId,
+    ) -> Result<Vec<PathBuf>> {
+        let games: HashSet<String> = self
+            .db()
+            .prepare("SELECT id FROM games WHERE system = ?1")?
+            .query_map([system.as_str()], |row| row.get(0))?
+            .collect::<rusqlite::Result<_>>()?;
+        let _saves = lock(&self.saves_lock);
+        self.settle_readable_saves_of(profile)?;
+        let saves = entries(&self.profile_saves_dir(profile))?
+            .into_iter()
+            .filter(|entry| {
+                directory_name::<SaveName>(entry).is_some_and(|save| {
+                    save.player_engine.is_none()
+                        && save.game != *game
+                        && games.contains(&save.game.to_string())
+                })
+            })
+            .map(|entry| entry.path())
+            .collect();
+        Ok(saves)
     }
 
     /// The saves of every profile, in no particular order, those of which only earlier ones or

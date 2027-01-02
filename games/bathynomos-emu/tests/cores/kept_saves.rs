@@ -24,6 +24,7 @@ fn check(core: &Core) -> anyhow::Result<()> {
                 content: &game.rom,
                 options: &arguments.iter().map(String::as_str).collect::<Vec<_>>(),
                 cache: None,
+                console_saves: None,
             })?;
             running.connect()?;
             let shown = match run {

@@ -273,6 +273,9 @@ pub struct SystemSaves {
     pub media: Vec<SaveMedium>,
     /// Whether the engine can save a point to resume the game from.
     pub resume_points: bool,
+    /// Whether a game sees what the player saved in the others of the system.
+    #[serde(default)]
+    pub shared: bool,
 }
 
 /// How the shell and a running engine work together.
@@ -300,7 +303,7 @@ pub(crate) struct Manifest {
     #[serde(default)]
     pub control: Control,
     #[serde(default)]
-    saves: HashMap<String, SystemSaves>,
+    pub saves: HashMap<String, SystemSaves>,
     #[serde(default)]
     buttons: HashMap<String, ConsoleButtons>,
     #[serde(default)]
@@ -1024,6 +1027,7 @@ exec = [
             Some(&SystemSaves {
                 media: vec![SaveMedium::BatteryRam, SaveMedium::CommandChip],
                 resume_points: false,
+                shared: false,
             })
         );
         let command = engine.command(&Placeholders {

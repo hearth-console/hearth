@@ -2,7 +2,7 @@
 
 use std::os::unix::process::ExitStatusExt as _;
 use std::path::Path;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use anyhow::{Context as _, bail, ensure};
 use bathynomos_games::GameButton;
@@ -191,7 +191,108 @@ fn start_game_with(
         content,
         options: &arguments.iter().map(String::as_str).collect::<Vec<_>>(),
         cache,
+        console_saves: None,
     })
+}
+
+/// Starts the game host on a game that keeps its save as `save`, with what the other games of
+/// the console saved.
+fn start_beside(session: &Session, save: &str, others: &Path) -> anyhow::Result<Game> {
+    let own = Path::new(SAVE_FILE).parent().and_then(Path::file_name);
+    let own = own.context("no directory of the save")?.as_encoded_bytes();
+    let mut program = program(None);
+    let places: Vec<usize> = (0..program.len())
+        .filter(|&at| program[at..].starts_with(own))
+        .collect();
+    for at in places {
+        program[at..at + own.len()].copy_from_slice(save.as_bytes());
+    }
+    let arguments = manifest_arguments(CORE)?;
+    session.start_game(&Launch {
+        core: &core_library(CORE)?,
+        system: "psp",
+        file_name: FILE_NAME,
+        content: &disc::cso(&program),
+        options: &arguments.iter().map(String::as_str).collect::<Vec<_>>(),
+        cache: None,
+        console_saves: Some(others),
+    })
+}
+
+/// The games of the console share its memory stick: one finds there what another saved, and
+/// changes a copy of its own.
+#[test]
+fn a_psp_game_reads_the_save_of_another() -> anyhow::Result<()> {
+    let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    const OTHER: &str = "HRTH00002";
+    const EARLIER: &[u8] = b"an earlier save";
+    let saves = tempfile::tempdir()?;
+    let place = |game: &str| {
+        saves
+            .path()
+            .join(game)
+            .join("core/PSP/SAVEDATA")
+            .join(OTHER)
+    };
+    // A third game has a copy of the save, older than the save.
+    let (other, old) = (place("0"), place("1"));
+    for directory in [&other.join("MORE"), &old] {
+        std::fs::create_dir_all(directory)?;
+    }
+    std::fs::write(other.join("MORE/.HIDDEN"), b"hidden")?;
+    std::fs::write(old.join("DATA.BIN"), b"an old copy")?;
+    std::fs::File::options()
+        .write(true)
+        .open(old.join("DATA.BIN"))?
+        .set_modified(SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000_000))?;
+    for (kept, shown) in [(&SIGNATURE[..], AGAIN), (EARLIER, FIRST)] {
+        std::fs::write(other.join("DATA.BIN"), kept)?;
+        let session = Session::start()?;
+        // What an interrupted copy left.
+        let left = session.save_dir()?.join("core/PSP/SAVEDATA.work");
+        std::fs::create_dir_all(left.join("HALF"))?;
+        let mut game = start_beside(&session, OTHER, saves.path())?;
+        game.connect()?;
+        session
+            .capture_until(|frame| shows(frame, picture(), screen(shown, 0, CENTRE)))
+            .with_context(|| format!("log:\n{}", game.log()))?;
+        game.signal(Signal::TERM)?;
+        ensure!(game.exit_code()? == 0, "log:\n{}", game.log());
+        ensure!(
+            std::fs::read(other.join("DATA.BIN"))? == kept,
+            "the save of the other game changed"
+        );
+        let own = session.save_dir()?.join("core/PSP/SAVEDATA").join(OTHER);
+        if shown == AGAIN {
+            ensure!(!own.exists(), "a game that only read has a copy");
+        } else {
+            ensure!(std::fs::read(own.join("DATA.BIN"))? == SIGNATURE);
+            ensure!(std::fs::read(own.join("MORE/.HIDDEN"))? == b"hidden");
+            ensure!(!own.join("HALF").exists());
+        }
+        ensure!(
+            !left.exists(),
+            "what an interrupted copy left is still there"
+        );
+    }
+    Ok(())
+}
+
+/// Another copy of the game, such as that of another region, is another game to the player.
+#[test]
+fn a_psp_game_does_not_take_the_save_of_another_copy_of_it() -> anyhow::Result<()> {
+    let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let saves = tempfile::tempdir()?;
+    let other = saves.path().join("0/core/PSP/SAVEDATA/HRTH00001");
+    std::fs::create_dir_all(&other)?;
+    std::fs::write(other.join("DATA.BIN"), SIGNATURE)?;
+    let session = Session::start()?;
+    let game = start_beside(&session, "HRTH00001", saves.path())?;
+    game.connect()?;
+    session
+        .capture_until(|frame| shows(frame, picture(), screen(FIRST, 0, CENTRE)))
+        .with_context(|| format!("log:\n{}", game.log()))?;
+    Ok(())
 }
 
 #[test]

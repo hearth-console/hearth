@@ -98,3 +98,4 @@ Each record is short: context, decision, alternatives rejected, consequences, wh
 | [0109](0109-each-session-of-a-profile.md) | The console keeps each session of each profile | accepted, built in part |
 | [0110](0110-recipes-on-64-bit-arm.md) | Recipes on 64-bit ARM | accepted |
 | [0111](0111-what-plays-films-and-music.md) | What plays films and music is a program apart from the pages | accepted, built for an application |
+| [0115](0115-games-that-read-the-saves-of-others.md) | A game reads what the others of its console saved | accepted, built for the PSP |

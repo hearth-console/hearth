@@ -1,0 +1,331 @@
+Read the saves of the other games
+
+The games of a PSP share its memory stick, so a sequel finds there the save of the
+game before it. BathynomOS keeps the saves of each game apart, and gives in
+CONSOLE_SAVES a read-only directory that holds the save directories of the others.
+The core shows them in PSP/SAVEDATA beside the game's own, which win over one of the
+same name. A game that changes the save of another gets a copy of its own first, whole
+on the disk before it counts. It does not find those that begin with the code of its
+own disc: another copy of the same game, which the library keeps apart, wrote them.
+
+diff --git a/Core/Dialog/SavedataParam.cpp b/Core/Dialog/SavedataParam.cpp
+index 7acb2d2..d4d99fd 100644
+--- a/Core/Dialog/SavedataParam.cpp
++++ b/Core/Dialog/SavedataParam.cpp
+@@ -340,7 +340,9 @@ bool SavedataParam::Delete(SceUtilitySavedataParam* param, const std::string &sa
+ 		return false;
+ 	}
+ 
+-	if (!pspFileSystem.GetFileInfo(dirPath).exists) {
++	const PSPFileInfo save = pspFileSystem.GetFileInfo(dirPath);
++	// That of another game has no write bits, and this game cannot delete it.
++	if (!save.exists || !(save.access & 0222)) {
+ 		return false;
+ 	}
+ 
+@@ -1572,6 +1574,9 @@ int SavedataParam::SetPspParam(SceUtilitySavedataParam *param) {
+ 		for (auto save : allSaves) {
+ 			if (save.type != FILETYPE_DIRECTORY || save.name == "." || save.name == "..")
+ 				continue;
++			// The save of another game, which this one cannot delete.
++			if (!(save.access & 0222))
++				continue;
+ 			std::string fileDataDir = savePath + save.name;
+ 			PSPFileInfo info = GetSaveInfo(fileDataDir);
+ 			SetFileInfo(realCount, info, "", save.name);
+diff --git a/Core/FileSystems/DirectoryFileSystem.cpp b/Core/FileSystems/DirectoryFileSystem.cpp
+index 3fccc53..e7912d9 100644
+--- a/Core/FileSystems/DirectoryFileSystem.cpp
++++ b/Core/FileSystems/DirectoryFileSystem.cpp
+@@ -19,6 +19,7 @@
+ 
+ #include <algorithm>
+ #include <ctime>
++#include <filesystem>
+ #include <limits>
+ 
+ #include "Common/Data/Text/I18n.h"
+@@ -550,6 +551,116 @@ void DirectoryFileHandle::Close() {
+ #endif
+ }
+ 
++void DirectoryFileSystem::ReadSavesOfOtherGames(const Path &directory) {
++	// What an interrupted copy left.
++	File::DeleteDirRecursively(GetLocalPath("PSP/SAVEDATA.work"));
++	std::map<std::string, uint64_t> written;
++	std::vector<File::FileInfo> games;
++	File::GetFilesInDir(directory, &games);
++	for (const auto &game : games) {
++		std::vector<File::FileInfo> saves;
++		File::GetFilesInDir(game.fullName / "core/PSP/SAVEDATA", &saves);
++		for (const auto &save : saves) {
++			if (!save.isDirectory) {
++				continue;
++			}
++			std::vector<File::FileInfo> files;
++			File::GetFilesInDir(save.fullName, &files);
++			uint64_t last = 0;
++			for (const auto &file : files) {
++				last = std::max(last, file.mtime);
++			}
++			std::string name = save.name;
++			std::transform(name.begin(), name.end(), name.begin(), tolower);
++			const auto [known, isNew] = written.try_emplace(name, last);
++			if (isNew || last > known->second) {
++				known->second = last;
++				otherSaves_[name] = save;
++			}
++		}
++	}
++}
++
++// Splits a path in the save data of the memory stick after the folder of the save.
++static bool SplitSavePath(std::string_view path, std::string_view *save, std::string_view *rest) {
++	std::vector<std::string_view> parts;
++	SplitString(path, '/', parts);
++	parts.erase(std::remove(parts.begin(), parts.end(), std::string_view()), parts.end());
++	if (parts.size() < 2 || !equalsNoCase(parts[0], "PSP") || !equalsNoCase(parts[1], "SAVEDATA")) {
++		return false;
++	}
++	*save = parts.size() > 2 ? parts[2] : std::string_view();
++	*rest = parts.size() > 3 ? path.substr(parts[3].data() - path.data()) : std::string_view();
++	return true;
++}
++
++// Another copy of this game has saves of its own, which are not those of this one.
++static bool IsSaveOfThisGame(std::string_view save) {
++	return startsWithNoCase(save, g_paramSFO.GetDiscID());
++}
++
++Path DirectoryFileSystem::FindOtherSave(std::string_view path, std::string *rest) {
++	std::string_view save, inSave;
++	if (otherSaves_.empty() || !SplitSavePath(path, &save, &inSave) || IsSaveOfThisGame(save)) {
++		return Path();
++	}
++	std::string name(save);
++	std::transform(name.begin(), name.end(), name.begin(), tolower);
++	const auto other = otherSaves_.find(name);
++	if (other == otherSaves_.end()) {
++		return Path();
++	}
++	std::string own(path.substr(0, save.data() + save.size() - path.data()));
++	if (FixPathCaseStripPSP(basePath, own, FPC_FILE_MUST_EXIST, flags) && File::Exists(GetLocalPath(own))) {
++		return Path();
++	}
++	*rest = inSave;
++	return other->second.fullName;
++}
++
++static bool SyncToDisk(const std::filesystem::path &path) {
++	const int file = open(path.c_str(), O_RDONLY | O_CLOEXEC);
++	if (file < 0) {
++		return false;
++	}
++	const bool synced = fsync(file) == 0;
++	close(file);
++	return synced;
++}
++
++// Half a copy would hide the whole save, so it takes its place once it is on the disk.
++bool DirectoryFileSystem::CopyOtherSave(std::string_view path) {
++	namespace fs = std::filesystem;
++	std::string rest;
++	const Path other = FindOtherSave(path, &rest);
++	if (other.empty()) {
++		return true;
++	}
++	const fs::path saves = GetLocalPath("PSP/SAVEDATA").ToString();
++	const fs::path copy = GetLocalPath("PSP/SAVEDATA.work").ToString();
++	std::error_code error;
++	fs::create_directories(saves, error);
++	if (!error) {
++		fs::copy(other.ToString(), copy, fs::copy_options::recursive, error);
++	}
++	bool synced = !error && SyncToDisk(copy);
++	if (synced) {
++		for (fs::recursive_directory_iterator file(copy, error), end; synced && !error && file != end; file.increment(error)) {
++			synced = SyncToDisk(file->path());
++		}
++	}
++	if (synced && !error) {
++		fs::rename(copy, saves / other.GetFilename(), error);
++	}
++	if (!synced || error) {
++		ERROR_LOG(Log::FileSystem, "Cannot copy the save %s of another game: %s", other.c_str(), error.message().c_str());
++		std::error_code ignored;
++		fs::remove_all(copy, ignored);
++		return false;
++	}
++	return true;
++}
++
+ void DirectoryFileSystem::CloseAll() {
+ 	for (auto iter = entries.begin(); iter != entries.end(); ++iter) {
+ 		INFO_LOG(Log::FileSystem, "DirectoryFileSystem::CloseAll(): Force closing %d (%s)", (int)iter->first, iter->second.guestFilename.c_str());
+@@ -560,7 +671,9 @@ void DirectoryFileSystem::CloseAll() {
+ 
+ bool DirectoryFileSystem::MkDir(const std::string &dirname) {
+ 	bool result;
+-	if (flags & FileSystemFlags::CASE_SENSITIVE) {
++	if (!CopyOtherSave(dirname)) {
++		result = false;
++	} else if (flags & FileSystemFlags::CASE_SENSITIVE) {
+ 		// Must fix case BEFORE attempting, because MkDir would create
+ 		// duplicate (different case) directories
+ 		std::string fixedCase = dirname;
+@@ -634,6 +747,9 @@ int DirectoryFileSystem::MoveFileToPath(const std::string &from, const std::stri
+ 	if (from == fullTo)
+ 		return ReplayApplyDisk(ReplayAction::FILE_RENAME, SCE_KERNEL_ERROR_ERRNO_FILE_ALREADY_EXISTS, CoreTiming::GetGlobalTimeUs());
+ 
++	if (!CopyOtherSave(from) || !CopyOtherSave(to))
++		return ReplayApplyDisk(ReplayAction::FILE_RENAME, -1, CoreTiming::GetGlobalTimeUs());
++
+ 	Path fullFrom = GetLocalPath(from);
+ 
+ 	if (flags & FileSystemFlags::CASE_SENSITIVE) {
+@@ -667,6 +783,8 @@ int DirectoryFileSystem::MoveFileToPath(const std::string &from, const std::stri
+ bool DirectoryFileSystem::RemoveFile(const std::string &filename) {
+ 	std::string resolved = filename;
+ 	ResolveShortNames(resolved);
++	if (!CopyOtherSave(resolved))
++		return (bool)ReplayApplyDisk(ReplayAction::FILE_REMOVE, false, CoreTiming::GetGlobalTimeUs());
+ 	Path localPath = GetLocalPath(resolved);
+ 
+ 	// Quiet when a miss only means the case is off.
+@@ -743,7 +861,21 @@ int DirectoryFileSystem::OpenFile(std::string filename, FileAccess access, const
+ 	OpenFileEntry entry;
+ 	entry.hFile.fileSystemFlags_ = flags;
+ 	u32 err = 0;
+-	bool success = entry.hFile.Open(basePath, filename, (FileAccess)(access & FILEACCESS_PSP_FLAGS), err);
++	Path directory = basePath;
++	std::string localName = filename;
++	if (access & (FILEACCESS_WRITE | FILEACCESS_APPEND | FILEACCESS_CREATE | FILEACCESS_TRUNCATE)) {
++		if (!CopyOtherSave(filename)) {
++			return SCE_KERNEL_ERROR_ERRNO_NO_PERM;
++		}
++	} else {
++		std::string rest;
++		const Path other = FindOtherSave(filename, &rest);
++		if (!other.empty()) {
++			directory = other;
++			localName = rest;
++		}
++	}
++	bool success = entry.hFile.Open(directory, localName, (FileAccess)(access & FILEACCESS_PSP_FLAGS), err);
+ 	if (err == 0 && !success) {
+ 		err = SCE_KERNEL_ERROR_ERRNO_FILE_NOT_FOUND;
+ 	}
+@@ -875,7 +1007,12 @@ PSPFileInfo DirectoryFileSystem::GetFileInfo(std::string filename) {
+ 
+ 	File::FileInfo info;
+ 	Path fullName = GetLocalPath(filename);
+-	if (!File::GetFileInfo(fullName, &info)) {
++	std::string rest;
++	const Path other = FindOtherSave(filename, &rest);
++	if (!other.empty()) {
++		if (!FixPathCase(other, rest, FPC_FILE_MUST_EXIST) || !File::GetFileInfo(other / rest, &info))
++			return ReplayApplyDiskFileInfo(x, CoreTiming::GetGlobalTimeUs());
++	} else if (!File::GetFileInfo(fullName, &info)) {
+ 		if (flags & FileSystemFlags::CASE_SENSITIVE) {
+ 			if (!FixPathCaseStripPSP(basePath, filename, FPC_FILE_MUST_EXIST, this->flags))
+ 				return ReplayApplyDiskFileInfo(x, CoreTiming::GetGlobalTimeUs());
+@@ -894,7 +1031,7 @@ PSPFileInfo DirectoryFileSystem::GetFileInfo(std::string filename) {
+ 	if (x.type != FILETYPE_DIRECTORY) {
+ 		x.size = info.size;
+ 	}
+-	x.access = PspAccessBits(info.isDirectory, info.isWritable);
++	x.access = other.empty() ? PspAccessBits(info.isDirectory, info.isWritable) : 0555;
+ 	time_t atime = info.atime;
+ 	time_t ctime = info.ctime;
+ 	time_t mtime = info.mtime;
+@@ -1011,9 +1148,14 @@ std::vector<PSPFileInfo> DirectoryFileSystem::GetDirListing(std::string_view pat
+ 	std::vector<File::FileInfo> files;
+ 	Path localPath = GetLocalPath(path);
+ 	const int flags = File::GETFILES_GETHIDDEN | File::GETFILES_GET_NAVIGATION_ENTRIES;
++	std::string rest;
++	const Path other = FindOtherSave(path, &rest);
++	if (!other.empty() && FixPathCase(other, rest, FPC_FILE_MUST_EXIST)) {
++		localPath = other / rest;
++	}
+ 	bool success = File::GetFilesInDir(localPath, &files, nullptr, flags);
+ 
+-	if (this->flags & FileSystemFlags::CASE_SENSITIVE) {
++	if (other.empty() && this->flags & FileSystemFlags::CASE_SENSITIVE) {
+ 		if (!success) {
+ 			// TODO: Case sensitivity should be checked on a file system basis, right?
+ 			std::string fixedPath(path);
+@@ -1031,6 +1173,19 @@ std::vector<PSPFileInfo> DirectoryFileSystem::GetDirListing(std::string_view pat
+ 		return ReplayApplyDiskListing(myVector, CoreTiming::GetGlobalTimeUs());
+ 	}
+ 
++	const size_t ownFiles = files.size();
++	std::string_view save, inSave;
++	if (SplitSavePath(path, &save, &inSave) && save.empty()) {
++		for (const auto &[name, other] : otherSaves_) {
++			const bool listed = std::any_of(files.begin(), files.begin() + ownFiles, [&](const File::FileInfo &own) {
++				return equalsNoCase(own.name, other.name);
++			});
++			if (!listed && !IsSaveOfThisGame(other.name)) {
++				files.push_back(other);
++			}
++		}
++	}
++
+ 	bool hideISOFiles = PSP_CoreParameter().compat.flags().HideISOFiles;
+ 
+ 	// Then apply transforms to match PSP idiosynchrasies, as we convert the entries.
+@@ -1071,7 +1226,8 @@ std::vector<PSPFileInfo> DirectoryFileSystem::GetDirListing(std::string_view pat
+ 		} else {
+ 			entry.type = FILETYPE_NORMAL;
+ 		}
+-		entry.access = PspAccessBits(file.isDirectory, file.isWritable);
++		const bool isOwn = &file < files.data() + ownFiles;
++		entry.access = isOwn ? PspAccessBits(file.isDirectory, file.isWritable) : 0555;
+ 		entry.exists = file.exists;
+ 
+ 		localtime_r((time_t*)&file.atime, &entry.atime);
+diff --git a/Core/FileSystems/DirectoryFileSystem.h b/Core/FileSystems/DirectoryFileSystem.h
+index da4f5cc..235ec9b 100644
+--- a/Core/FileSystems/DirectoryFileSystem.h
++++ b/Core/FileSystems/DirectoryFileSystem.h
+@@ -67,6 +67,10 @@ class DirectoryFileSystem : public IFileSystem {
+ 
+ 	void CloseAll();
+ 
++	// Shows in PSP/SAVEDATA what the other games of the console saved. `directory` holds the
++	// save directory of each. They are never written: a game that changes one gets a copy of its own.
++	void ReadSavesOfOtherGames(const Path &directory);
++
+ 	void DoState(PointerWrap &p) override;
+ 	std::vector<PSPFileInfo> GetDirListing(std::string_view path, bool *exists = nullptr) override;
+ 	int      OpenFile(std::string filename, FileAccess access, const char *devicename = nullptr) override;
+@@ -113,6 +117,14 @@ class DirectoryFileSystem : public IFileSystem {
+ 	// generated from, so a game that read a short name out of d_private can open the file by it.
+ 	void ResolveShortNames(std::string &path);
+ 
++	// By their names in lower case: of several saves of one name, the one written last.
++	std::map<std::string, File::FileInfo> otherSaves_;
++
++	// The save of another game that a path leads in, and the rest of the path there. Empty when
++	// this game has one of that name.
++	Path FindOtherSave(std::string_view path, std::string *rest);
++	bool CopyOtherSave(std::string_view path);
++
+ 	// Guards ResolveShortNames against re-entering itself through GetDirListing.
+ 	bool resolvingShortNames_ = false;
+ };
+diff --git a/Core/System.cpp b/Core/System.cpp
+index e804f0d..35100b8 100644
+--- a/Core/System.cpp
++++ b/Core/System.cpp
+@@ -398,6 +398,10 @@ static void MountFileSystems() {
+ 		memstickSystem = std::make_shared<DirectoryFileSystem>(&pspFileSystem, g_Config.memStickDirectory, memstickFlags);
+ 	}
+ 
++	if (const char *consoleSaves = getenv("CONSOLE_SAVES")) {
++		memstickSystem->ReadSavesOfOtherGames(Path(consoleSaves));
++	}
++
+ 	pspFileSystem.Mount("ms0:", memstickSystem);
+ 	pspFileSystem.Mount("fatms0:", memstickSystem);
+ 	pspFileSystem.Mount("fatms:", memstickSystem);

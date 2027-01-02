@@ -148,6 +148,7 @@ impl Run {
             content_dir: Some(&files.content_dir),
             installed: false,
             save_dir: &files.save_dir,
+            console_saves: &[],
             picture: PictureSettings::default(),
             vibration: true,
             gpu: None,

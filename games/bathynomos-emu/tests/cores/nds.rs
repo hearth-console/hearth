@@ -767,6 +767,7 @@ fn start_ending(session: &Session, ending: &[u32]) -> anyhow::Result<harness::Ga
         content: &plain_rom(&[&WAIT, ending].concat()),
         options: &arguments.iter().map(String::as_str).collect::<Vec<_>>(),
         cache: None,
+        console_saves: None,
     })?;
     game.connect()?;
     Ok(game)
@@ -844,6 +845,7 @@ fn a_game_that_cannot_start_is_refused() -> anyhow::Result<()> {
             content: &content,
             options: &options,
             cache: None,
+            console_saves: None,
         })?;
         let status = game.exit_code().context(what)?;
         ensure!(status == 2, "{what}: status {status}; log:\n{}", game.log());

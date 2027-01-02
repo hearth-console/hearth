@@ -87,6 +87,7 @@ impl TestGames for Session {
             content,
             options: &[],
             cache: None,
+            console_saves: None,
         })
     }
 
@@ -134,6 +135,7 @@ fn launch(
         content,
         options,
         cache,
+        console_saves: None,
     })
 }
 

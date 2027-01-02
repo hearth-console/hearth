@@ -30,8 +30,8 @@ use futures_util::{Stream, StreamExt};
 use zbus::{Connection, proxy};
 
 use crate::engine::{
-    ACHIEVEMENTS, CACHE_FILE, PAUSE_RECEIVED, PROGRESS, REPORT, SETTINGS_RECEIVED, TRACK, UNLOCKED,
-    open_device,
+    ACHIEVEMENTS, CACHE_FILE, OTHER_SAVE, PAUSE_RECEIVED, PROGRESS, REPORT, SETTINGS_RECEIVED,
+    TRACK, UNLOCKED, open_device,
 };
 
 const ENGINE_ID: &str = "probe";
@@ -59,13 +59,14 @@ pub const ENGINE_IDS: [&str; 5] = [
 const PROFILE: &str = "936da01f9abd4d9d80c702af85c822a8";
 
 /// Checks the probe engine reports besides one per target and one per render node.
-const PROBE_CHECKS: [&str; 14] = [
+const PROBE_CHECKS: [&str; 15] = [
     "own-cgroup-read-only",
     "no-cgroup-namespace",
     "container-namespaces",
     "no-ipv4",
     "no-ipv6",
     "save-dir-writable",
+    "console-saves-read-only",
     "cache-directory",
     "cache-writable",
     "content-readable",
@@ -517,7 +518,10 @@ impl Run {
             ]
             .map(str::to_owned),
         );
-        let manifest = format!("systems = [\"gba\"]\nexec = {exec:?}\n");
+        let manifest = format!(
+            "systems = [\"gba\"]\nexec = {exec:?}\n[saves.gba]\nmedia = [\"battery-ram\"]\n\
+             resume_points = false\nshared = true\n"
+        );
         Ok(Engine::parse(ENGINE_ID, &manifest)?)
     }
 
@@ -535,7 +539,12 @@ impl Run {
         let save_dir = self
             .root
             .join(format!("save-{}-{}", process::id(), self.launches));
+        let other_save = self
+            .root
+            .join(format!("other-save-{}-{}", process::id(), self.launches));
         fs::create_dir(&save_dir)?;
+        fs::create_dir(&other_save)?;
+        fs::write(other_save.join(OTHER_SAVE), b"save")?;
         let launch = Launch {
             engine: &engine,
             system: SystemId::Gba,
@@ -545,6 +554,7 @@ impl Run {
             content_dir: self.content.parent(),
             installed: false,
             save_dir: &save_dir,
+            console_saves: &[other_save],
             picture: PictureSettings::default(),
             vibration: true,
             gpu: None,

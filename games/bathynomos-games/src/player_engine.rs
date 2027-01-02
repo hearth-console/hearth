@@ -208,6 +208,10 @@ impl Engine {
         if !manifest.arguments.is_empty() {
             return Err(PlayerEngineError::ReservedKey("arguments").into());
         }
+        // It would read what the engines of BathynomOS saved.
+        if manifest.saves.values().any(|saves| saves.shared) {
+            return Err(PlayerEngineError::ReservedKey("shared").into());
+        }
         let import_dir = own
             .import_dir
             .map(|dir| match is_storable(&dir) {
@@ -707,6 +711,11 @@ extensions = ["exa", "ex2"]
                 "control = \"none\"",
                 "arguments = { gba = [\"-x\"] }",
                 PlayerEngineError::ReservedKey("arguments"),
+            ),
+            (
+                "control = \"none\"",
+                "saves.gba = { media = [\"battery-ram\"], resume_points = false, shared = true }",
+                PlayerEngineError::ReservedKey("shared"),
             ),
             (
                 "\"gba\"",

@@ -1018,6 +1018,7 @@ fn start_game_with(
         content,
         options: &arguments.iter().map(String::as_str).collect::<Vec<_>>(),
         cache: None,
+        console_saves: None,
     };
     session.start_game_with(&launch, titles)
 }

@@ -288,7 +288,7 @@ other = "english"
 fr = "french"
 ```
 
-It takes the keys above but `arguments`, `install` and `prepare`, and these, which a
+It takes the keys above but `arguments`, `install`, `prepare` and the `shared` of `saves`, and these, which a
 manifest of BathynomOS cannot have:
 
 | Key | Type | Meaning |
@@ -431,6 +431,13 @@ resume_points = false
 |---|---|---|
 | `media` | array of `battery-ram`, `command-chip`, `memory-card`, `system-storage` | The save media the system's games use; each game uses one or more of them. Battery RAM is written byte by byte (NES, SNES, Mega Drive, Master System, Game Gear, Game Boy, GBA SRAM games); a chip is written by commands (GBA flash and EEPROM games, a few NES, Game Gear and Game Boy Color games, N64, DS); a memory card (PlayStation, GameCube, Dreamcast); the console's own storage (Nintendo 3DS, PSP, Wii). |
 | `resume_points` | boolean | Whether the engine can save a resume point for the system. `false` for every system in v1. |
+| `shared` | boolean | Optional, `false` by default. Whether a game sees what the player saved in the others of the system, as on a console that keeps the saves of all its games together. |
+
+With `shared`, `CONSOLE_SAVES` is the path of a directory that holds, read-only and each under a
+number, the save directories of the other games of the system that the profile played with an engine
+of BathynomOS. The engine shows its game the saves in them beside the game's own, which win over one of the
+same name, then the one written last, and never offers to change them
+([ADR 0115](../docs/adr/0115-games-that-read-the-saves-of-others.md)).
 
 Each profile has its own save directory for a game,
 `/var/lib/bathynomos/saves/<profile id>/<game id>/`

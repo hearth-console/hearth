@@ -443,6 +443,7 @@ fn run(core: &Core, outputs: Outputs) -> anyhow::Result<()> {
         content: &game.rom,
         options: &arguments.iter().map(String::as_str).collect::<Vec<_>>(),
         cache: None,
+        console_saves: None,
     };
 
     let mut first = session.start_game(&launch)?;
@@ -617,6 +618,7 @@ fn an_option_the_core_does_not_declare_is_logged_and_the_game_starts() -> anyhow
             "mgba_color_correction=Sepia",
         ],
         cache: None,
+        console_saves: None,
     })?;
     started.connect()?;
     Picture::new(&MGBA, Outputs::One)?.wait_for(&session, game.first, &started)?;
