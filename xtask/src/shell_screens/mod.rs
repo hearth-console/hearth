@@ -223,22 +223,7 @@ fn parse_size_of(sizes: &[(u32, u32)], text: &str) -> Result<(u32, u32), String>
 
 pub fn run(args: &Args) -> Result<()> {
     let root = repo_root();
-    run_command(Command::new(env!("CARGO")).current_dir(&root).args([
-        "build",
-        "--locked",
-        "-p",
-        "bathynomos-compositor",
-        "-p",
-        "bathynomos-shell",
-        "-p",
-        "bathynomos-recovery",
-        "-p",
-        "bathynomos-self-test",
-        "-p",
-        "bathynomos-emu",
-        "-p",
-        "bathynomos-native",
-    ]))?;
+    build_programs(&root)?;
     let bin = build_dir(&root);
     let out = root.join(&args.out);
     recreate_dir(&out)?;
@@ -414,6 +399,30 @@ pub fn run(args: &Args) -> Result<()> {
         bail!("layout checks failed:\n{}", failures.join("\n"));
     }
     Ok(())
+}
+
+/// Builds what the captures and [`crate::text_entry`] run. Cargo picks the features of a
+/// dependency from all that one command builds, so two commands would compile most of them twice.
+pub(crate) fn build_programs(root: &Path) -> Result<()> {
+    run_command(Command::new(env!("CARGO")).current_dir(root).args([
+        "build",
+        "--locked",
+        "-p",
+        "bathynomos-compositor",
+        "-p",
+        "bathynomos-shell",
+        "-p",
+        "bathynomos-recovery",
+        "-p",
+        "bathynomos-self-test",
+        "-p",
+        "bathynomos-emu",
+        "-p",
+        "bathynomos-native",
+        "--bins",
+        "--example",
+        "text-entry",
+    ]))
 }
 
 /// Where cargo puts what it builds in the development profile.

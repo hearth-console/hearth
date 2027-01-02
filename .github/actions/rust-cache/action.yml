@@ -2,8 +2,8 @@ name: Keep the compiled dependencies
 description: >-
   Restores the crates.io dependencies that a run of main compiled. The repository has 10 GB for
   all its caches, and GitHub drops the least recently used beyond that. So jobs that compile the
-  same things share a cache, which one of them saves, and only in the runs of main. They start
-  without it, so that it never piles up what is no longer used.
+  same things share a cache, which one of them saves, and only in the runs of main. A run that
+  saves starts without it, so that it never piles up what is no longer used.
 
 inputs:
   name:
@@ -21,11 +21,21 @@ inputs:
 runs:
   using: composite
   steps:
-    - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+    - name: Look for the cache to save
+      if: ${{ inputs.save == 'true' && github.ref == 'refs/heads/main' }}
+      id: saved
+      uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       with:
         shared-key: ${{ inputs.name }}
         workspaces: ${{ inputs.workspaces }}
         # A failed test or scenario says nothing about the crates compiled before it.
         cache-on-failure: true
-        lookup-only: ${{ inputs.save == 'true' && github.ref == 'refs/heads/main' }}
-        save-if: ${{ inputs.save == 'true' && github.ref == 'refs/heads/main' }}
+        lookup-only: true
+    # Once saved for the same dependencies, it is not saved again: the run then uses it, too.
+    - name: Restore the cache
+      if: ${{ steps.saved.outcome == 'skipped' || steps.saved.outputs.cache-hit == 'true' }}
+      uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      with:
+        shared-key: ${{ inputs.name }}
+        workspaces: ${{ inputs.workspaces }}
+        save-if: false

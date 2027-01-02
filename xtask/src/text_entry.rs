@@ -37,10 +37,10 @@ use bathynomos_test_inputplumber::{FakeInputPlumber, SystemBus};
 use crate::shell_screens::layout::{FOCUS_FILL, Frame, Home, MARGIN_X};
 use crate::shell_screens::{
     CONTROLLER, Guard, OUTPUT, PRESS, SHELL_MODE, SIZES, SOCKET_NAME, STILL, await_capture,
-    build_dir, command, create, parse_size, press, qml_warnings, read_log, start_compositor,
-    wait_until,
+    build_dir, build_programs, command, create, parse_size, press, qml_warnings, read_log,
+    start_compositor, wait_until,
 };
-use crate::{recreate_dir, repo_root, run_command};
+use crate::{recreate_dir, repo_root};
 
 /// The keyboard's shares, and its size in the units of `Metrics`.
 const COLUMNS: f64 = 12.0;
@@ -77,18 +77,7 @@ pub struct Args {
 
 pub fn run(args: &Args) -> Result<()> {
     let root = repo_root();
-    run_command(Command::new(env!("CARGO")).current_dir(&root).args([
-        "build",
-        "--locked",
-        "-p",
-        "bathynomos-compositor",
-        "-p",
-        "bathynomos-shell",
-        "--bin",
-        "bathynomos-compositor",
-        "--example",
-        "text-entry",
-    ]))?;
+    build_programs(&root)?;
     let out = root.join(&args.out);
     recreate_dir(&out)?;
     let work = tempfile::tempdir()?;
