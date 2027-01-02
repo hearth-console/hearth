@@ -6,15 +6,16 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::sync::Arc;
 
-use bathynomos_games::GameId;
+use bathynomos_games::{GameId, SystemId};
 use bathynomos_library::{
     Candidate, CatalogueAddress, FoundEngine, FoundRecipe, ImportEnd, ImportReport, Interruption,
-    NotImported, Offer, Place as GamesPlace, RecipeOrigin, TransferId, arrange,
+    NotImported, Offer, Place as GamesPlace, RecipeOrigin, SystemSoftware, TransferId, arrange,
 };
 use bathynomos_recipe::Recipe;
 
 use super::destination::DestinationPage;
 use super::games_drives::DriveFocus;
+use super::options::Options;
 use super::recipe::{RecipePage, RecipeRow};
 use super::settings::{Place as SettingsPlace, SettingsScreen};
 use super::transfers::{InstallerDrive, Speed};
@@ -27,6 +28,7 @@ use crate::importer::{Found, Place, Report};
 use crate::installers;
 use crate::library::Library;
 use crate::recipes::{Find, Subject as Wanted};
+use crate::storage::Command;
 
 /// One scan of a drive: a drive read again has another.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
@@ -70,8 +72,10 @@ impl Scan {
 }
 
 impl Source {
-    fn holds_games(&self) -> bool {
-        matches!(&self.scan, Scan::Ended(found) if !found.contents.games.is_empty())
+    /// Whether it holds what an import copies.
+    fn holds_imports(&self) -> bool {
+        matches!(&self.scan, Scan::Ended(found)
+            if !found.contents.games.is_empty() || !found.contents.system_software.is_empty())
     }
 
     /// The addresses of catalogues that it holds.
@@ -92,11 +96,19 @@ impl Source {
             Scan::Running { .. } | Scan::Unreadable => 0,
         }
     }
+
+    /// Whether it holds system software that is not on the console yet.
+    fn has_new_software(&self) -> bool {
+        matches!(&self.scan, Scan::Ended(found)
+            if found.contents.new_system_software().next().is_some())
+    }
 }
 
-/// The games chosen on a drive.
+/// What is chosen on a drive.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Choice {
+    /// Positions among the system software found.
+    software: BTreeSet<usize>,
     /// Positions among the games found.
     included: BTreeSet<usize>,
     focus: ChoiceFocus,
@@ -112,7 +124,9 @@ enum ChoiceFocus {
     /// The button that imports them.
     Start,
     ManageStorage,
-    /// A position among the games found.
+    /// A position among the system software found.
+    Software(usize),
+    /// A position among the games found, after the system software.
     Game(usize),
     /// A position among the recipes found, after the games.
     Recipe(usize),
@@ -120,11 +134,13 @@ enum ChoiceFocus {
     Catalogue(usize),
 }
 
-/// Games chosen on a drive that is read again since.
+/// What was chosen on a drive that is read again since.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Chosen {
     drive: DriveId,
     found: Arc<Found>,
+    /// The consoles whose system software was.
+    software: HashSet<SystemId>,
     /// Positions among the games found.
     games: BTreeSet<usize>,
     /// What the player had the finds go into, by their positions.
@@ -156,6 +172,8 @@ pub struct Copying {
     drive: DriveId,
     label: Option<String>,
     found: Arc<Found>,
+    /// What is copied before the games.
+    software: Arc<[SystemSoftware]>,
     /// Positions among the games found, in the order of the import.
     games: Vec<usize>,
     /// The same games, each for the game of the console that it goes into.
@@ -164,6 +182,7 @@ pub struct Copying {
     destinations: BTreeMap<usize, Option<GameId>>,
     /// Where the new ones go.
     place: GamesPlace,
+    /// That of what is copied, among the system software and then the games.
     index: usize,
     copied: u64,
     /// Bytes of `copied` that were there when the import started, which took no
@@ -186,12 +205,23 @@ pub struct Copying {
 impl Copying {
     /// The game being copied: its position among those found.
     pub fn game(&self) -> Option<usize> {
-        self.games.get(self.index).copied()
+        let index = self.index.checked_sub(self.software.len())?;
+        self.games.get(index).copied()
     }
 
     /// Its position, from 0, among the games of the import.
     pub fn index(&self) -> usize {
-        self.index
+        self.index.saturating_sub(self.software.len())
+    }
+
+    /// The console whose system software is being copied.
+    pub fn software(&self) -> Option<SystemId> {
+        self.software.get(self.index).map(SystemSoftware::system)
+    }
+
+    /// The system software of the import, copied before its games.
+    pub fn all_software(&self) -> &Arc<[SystemSoftware]> {
+        &self.software
     }
 
     /// The games of the import: positions among those found.
@@ -255,6 +285,10 @@ pub struct Outcome {
     /// Where the games went.
     place: GamesPlace,
     end: End,
+    /// The consoles whose system software was imported.
+    software: usize,
+    /// Those whose system software was there already.
+    software_there: usize,
     /// Those that went into a game of the console included.
     imported: usize,
     /// The games of the console that changed, when nothing else was imported.
@@ -292,6 +326,8 @@ impl Outcome {
             drive: copying.drive,
             place: copying.place,
             end,
+            software: report.system_software,
+            software_there: report.system_software_there,
             imported: report.imported.len() + copying.added,
             updated: if report.imported.is_empty() {
                 report.updated.len()
@@ -318,6 +354,16 @@ impl Outcome {
     /// Whether the drive that the games went to was removed.
     pub fn lost_its_place(&self) -> bool {
         self.end == End::PlaceRemoved
+    }
+
+    /// The consoles whose system software was imported.
+    pub fn software(&self) -> usize {
+        self.software
+    }
+
+    /// Those whose system software was there already.
+    pub fn software_there(&self) -> usize {
+        self.software_there
     }
 
     pub fn imported(&self) -> usize {
@@ -348,7 +394,9 @@ impl Outcome {
 
     /// What tells of an import that left `not_imported` games out.
     fn finished(&self, not_imported: usize) -> NoticeKind {
-        if self.updated > 0 {
+        if self.games == 0 {
+            self.software_finished()
+        } else if self.updated > 0 {
             NoticeKind::GamesUpdated {
                 updated: self.updated,
                 not_imported,
@@ -358,6 +406,14 @@ impl Outcome {
                 imported: self.imported,
                 not_imported,
             }
+        }
+    }
+
+    /// The same, of an import without a game.
+    fn software_finished(&self) -> NoticeKind {
+        match self.software + self.software_there {
+            0 => NoticeKind::SystemSoftwareNotImported,
+            _ => NoticeKind::SystemSoftwareImported,
         }
     }
 
@@ -426,6 +482,8 @@ pub(super) enum ImportAccept {
     Start,
     /// Opens the games of the place that is full.
     ManageStorage,
+    /// Includes the system software of a console, or leaves it out.
+    ToggleSoftware(usize),
     /// Includes the game, or leaves it out.
     Toggle(usize),
     /// Opens the page of the recipe at this position.
@@ -452,6 +510,8 @@ pub struct Import {
     copying: Option<Copying>,
     /// While the screen is open.
     step: Option<Step>,
+    /// The game whose page opened the screen, for the system software it needs.
+    opener: Option<GameId>,
     /// Whether the help shows over the step.
     help: bool,
     /// What stays chosen on the drive that is read again.
@@ -580,6 +640,16 @@ impl Import {
                 .collect(),
             _ => BTreeSet::new(),
         };
+        let software = match self.source(id).map(|source| &source.scan) {
+            Some(Scan::Ended(found)) => (found.contents.system_software.iter().enumerate())
+                .filter(|(_, software)| !software.already_on_console())
+                .filter(|(_, software)| {
+                    chosen.is_none_or(|chosen| chosen.software.contains(&software.system()))
+                })
+                .map(|(index, _)| index)
+                .collect(),
+            _ => BTreeSet::new(),
+        };
         let destinations = match (chosen, self.source(id).map(|source| &source.scan)) {
             (Some(chosen), Some(Scan::Ended(found))) => (found.contents.games.iter().enumerate())
                 .filter_map(|(index, game)| Some((index, chosen.destination(game)?)))
@@ -591,6 +661,7 @@ impl Import {
         Step::Drive {
             id,
             choice: Choice {
+                software,
                 included,
                 focus: self.first_focus(id),
                 destinations,
@@ -599,14 +670,16 @@ impl Import {
         }
     }
 
-    /// The focus on a drive just read: on the button when it has new games, then on what
-    /// else the drive brings.
+    /// The focus on a drive just read: on the button when it has something new to import, then
+    /// on what else the drive brings.
     fn first_focus(&self, id: DriveId) -> ChoiceFocus {
-        match self
-            .source(id)
-            .map(|source| (source.new_games(), &source.scan))
-        {
-            Some((0, Scan::Ended(found))) => {
+        match self.source(id).map(|source| {
+            (
+                source.new_games() > 0 || source.has_new_software(),
+                &source.scan,
+            )
+        }) {
+            Some((false, Scan::Ended(found))) => {
                 if !found.contents.recipes.is_empty() {
                     ChoiceFocus::Recipe(0)
                 } else if !found.contents.catalogues.is_empty() {
@@ -722,8 +795,13 @@ impl Import {
         self.drives.iter().map(Source::new_games).sum()
     }
 
-    /// The same, once no drive is being read; none when no drive could be read,
-    /// nor while an import takes some of them.
+    /// Whether the drives hold system software that is not on the console yet.
+    pub fn has_new_software(&self) -> bool {
+        self.copying.is_none() && self.drives.iter().any(Source::has_new_software)
+    }
+
+    /// How many games not yet on the console they hold, once no drive is being read; none
+    /// when no drive could be read, nor while an import takes some of them.
     pub fn counted_new_games(&self) -> Option<usize> {
         let scans = || self.drives.iter().map(|source| &source.scan);
         let known = scans().any(|scan| matches!(scan, Scan::Ended(_)))
@@ -768,6 +846,17 @@ impl Import {
         }
     }
 
+    /// The system software on the drive that the screen shows.
+    fn software(&self) -> &[SystemSoftware] {
+        self.found()
+            .map_or(&[], |found| &found.contents.system_software)
+    }
+
+    pub fn includes_software(&self, software: usize) -> bool {
+        self.choice()
+            .is_some_and(|choice| choice.software.contains(&software))
+    }
+
     pub fn is_included(&self, game: usize) -> bool {
         self.choice()
             .is_some_and(|choice| choice.included.contains(&game))
@@ -776,6 +865,14 @@ impl Import {
     /// The focus of the choice; none on another step.
     fn choice_focus(&self) -> Option<ChoiceFocus> {
         Some(self.choice()?.focus)
+    }
+
+    /// The focused system software of the choice.
+    pub fn focused_software(&self) -> Option<usize> {
+        match self.choice_focus()? {
+            ChoiceFocus::Software(software) => Some(software),
+            _ => None,
+        }
     }
 
     /// The focused game of the choice.
@@ -843,20 +940,37 @@ impl Import {
             self.chosen = Some(Chosen {
                 drive: *id,
                 found: Arc::clone(found),
+                software: (self.selected_software().iter())
+                    .map(SystemSoftware::system)
+                    .collect(),
                 games: choice.included.clone(),
                 destinations: choice.destinations.clone(),
             });
         }
     }
 
-    /// How many games are chosen, and their bytes.
+    /// How many games are chosen, and the bytes of all that is.
     pub fn selection(&self) -> (usize, u64) {
         let games = self.games();
+        let software: u64 = self
+            .selected_software()
+            .iter()
+            .map(SystemSoftware::size)
+            .sum();
         self.choice().map_or((0, 0), |choice| {
             let sizes = choice.included.iter().filter_map(|&game| games.get(game));
-            let bytes = sizes.map(Candidate::size).fold(0, u64::saturating_add);
+            let bytes = sizes
+                .map(Candidate::size)
+                .fold(software, u64::saturating_add);
             (choice.included.len(), bytes)
         })
+    }
+
+    /// The system software chosen.
+    pub fn selected_software(&self) -> Vec<SystemSoftware> {
+        let software = self.software();
+        let chosen = self.choice().into_iter().flat_map(|it| &it.software);
+        chosen.filter_map(|&at| software.get(at).cloned()).collect()
     }
 
     /// The drive that the import copies to went.
@@ -900,6 +1014,7 @@ impl Import {
             ImportStep::Choose => match self.choice_focus()? {
                 ChoiceFocus::Start => ImportAccept::Start,
                 ChoiceFocus::ManageStorage => ImportAccept::ManageStorage,
+                ChoiceFocus::Software(software) => ImportAccept::ToggleSoftware(software),
                 ChoiceFocus::Game(game) => ImportAccept::Toggle(game),
                 ChoiceFocus::Recipe(recipe) => ImportAccept::Recipe(recipe),
                 ChoiceFocus::Catalogue(catalogue) => ImportAccept::Catalogue(catalogue),
@@ -922,12 +1037,14 @@ impl Import {
             return false;
         }
         let ids: Vec<_> = self.drives().map(|drive| drive.id).collect();
+        let software = self.software().len();
         let games = self.games().len();
         let recipes = self.recipes();
         let sources = self.read().map_or(0, |source| source.catalogues().count());
-        // A drive with no game has no button.
-        let mut choices = Vec::from_iter((games > 0).then_some(ChoiceFocus::Start));
+        // A drive with nothing to copy has no button.
+        let mut choices = Vec::from_iter((software + games > 0).then_some(ChoiceFocus::Start));
         choices.extend(manages.then_some(ChoiceFocus::ManageStorage));
+        choices.extend((0..software).map(ChoiceFocus::Software));
         choices.extend((0..games).map(ChoiceFocus::Game));
         choices.extend((0..recipes).map(ChoiceFocus::Recipe));
         choices.extend((0..sources).map(ChoiceFocus::Catalogue));
@@ -998,6 +1115,7 @@ impl Import {
 
     pub(super) fn close(&mut self) {
         self.step = None;
+        self.opener = None;
         self.help = false;
         self.chosen = None;
         self.recipe = None;
@@ -1041,6 +1159,9 @@ impl Shell {
     pub fn selection_room(&self) -> (u64, Option<u64>) {
         let new_games = self.new_games_place();
         let mut needed = BTreeMap::from([(new_games, 0u64)]);
+        for software in self.import.selected_software() {
+            *needed.entry(GamesPlace::Console).or_default() += software.size();
+        }
         let included = self.import.choice().map(|choice| &choice.included);
         for &game in included.into_iter().flatten() {
             let into = self.import.goes_into(game);
@@ -1155,8 +1276,12 @@ impl Shell {
 
     /// Why the games chosen cannot be imported.
     fn import_refusal(&self) -> Option<NoticeKind> {
-        if self.import.selection().0 == 0 {
-            Some(NoticeKind::NothingSelected)
+        if self.import.selection().0 == 0 && self.import.selected_software().is_empty() {
+            Some(if self.import.games().is_empty() {
+                NoticeKind::NoSystemSoftwareSelected
+            } else {
+                NoticeKind::NothingSelected
+            })
         } else if !self.selection_fits() {
             Some(NoticeKind::NotEnoughSpace)
         } else {
@@ -1175,6 +1300,22 @@ impl Shell {
         self.import.step = Some(self.import.opening(&self.library));
         self.screen = Screen::Import { dialog: None };
         vec![Effect::ReadFreeSpace]
+    }
+
+    /// The console whose system software the game that opened Import lacks.
+    pub fn import_needs(&self) -> Option<SystemId> {
+        let game = self.library.position(&self.import.opener?)?;
+        let lacks = self.lacks_system_software(game);
+        self.library
+            .get(game)
+            .filter(|_| lacks)
+            .map(|game| game.system)
+    }
+
+    /// The same, from the page of `game`, which takes its place back.
+    pub(super) fn open_import_for(&mut self, game: usize) -> Vec<Effect> {
+        self.import.opener = self.library.get(game).map(|game| game.id);
+        self.open_import()
     }
 
     /// Opens the list of BathynomOS's own apps, and looks for a newer one.
@@ -1240,8 +1381,8 @@ impl Shell {
         }
     }
 
-    /// The Import screen gives way to the one that opened it, the page "Add"
-    /// or home, under quick access if it is open.
+    /// The Import screen gives way to the one that opened it, the page "Add",
+    /// that of a game or home, under quick access if it is open.
     pub(super) fn leave_import(&mut self) {
         self.show_import_opener();
         self.import.close();
@@ -1253,7 +1394,10 @@ impl Shell {
         let (screen, under_menu) = if self.add.is_some() || self.catalogues_open() {
             (Screen::Add { dialog: None }, MenuOver::Add { dialog: None })
         } else {
-            (Screen::HOME, MenuOver::HOME)
+            let game = self.import.opener.and_then(|id| self.library.position(&id));
+            let options = game.map(|game| Options::new(game, &self.game_conditions(game)));
+            let dialog = None;
+            (Screen::home(options), MenuOver::Home { options, dialog })
         };
         match &mut self.screen {
             Screen::QuickAccess { over, .. } => *over = under_menu,
@@ -1321,6 +1465,13 @@ impl Shell {
                     choice.included.insert(game);
                 }
             }
+            ImportAccept::ToggleSoftware(software) => {
+                if let Some(Step::Drive { choice, .. }) = &mut self.import.step
+                    && !choice.software.remove(&software)
+                {
+                    choice.software.insert(software);
+                }
+            }
             ImportAccept::Stop => {
                 self.screen = Screen::Import {
                     dialog: Some(Dialog::new(Confirm::StopImport)),
@@ -1375,6 +1526,7 @@ impl Shell {
             label: self.import.drive().and_then(|drive| drive.label.clone()),
             destinations: choice.destinations.clone(),
             found: Arc::clone(found),
+            software: self.import.selected_software().into(),
             games: order.iter().map(|&at| included[at]).collect(),
             candidates: order.iter().map(|&at| candidates[at].clone()).collect(),
             place: self.new_games_place(),
@@ -1524,7 +1676,7 @@ impl Shell {
             Some(Step::Ended(outcome)) => {
                 outcome.end == End::DriveRemoved
                     && id > outcome.last_drive
-                    && self.import.source(id).is_some_and(Source::holds_games)
+                    && self.import.source(id).is_some_and(Source::holds_imports)
             }
             _ => false,
         };
@@ -1571,6 +1723,9 @@ impl Shell {
         let kind = match &source.scan {
             Scan::Running { .. } => return,
             Scan::Unreadable => Some(NoticeKind::DriveUnreadable),
+            Scan::Ended(_) if source.new_games() == 0 && source.has_new_software() => {
+                Some(NoticeKind::SystemSoftwareToImport)
+            }
             Scan::Ended(found)
                 if !programs.is_empty() && found.contents.new_games().count() == 0 =>
             {
@@ -1764,6 +1919,7 @@ impl Shell {
         let refused = copying.found.contents.refused.len();
         let last_drive = self.import.drives().map(|drive| drive.id).max();
         let imported = report.imported.clone();
+        let read_software = report.system_software > 0;
         let mut outcome = Outcome::new(&copying, report, last_drive.unwrap_or(copying.drive));
         if outcome.end == End::StorageFull && self.import.source(outcome.drive).is_none() {
             outcome.end = End::DriveRemoved;
@@ -1779,6 +1935,7 @@ impl Shell {
             self.import.chosen = Some(Chosen {
                 drive: copying.drive,
                 found: copying.found,
+                software: (copying.software.iter().map(SystemSoftware::system)).collect(),
                 destinations: copying.destinations,
                 games: copying.games.into_iter().collect(),
             });
@@ -1786,6 +1943,7 @@ impl Shell {
             self.focus_imported(&imported);
         } else if outcome.end != End::Done || !outcome.is_only_held() {
             let kind = match outcome.end {
+                End::DriveRemoved if outcome.games == 0 => outcome.software_finished(),
                 End::DriveRemoved => NoticeKind::RemovedDuringImport {
                     imported: outcome.imported,
                     games: outcome.games,
@@ -1802,6 +1960,7 @@ impl Shell {
         }
         let mut effects = self.measure_storage();
         effects.extend(self.scan_drives_again());
+        effects.extend(read_software.then_some(Effect::Storage(Command::ReadSystemSoftware)));
         effects
     }
 

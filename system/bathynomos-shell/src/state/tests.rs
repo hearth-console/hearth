@@ -14,9 +14,9 @@ use bathynomos_games::{BackButton, Engine, Exit, InvalidGameId, Position, SaveEr
 use bathynomos_library::{
     Addition, Additions, Answer, Catalogue, CatalogueAddress, DriveContents, DriveEntry,
     DriveFolder, EngineFiles, FoundEngine, FoundRecipe, Game, GamesDrive, GamesDriveId, Hold,
-    ImportEnd, ImportReport, InstalledProgram, Interruption, KnownProgram, MAX_PROFILES, NotCopied,
-    NotImported, Offer, Place as GamesPlace, PreviousVersion, Prospect, Reason, RecipeOrigin,
-    STORAGE_RESERVE, Save, Usage,
+    ImportEnd, ImportReport, InstalledProgram, InstalledSoftware, Interruption, KnownProgram,
+    MAX_PROFILES, NotCopied, NotImported, Offer, Place as GamesPlace, PreviousVersion, Prospect,
+    Reason, RecipeOrigin, STORAGE_RESERVE, Save, Usage,
 };
 use bathynomos_wireless::bluetooth::{self, DeviceId};
 use bathynomos_wireless::network::{
@@ -39,12 +39,12 @@ use crate::drives::{Drive, DriveId, GamesDrives, GamesPartition};
 use crate::engine_downloads;
 use crate::engines::tests::MANIFEST;
 use crate::engines_view::EnginesView;
-use crate::importer::tests::{Finding, found, found_folders, found_titles};
+use crate::importer::tests::{Finding, found, found_folders, found_software, found_titles};
 use crate::importer::{self, Found, Report, VersionCommand};
 use crate::installers;
 use crate::library::tests::{
-    added, game, library, library_for_windows, library_of_apps, library_of_two_platforms,
-    library_with_buttons, played, windows_game,
+    added, game, library, library_for_windows, library_needing_software, library_of_apps,
+    library_of_two_platforms, library_with_buttons, played, windows_game,
 };
 use crate::library::{Library, Systems};
 use crate::moves::Move;
@@ -115,6 +115,7 @@ fn panel(game: usize) -> Options {
     let conditions = GameConditions {
         suspended: false,
         runs: true,
+        lacks_system_software: false,
         removable: true,
         markable: false,
         has_buttons: false,
@@ -132,6 +133,7 @@ fn markable(game: usize) -> Options {
     let conditions = GameConditions {
         suspended: false,
         runs: true,
+        lacks_system_software: false,
         removable: true,
         markable: true,
         has_buttons: false,
@@ -6524,6 +6526,8 @@ fn report_of(end: ImportEnd, imported: usize) -> Result<ImportReport, InvalidGam
         updated: Vec::new(),
         already_on_console: 0,
         not_imported: Vec::new(),
+        system_software: 0,
+        system_software_there: 0,
     })
 }
 
@@ -23252,5 +23256,197 @@ fn the_recipe_of_an_engine_that_its_catalogue_lost_asks_nothing() -> ImportResul
     let opened = catalogues::Report::OpenedEngine(*scan, Ok(Box::new(listed_engine()?)));
     console.catalogues(opened);
     assert_eq!(console.shell.settings_dialog(), None);
+    Ok(())
+}
+
+/// A console with `len` games that need system software, which it has or not.
+fn console_needing_software(len: usize, has: bool) -> Result<Console, Box<dyn std::error::Error>> {
+    let library = library_needing_software(len)?;
+    let mut console = Console::with(opened(library, attended()));
+    console.software(has);
+    Ok(console)
+}
+
+impl Console {
+    /// The system software on the console was read.
+    fn software(&mut self, has: bool) -> Vec<Effect> {
+        let installed = InstalledSoftware {
+            system: SystemId::Gba,
+            size: 4_194_304,
+        };
+        let installed = Vec::from_iter(has.then_some(installed));
+        self.input(Input::Storage(storage::Report::SystemSoftware(installed)))
+    }
+}
+
+/// An import that ends with the system software of a console, or without it.
+fn software_report(imported: usize) -> Result<ImportReport, InvalidGameId> {
+    Ok(ImportReport {
+        system_software: imported,
+        ..report_of(ImportEnd::Completed, 0)?
+    })
+}
+
+#[test]
+fn a_game_that_lacks_system_software_opens_its_page_and_imports_it() -> ImportResult {
+    let mut console = console_needing_software(1, false)?;
+    assert_eq!(console.press(Action::Accept), []);
+    assert_eq!(
+        console.focused_option(),
+        Some(GameOption::ImportSystemSoftware)
+    );
+    assert!(!console.shell.option_entries().contains(&GameOption::Play));
+
+    assert_eq!(console.press(Action::Accept), [Effect::ReadFreeSpace]);
+    console.drives(&[1]);
+    console.scanned(1, Some(&found_software()?));
+    assert_eq!(console.step(), Some(ImportStep::Choose));
+    let effects = console.press(Action::Accept);
+    assert_eq!(effects.first(), Some(&Effect::StartImport));
+    let effects = console.import(Report::Finished(software_report(1)?));
+    let read = Effect::Storage(storage::Command::ReadSystemSoftware);
+    assert!(effects.contains(&read), "{effects:?}");
+    console.software(true);
+    console.settle();
+
+    console.press(Action::Accept);
+    assert_eq!(console.focused_option(), Some(GameOption::Play));
+    Ok(())
+}
+
+#[test]
+fn import_gives_way_to_the_page_that_opened_it() -> ImportResult {
+    let mut console = console_needing_software(2, false)?;
+    console.press(Action::Right);
+    console.press(Action::Accept);
+    let page = *console.screen();
+    console.press(Action::Accept);
+    assert_eq!(*console.screen(), Screen::Import { dialog: None });
+    assert_eq!(console.shell.import_needs(), Some(SystemId::Gba));
+    console.press(Action::Back);
+    assert_eq!(*console.screen(), page);
+
+    console.press(Action::Back);
+    console.open_import();
+    assert_eq!(console.shell.import_needs(), None);
+    console.leave_import();
+    Ok(())
+}
+
+#[test]
+fn a_game_whose_system_software_is_there_or_not_read_yet_plays() -> ImportResult {
+    for console in [
+        console_needing_software(1, true)?,
+        Console::with(opened(library_needing_software(1)?, attended())),
+    ] {
+        assert!(!console.shell.lacks_system_software(0));
+    }
+    Ok(())
+}
+
+#[test]
+fn a_drive_with_system_software_alone_offers_it() -> ImportResult {
+    let mut console = Console::new(1)?;
+    console.drives(&[1]);
+    console.scanned(1, Some(&found_software()?));
+    assert_eq!(console.kinds(), [NoticeKind::SystemSoftwareToImport]);
+
+    console.open_import();
+    assert_eq!(console.shell.import().selected_software().len(), 1);
+    console.press(Action::Down);
+    assert_eq!(console.shell.import().focused_software(), Some(0));
+    console.press(Action::Accept);
+    assert!(console.shell.import().selected_software().is_empty());
+    console.press(Action::Up);
+    assert_eq!(console.press(Action::Accept), []);
+    assert!(
+        console
+            .kinds()
+            .contains(&NoticeKind::NoSystemSoftwareSelected)
+    );
+    Ok(())
+}
+
+#[test]
+fn the_end_of_an_import_of_system_software_alone_is_told_away_from_it() -> ImportResult {
+    for (imported, told) in [
+        (1, NoticeKind::SystemSoftwareImported),
+        (0, NoticeKind::SystemSoftwareNotImported),
+    ] {
+        let mut console = Console::new(1)?;
+        console.copy(&found_software()?);
+        console.leave_import();
+        console.import(Report::Finished(software_report(imported)?));
+        assert_eq!(console.kinds(), [told]);
+    }
+    Ok(())
+}
+
+/// Of games and system software copied together, what fails is counted with what came.
+#[test]
+fn an_import_that_brings_only_a_part_says_so() -> ImportResult {
+    for (imported, software) in [(3, 0), (2, 1)] {
+        let mut console = Console::new(3)?;
+        console.copy(&three_games()?);
+        console.leave_import();
+        let effects = console.import(Report::Finished(ImportReport {
+            imported: report_of(ImportEnd::Completed, imported)?.imported,
+            not_imported: vec![NotImported {
+                file: bathynomos_library::FileName {
+                    file: "a".into(),
+                    entry: None,
+                },
+                game: None,
+                reason: bathynomos_library::Reason::Damaged,
+            }],
+            ..software_report(software)?
+        }));
+        let read = Effect::Storage(storage::Command::ReadSystemSoftware);
+        assert_eq!(effects.contains(&read), software > 0);
+        assert_eq!(
+            console.kinds(),
+            [NoticeKind::ImportFinished {
+                imported,
+                not_imported: 1,
+            }]
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn the_system_software_leaves_the_console_once_confirmed() -> ImportResult {
+    let mut console = console_needing_software(1, true)?;
+    console.drives(&[1]);
+    console.scanned(1, Some(&found_software()?));
+    console.open_storage(&[]);
+    console.focus_setting(SettingsRow::SystemSoftware);
+    console.press(Action::Accept);
+    assert_eq!(
+        console.shell.settings_dialog(),
+        Some(Confirm::RemoveSystemSoftware)
+    );
+    console.press(Action::Back);
+    assert_eq!(console.shell.settings_dialog(), None);
+
+    console.press(Action::Accept);
+    let effects = console.confirm();
+    let remove = Effect::Storage(storage::Command::RemoveSystemSoftware);
+    assert!(effects.contains(&remove), "{effects:?}");
+    let scans = |effects: &[Effect]| {
+        let is_scan = |effect: &Effect| matches!(effect, Effect::ScanDrive { .. });
+        effects.iter().any(is_scan)
+    };
+    assert!(!scans(&effects), "it is still there");
+    assert!(scans(&console.software(false)), "the drive can bring it");
+    assert!(!scans(&console.software(false)));
+    assert!(console.shell.lacks_system_software(0));
+
+    console.input(Input::Storage(storage::Report::SystemSoftwareNotRemoved));
+    assert!(
+        console
+            .kinds()
+            .contains(&NoticeKind::SystemSoftwareNotRemoved)
+    );
     Ok(())
 }

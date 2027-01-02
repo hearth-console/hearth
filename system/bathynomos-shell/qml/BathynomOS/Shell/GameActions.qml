@@ -14,8 +14,13 @@ QtObject {
     // Whether the console cannot run it.
     readonly property bool beyond: title.runs === false && game !== shell.suspendedGame
 
+    // Whether it lacks the system software of its console.
+    readonly property bool lacksSoftware: title.lacksSystemSoftware === true && !beyond && game !== shell.suspendedGame
+
     function icon(entry) {
         switch (entry) {
+        case Shell.ImportSystemSoftwareOption:
+            return "download-simple";
         case Shell.FavouriteOption:
             return "star";
         case Shell.ButtonsOption:
@@ -42,6 +47,9 @@ QtObject {
     // One or two words: that of a round button is under it.
     function label(entry) {
         switch (entry) {
+        case Shell.ImportSystemSoftwareOption:
+            //: Opens the import from a USB drive, for the system software that a game needs.
+            return qsTr("Import");
         case Shell.FavouriteOption:
             //: On for a game that the player marked as a favourite.
             return qsTr("Favourite");
@@ -78,7 +86,8 @@ QtObject {
         const entries = shell.optionEntries;
         switch (entries[index]) {
         case Shell.PlayOption:
-            return label(Shell.PlayOption);
+        case Shell.ImportSystemSoftwareOption:
+            return label(entries[index]);
         case Shell.FavouriteOption:
             return favourite ? qsTr("Remove from favourites") : qsTr("Add to favourites");
         case Shell.MoveOption:

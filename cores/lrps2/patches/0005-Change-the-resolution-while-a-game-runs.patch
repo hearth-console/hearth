@@ -1,0 +1,87 @@
+From 43a742f671178042ed03da386d98aee541a2ded2 Mon Sep 17 00:00:00 2001
+From: BathynomOS contributors <noreply@anthropic.com>
+Date: Sat, 2 Jan 2027 09:15:22 +0000
+Subject: [PATCH 5/7] Change the resolution while a game runs
+
+---
+ libretro/main.cpp | 32 +++++---------------------------
+ pcsx2/GS/GS.cpp   |  7 ++++++-
+ 2 files changed, 11 insertions(+), 28 deletions(-)
+
+diff --git a/libretro/main.cpp b/libretro/main.cpp
+index fbfd5dd..73830f4 100644
+--- a/libretro/main.cpp
++++ b/libretro/main.cpp
+@@ -744,37 +744,15 @@ static void check_variables(bool first_run)
+ 		var.key = "pcsx2_upscale_multiplier";
+ 		if (environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) && var.value)
+ 		{
+-			/* Used only by the #if 0 on-the-fly re-apply block below
+-			 * (commented out pending the "crashes when changed live"
+-			 * fix). The (void) cast silences -Wunused-variable while
+-			 * the block is disabled, without dragging in C++17. */
+-			int upscale_multiplier_prev = setting_upscale_multiplier;
+-			(void)upscale_multiplier_prev;
++			const int upscale_multiplier_prev = setting_upscale_multiplier;
+ 			setting_upscale_multiplier = atoi(var.value);
++			s_option_config.GS.UpscaleMultiplier = setting_upscale_multiplier;
+ 
+-			if (first_run)
+-				s_option_config.GS.UpscaleMultiplier = setting_upscale_multiplier;
+-#if 0
+-			// TODO: ATM it crashes when changed on-the-fly, re-enable when fixed
+-			// also remove "(Restart)" from the core option label
+-			//
+-			// Likely fixed by the set_image retract in libretro_context_destroy
+-			// (the reinit used to release a view onto a pool texture CloseGS had
+-			// already destroyed) - retest in a frontend before re-enabling.
+-			else if (setting_upscale_multiplier != upscale_multiplier_prev)
++			if (!first_run && setting_upscale_multiplier != upscale_multiplier_prev)
+ 			{
+-				retro_system_av_info av_info;
+-				s_option_config.GS.UpscaleMultiplier = setting_upscale_multiplier;
+-
+-				retro_get_system_av_info(&av_info);
+-#if 1
+-				environ_cb(RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO, &av_info);
+-#else
+-				environ_cb(RETRO_ENVIRONMENT_SET_GEOMETRY, &av_info.geometry);
+-#endif
+-				updated = true;
++				pending_update_av_info = true;
++				updated                = true;
+ 			}
+-#endif
+ 		}
+ 	}
+ 
+diff --git a/pcsx2/GS/GS.cpp b/pcsx2/GS/GS.cpp
+index 3933c6f..657fdc9 100644
+--- a/pcsx2/GS/GS.cpp
++++ b/pcsx2/GS/GS.cpp
+@@ -577,8 +577,13 @@ void GSUpdateConfig(const Pcsx2Config::GSOptions& new_config, enum retro_hw_cont
+ 	// renderer-specific options (e.g. auto flush, TC offset)
+ 	g_gs_renderer->UpdateSettings(old_config);
+ 
++	// The targets have the scale they were drawn at: their content goes back to the GS's
++	// memory, from which the next draws make them at the new one.
++	const bool scale_changed = GSConfig.UpscaleMultiplier != old_config.UpscaleMultiplier;
++
+ 	// reload texture cache when trilinear filtering or TC options change
+ 	if (
++		scale_changed ||
+ 		(GSConfig.UseHardwareRenderer() && GSConfig.HWMipmapMode != old_config.HWMipmapMode) ||
+ 		GSConfig.TexturePreloading != old_config.TexturePreloading ||
+ 		GSConfig.TriFilter != old_config.TriFilter ||
+@@ -591,7 +596,7 @@ void GSUpdateConfig(const Pcsx2Config::GSOptions& new_config, enum retro_hw_cont
+ 		GSConfig.UserHacks_CPUSpriteRenderBW != old_config.UserHacks_CPUSpriteRenderBW ||
+ 		GSConfig.UserHacks_CPUCLUTRender != old_config.UserHacks_CPUCLUTRender)
+ 	{
+-		if (GSConfig.UserHacks_ReadTCOnClose)
++		if (scale_changed || GSConfig.UserHacks_ReadTCOnClose)
+ 			g_gs_renderer->ReadbackTextureCache();
+ 		g_gs_renderer->PurgeTextureCache(true, true, true);
+ 		g_gs_renderer->PurgePool();
+-- 
+2.43.0
+

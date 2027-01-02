@@ -7,7 +7,8 @@
 //! `docs/adr/0021-game-visuals.md`, games of several files in
 //! `docs/adr/0031-games-of-several-files.md`, Windows games in
 //! `docs/adr/0037-the-engine-for-windows-games.md`, updates and add-ons in
-//! `docs/adr/0055-updates-and-add-ons-of-imported-games.md`.
+//! `docs/adr/0055-updates-and-add-ons-of-imported-games.md`, the system software of a console in
+//! `docs/adr/0084-the-system-software-of-the-players-console.md`.
 //!
 //! The API is blocking.
 
@@ -25,7 +26,9 @@ pub mod interrupt;
 mod n3ds;
 pub mod package;
 pub mod pe;
+pub mod region;
 pub mod scan;
+pub mod system_software;
 pub mod title;
 pub mod titles;
 pub mod windows;

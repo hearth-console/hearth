@@ -17,6 +17,7 @@ use tracing::{debug, warn};
 
 use crate::chd::DiscReader;
 use crate::cover::{ArtFormat, Cover, Images};
+use crate::disc::Console;
 use crate::discs;
 use crate::files::{self, ArchiveFolder, At, DriveFolder, Found, GameFile, Names, Recognised};
 use crate::format::{
@@ -26,6 +27,7 @@ use crate::installers;
 use crate::interrupt::{Interrupt, REMOVAL_REPORTED_WITHIN};
 use crate::package::{self, Archive, Entry, Package, PackageError};
 use crate::pe::Product;
+use crate::system_software::{self, SoftwareFile};
 use crate::title;
 use crate::titles::{Holds, Kind as TitleKind};
 use crate::windows;
@@ -243,6 +245,8 @@ pub struct Search<'a> {
     pub types: &'a GameTypes,
     /// Whether the installers of Windows games count as games.
     pub installers: bool,
+    /// Whether the system software that these games may need is looked for too.
+    pub system_software: bool,
     /// Extensions whose files are listed too, for the caller to read.
     pub listed: &'a [&'a str],
     /// The program that runs [`read_disc`](crate::read_disc).
@@ -256,6 +260,8 @@ pub struct Findings {
     pub examined: Vec<Examined>,
     /// The files of the extensions asked for.
     pub listed: Vec<PathBuf>,
+    /// The system software that the games looked for may need.
+    pub system_software: Vec<SoftwareFile>,
     /// Something could not be read.
     pub unread: bool,
 }
@@ -279,6 +285,8 @@ impl Search<'_> {
         let mut windows_games = Vec::new();
         let mut programs = Vec::new();
         let mut listed = Vec::new();
+        let mut software = Vec::new();
+        let needs_software = self.system_software && system_software::is_looked_for(types);
         let installs = self.installers && types.include(SystemId::Pc);
         let mut files = 0;
         let mut pending: Vec<_> = mounts
@@ -374,6 +382,14 @@ impl Search<'_> {
                     }
                     if may_hold_games(&name, types) {
                         found.push((name, entry.path()));
+                    } else if needs_software {
+                        match system_software::in_file(&name, &entry.path()) {
+                            Ok(copy) => software.extend(copy),
+                            Err(error) => {
+                                warn!(path = %entry.path().display(), %error, "cannot read a file");
+                                unread |= error == PackageError::Unreadable;
+                            }
+                        }
                     }
                 }
             }
@@ -407,6 +423,7 @@ impl Search<'_> {
                     &images,
                     interrupt,
                     &mut discs,
+                    &mut software,
                 );
                 examined.push(file);
                 checked(files);
@@ -467,6 +484,7 @@ impl Search<'_> {
         Ok(Some(Findings {
             examined,
             listed,
+            system_software: software,
             unread,
         }))
     }
@@ -656,7 +674,10 @@ fn join(
             games.push(FoundGame {
                 size: total_of(&files),
                 files,
-                format: GameFormat::set(first.format.system),
+                format: GameFormat::set(Console {
+                    system: first.format.system,
+                    region: first.format.region,
+                }),
                 cover: cover(&set.name).or_else(|| first.cover.clone()),
                 ..first.clone()
             });
@@ -674,8 +695,8 @@ fn join(
 }
 
 /// Adds what the file `examined` holds to it, or to `discs` when it is a disc that may be
-/// one of a set; false when the drive failed a read. `images` are those of its `folder`.
-/// Ends early once `interrupt` is set.
+/// one of a set, and the system software of an archive to `software`; false when the drive
+/// failed a read. `images` are those of its `folder`. Ends early once `interrupt` is set.
 fn examine(
     examined: &mut Examined,
     types: &GameTypes,
@@ -683,6 +704,7 @@ fn examine(
     images: &Images<PathBuf>,
     interrupt: &Interrupt,
     discs: &mut Vec<Disc>,
+    software: &mut Vec<SoftwareFile>,
 ) -> bool {
     let Examined {
         path,
@@ -809,6 +831,11 @@ fn examine(
     let (mut entries, images, mut read) = package::games(&mut archive, types);
     if !read {
         warn!(path = %path.display(), "cannot read all of a ZIP archive");
+    }
+    if system_software::is_looked_for(types) {
+        let (copies, whole) = system_software::in_archive(path, &mut archive, interrupt);
+        software.extend(copies);
+        read &= whole;
     }
     for entry in &mut entries {
         entry.name = entry.name.replace('\\', "/");

@@ -12,14 +12,13 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use bathynomos_confined::{Reader, confine, standard_input};
-use bathynomos_id::SystemId;
 use chd::Chd;
 use chd::header::Header;
 use chd::map::{CompressionTypeLegacy, CompressionTypeV5, MapEntry};
 use chd::metadata::{KnownMetadata, Metadata, MetadataTag as _};
 use tracing::error;
 
-use crate::disc::{HEADED_SECTOR, RAW_SECTOR, SECTOR, data, identify};
+use crate::disc::{Console, HEADED_SECTOR, RAW_SECTOR, SECTOR, data, identify};
 use crate::interrupt::Interrupt;
 use crate::package::{self, PackageError};
 
@@ -53,7 +52,7 @@ const TRACKS: [KnownMetadata; 4] = [
 /// that waits takes no processor time.
 const DEADLINE: Duration = Duration::from_secs(120);
 
-/// The most it writes, in bytes: the name of a console.
+/// The most it writes, in bytes: the name of a console and a region.
 const ANSWER: u64 = 64;
 
 /// The program that reads CHD files, stopped when `interrupt` is set.
@@ -66,7 +65,7 @@ pub struct DiscReader<'a> {
 impl DiscReader<'_> {
     /// The console of the disc in the file at `path`. A program that cannot run, or that is
     /// stopped, has not read the file.
-    pub fn system(self, path: &Path) -> Result<Option<SystemId>, PackageError> {
+    pub fn console(self, path: &Path) -> Result<Option<Console>, PackageError> {
         let file = File::open(path).map_err(package::from_io)?;
         let reader = Reader {
             program: self.program,
@@ -80,9 +79,7 @@ impl DiscReader<'_> {
             PackageError::Unreadable
         })?;
         if ended.status.success() {
-            return Ok(str::from_utf8(&ended.written)
-                .ok()
-                .and_then(|system| system.parse().ok()));
+            return Ok(str::from_utf8(&ended.written).ok().and_then(parse));
         }
         Err(match ended.status.code().map(u8::try_from) {
             Some(Ok(NOT_RECOGNISED)) => PackageError::NotRecognised,
@@ -93,18 +90,31 @@ impl DiscReader<'_> {
     }
 }
 
+/// The console that the program wrote.
+fn parse(written: &str) -> Option<Console> {
+    let mut words = written.split(' ');
+    Some(Console {
+        system: words.next()?.parse().ok()?,
+        region: words.next().and_then(|region| region.parse().ok()),
+    })
+}
+
 /// The program `bathynomos-disc`: writes the console of the disc in the CHD file that is its
-/// standard input, or nothing for a disc of none known. It confines the whole process, so
-/// another program that is started with [`READ_DISC`] calls it before anything else.
+/// standard input, with its region when the disc gives one, or nothing for a disc of none
+/// known. It confines the whole process, so another program that is started with
+/// [`READ_DISC`] calls it before anything else.
 pub fn read_disc() -> ExitCode {
     if let Err(error) = confine(MEMORY, WORK) {
         eprintln!("the reader of discs cannot be confined, so it reads nothing: {error}");
         return UNREADABLE.into();
     }
     match tell() {
-        Ok(system) => {
-            if let Some(system) = system {
+        Ok(console) => {
+            if let Some(Console { system, region }) = console {
                 print!("{system}");
+                if let Some(region) = region {
+                    print!(" {region}");
+                }
             }
             ExitCode::SUCCESS
         }
@@ -118,14 +128,14 @@ pub fn read_disc() -> ExitCode {
     }
 }
 
-fn tell() -> Result<Option<SystemId>, PackageError> {
+fn tell() -> Result<Option<Console>, PackageError> {
     let file = standard_input().map_err(package::from_io)?;
     let Some((mut chd, tracks)) = DiscChd::open(file)? else {
         return Ok(None);
     };
     for track in tracks {
-        if let Some(system) = identify(&mut |number| chd.sector(&track, number))? {
-            return Ok(Some(system));
+        if let Some(console) = identify(&mut |number| chd.sector(&track, number))? {
+            return Ok(Some(console));
         }
     }
     Ok(None)
@@ -352,7 +362,7 @@ mod tests {
             program: Path::new("/nowhere"),
             interrupt: &Interrupt::new(),
         };
-        assert_eq!(reader.system(file.path()), Err(PackageError::Unreadable));
+        assert_eq!(reader.console(file.path()), Err(PackageError::Unreadable));
         Ok(())
     }
 
@@ -365,7 +375,7 @@ mod tests {
             program: Path::new("yes"), // never ends
             interrupt: &interrupt,
         };
-        assert_eq!(reader.system(file.path()), Err(PackageError::Unreadable));
+        assert_eq!(reader.console(file.path()), Err(PackageError::Unreadable));
         Ok(())
     }
 }

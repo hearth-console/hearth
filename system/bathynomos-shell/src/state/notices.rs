@@ -73,6 +73,8 @@ pub enum NoticeKind {
     StartFailed,
     /// The machine lacks what the engine of the game needs.
     GameBeyondConsole,
+    /// The console lacks the system software that the game needs.
+    NeedsSystemSoftware,
     /// The game stopped answering pause or resume and was closed.
     Unresponsive,
     /// Closing the game failed; it is still suspended.
@@ -85,6 +87,8 @@ pub enum NoticeKind {
     PreviousNotDeleted,
     /// A save could not be deleted.
     SaveNotDeleted,
+    /// The system software could not be removed.
+    SystemSoftwareNotRemoved,
     /// The game was closed because its drive was removed.
     DriveRemovedInGame,
     /// The game is on the drive of this model, which is not connected.
@@ -129,6 +133,8 @@ pub enum NoticeKind {
     /// A USB drive connected holds this many games that are not on the
     /// console.
     GamesToImport(usize),
+    /// It holds none, but system software that the console lacks.
+    SystemSoftwareToImport,
     /// It holds none, but the program of this title, which a recipe installs.
     ProgramFound(String),
     /// It holds none, but this many programs that recipes install.
@@ -155,6 +161,9 @@ pub enum NoticeKind {
         updated: usize,
         not_imported: usize,
     },
+    /// An import without a game ended.
+    SystemSoftwareImported,
+    SystemSoftwareNotImported,
     /// The games chosen do not fit on the console.
     NotEnoughSpace,
     /// The engine cannot be added, for this reason.
@@ -178,6 +187,8 @@ pub enum NoticeKind {
     EngineTakesGamesOf(String),
     /// No game is chosen.
     NothingSelected,
+    /// Nor the system software, on a drive without a game.
+    NoSystemSoftwareSelected,
     /// The program of a recipe cannot be installed.
     CannotInstall(RecipeRefusal),
     /// The recipe of a program that a catalogue offers did not come.
@@ -300,6 +311,8 @@ impl NoticeKind {
             self,
             Self::ImportFinished { .. }
                 | Self::GamesUpdated { .. }
+                | Self::SystemSoftwareImported
+                | Self::SystemSoftwareNotImported
                 | Self::RemovedDuringImport { .. }
         )
     }
@@ -309,6 +322,10 @@ impl NoticeKind {
             Self::NowShowing(_)
             | Self::SoundOn(_)
             | Self::GamesToImport(_)
+            | Self::SystemSoftwareToImport
+            | Self::SystemSoftwareImported
+            | Self::SystemSoftwareNotImported
+            | Self::NoSystemSoftwareSelected
             | Self::ProgramFound(_)
             | Self::ProgramsToInstall(_)
             | Self::CataloguesToAdd(_)
@@ -359,6 +376,7 @@ impl NoticeKind {
             | Self::WifiBlocked
             | Self::WifiLacksFiles
             | Self::GameBeyondConsole
+            | Self::NeedsSystemSoftware
             | Self::BluetoothOff
             | Self::BluetoothNeeded
             | Self::DeviceConnecting
@@ -400,6 +418,7 @@ impl NoticeKind {
             | Self::Unresponsive
             | Self::CloseFailed
             | Self::NotRemoved
+            | Self::SystemSoftwareNotRemoved
             | Self::NotWentBack
             | Self::PreviousNotDeleted
             | Self::SaveNotDeleted
@@ -447,7 +466,11 @@ impl NoticeKind {
             | Self::DriveRemoved
             | Self::NotEnoughSpace
             | Self::NothingSelected
+            | Self::NoSystemSoftwareSelected
+            | Self::SystemSoftwareImported
+            | Self::SystemSoftwareNotImported
             | Self::GameBeyondConsole
+            | Self::NeedsSystemSoftware
             | Self::EngineRefused(_)
             | Self::EngineTakesGamesOf(_)
             | Self::NoFileChosen

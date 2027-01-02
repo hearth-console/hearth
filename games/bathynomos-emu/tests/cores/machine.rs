@@ -1,6 +1,7 @@
 //! A core run in the test process with the options of its engine manifest.
 
 use std::ffi::c_uint;
+use std::fs;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context as _, bail, ensure};
@@ -30,13 +31,18 @@ pub struct Player {
     /// Where the first player's pointer presses, if it does.
     pub pointer: Option<(i16, i16)>,
     pub sound: Vec<i16>,
-    /// Whether the game makes the first player's controller vibrate.
-    pub vibrates: bool,
+    /// Whether the heavy and the light motor of the first player's controller turn.
+    motors: [bool; 2],
     /// The rows of the last picture, in the core's pixel format.
     pub picture: Vec<u8>,
 }
 
 impl Player {
+    /// Whether the game makes the first player's controller vibrate.
+    pub fn vibrates(&self) -> bool {
+        self.motors.contains(&true)
+    }
+
     fn pointer(&self, id: c_uint) -> i16 {
         match (self.pointer, id) {
             (Some((x, _)), POINTER_X) => x,
@@ -93,9 +99,13 @@ impl Frontend for Player {
 
     fn timing_changed(&mut self, _: Timing) {}
 
-    fn set_rumble(&mut self, port: c_uint, _: RumbleEffect, strength: u16) -> bool {
+    fn set_rumble(&mut self, port: c_uint, effect: RumbleEffect, strength: u16) -> bool {
         if port == 0 {
-            self.vibrates = strength > 0;
+            let motor = match effect {
+                RumbleEffect::Strong => 0,
+                RumbleEffect::Weak => 1,
+            };
+            self.motors[motor] = strength > 0;
         }
         true
     }
@@ -155,9 +165,9 @@ impl Machine {
     ) -> anyhow::Result<Machine> {
         let directory = tempfile::tempdir()?;
         let content = directory.path().join(file_name);
-        std::fs::write(&content, &rom)?;
+        fs::write(&content, &rom)?;
         for (name, file) in files {
-            std::fs::write(directory.path().join(name), file)?;
+            fs::write(directory.path().join(name), file)?;
         }
         Self::start(
             played.into(),
@@ -197,11 +207,11 @@ impl Machine {
         let mut list = String::new();
         for (number, disc) in (1..).zip(discs) {
             let name = format!("{number}.{extension}");
-            std::fs::write(directory.path().join(&name), disc)?;
+            fs::write(directory.path().join(&name), disc)?;
             list += &format!("{name}\n");
         }
         let content = directory.path().join("game.m3u");
-        std::fs::write(&content, list)?;
+        fs::write(&content, list)?;
         let first = (first > 1).then(|| {
             let path = directory.path().join(format!("{first}.{extension}"));
             (first, path)
@@ -227,7 +237,7 @@ impl Machine {
     ) -> anyhow::Result<Machine> {
         let directory = tempfile::tempdir()?;
         let content = directory.path().join(file_name);
-        std::fs::write(&content, &rom)?;
+        fs::write(&content, &rom)?;
         Self::start(played, directory, &content, Some(rom), None, pads, choices)
     }
 
@@ -252,6 +262,11 @@ impl Machine {
             Some(system) => built_directory(&system)?,
             None => directory.path().to_owned(),
         };
+        if let Some(path) = manifest_values(played, "--system-software-path")?.pop() {
+            let path = system.join(path);
+            fs::create_dir_all(path.parent().context("a path without a directory")?)?;
+            fs::write(path, bathynomos_test_playstation2::system_software())?;
+        }
         let environment = Environment::new(c_path(directory.path())?, c_path(&system)?, options)
             .in_language(choices.language);
         let mut library = CoreLibrary::open(&core_library(played.core)?, environment)?;
@@ -268,7 +283,7 @@ impl Machine {
             pads,
             pointer: None,
             sound: Vec::new(),
-            vibrates: false,
+            motors: [false; 2],
             picture: Vec::new(),
         };
         Ok(Machine {

@@ -345,6 +345,9 @@ fn argument(
             "{engine_dir}" => Arg::Literal(player.dir.clone()),
             "{engine_data}" => Arg::Literal(player.data_dir.clone()),
             "{language}" => Arg::Language(language.cloned()),
+            "{system_software}" => {
+                return Err(PlayerEngineError::ReservedKey("{system_software}").into());
+            }
             _ => Arg::parse(placeholder.to_owned())?,
         });
         rest = after;
@@ -584,6 +587,7 @@ extensions = ["exa", "ex2"]
             files: "/games",
             installed: false,
             save_dir: "/saves/a",
+            system_software: None,
             picture: PictureSettings::default(),
             vibration: true,
             gpu_power: None,
@@ -822,6 +826,10 @@ extensions = ["exa", "ex2"]
         assert_eq!(
             refusal("{content}", "--x={unheard-of}")?,
             ManifestError::UnknownPlaceholder("{unheard-of}".to_owned())
+        );
+        assert_eq!(
+            refusal("{content}", "--x={system_software}")?,
+            PlayerEngineError::ReservedKey("{system_software}").into()
         );
         for argument in ["{player}", "{player}.txt", "{language}{player}"] {
             assert_eq!(

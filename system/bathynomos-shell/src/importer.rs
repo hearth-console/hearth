@@ -18,8 +18,8 @@ use async_io::Timer;
 use bathynomos_games::GameId;
 use bathynomos_library::{
     Additions, Candidate, Carrier, DriveContents, FetchFailed, FoundRecipe, Game, GameTypes,
-    ImportEvent, ImportReport, Interrupt, Interruption, Library, LookError, NotImported,
-    Place as GamesPlace, Reason, Transfer,
+    ImportEnd, ImportEvent, ImportReport, Interrupt, Interruption, Library, LookError, NotImported,
+    Place as GamesPlace, Reason, SystemSoftware, Transfer,
 };
 use futures_util::StreamExt as _;
 use futures_util::future::{self, Either};
@@ -59,6 +59,7 @@ impl Found {
     pub fn holds_something(&self) -> bool {
         let contents = &self.contents;
         !contents.games.is_empty()
+            || !contents.system_software.is_empty()
             || !contents.recipes.is_empty()
             || !contents.catalogues.is_empty()
     }
@@ -111,9 +112,10 @@ pub enum Command {
     ReadBathynomosApps(ScanId),
     /// Looks online for a newer one and for the recipes it lacks, and reads it if it found any.
     LookForBathynomosApps(ScanId),
-    /// Imports `games`, in their order.
+    /// Imports `software`, then `games`, in their order.
     Import {
         drive: DriveId,
+        software: Arc<[SystemSoftware]>,
         games: Arc<[Candidate]>,
         /// Where the new ones go.
         place: GamesPlace,
@@ -166,7 +168,7 @@ pub enum Report {
     Rechecked(Arc<Found>),
     /// Bytes free in each place for games that is connected.
     FreeSpace(Vec<(GamesPlace, i64)>),
-    /// The import copies its `index`th game (from 0).
+    /// The import copies its `index`th item (from 0), system software first.
     Copying {
         index: usize,
     },
@@ -409,10 +411,11 @@ where
             }
             Command::Import {
                 drive,
+                software,
                 games,
                 label,
                 place,
-            } => self.import(drive, games, label, place),
+            } => self.import(drive, software, games, label, place),
             Command::PlaceGone => {
                 if let Some((_, import)) = &self.import {
                     import.drive_removed();
@@ -563,6 +566,7 @@ where
     fn import(
         &mut self,
         drive: DriveId,
+        software: Arc<[SystemSoftware]>,
         games: Arc<[Candidate]>,
         label: String,
         place: GamesPlace,
@@ -582,11 +586,24 @@ where
                 warn!(%error, "the import runs at the normal I/O priority");
             }
             let awake = stay_awake();
+            let sizes = software.iter().map(SystemSoftware::size);
+            let software_size: u64 = sizes.sum();
+            let all_sizes = games.iter().map(Candidate::size);
+            let total = all_sizes.fold(software_size, u64::saturating_add);
+            let before = import_software(&library, &software, total, &interrupt, &report);
+            if before.end != ImportEnd::Completed {
+                drop(awake);
+                report_free_space(&library, &report);
+                report(Input::Import(Report::Finished(before)));
+                return;
+            }
             let mut throttle = Throttle::new(PROGRESS_INTERVAL);
             let mut not_held = Vec::new();
             let mut finished = library.import(&games, place, &interrupt, |event| {
                 let event = match event {
-                    ImportEvent::Copying { index, .. } => Report::Copying { index },
+                    ImportEvent::Copying { index, .. } => Report::Copying {
+                        index: software.len() + index,
+                    },
                     ImportEvent::Progress {
                         copied,
                         kept,
@@ -596,9 +613,9 @@ where
                             return;
                         }
                         Report::Progress {
-                            copied,
+                            copied: software_size + copied,
                             kept,
-                            total,
+                            total: software_size + total,
                         }
                     }
                     ImportEvent::Imported(game) => Report::Imported(game.clone()),
@@ -623,21 +640,54 @@ where
                 report(Input::Import(event));
             });
             finished.not_imported.append(&mut not_held);
+            finished.system_software = before.system_software;
+            finished.system_software_there = before.system_software_there;
+            finished.not_imported.splice(0..0, before.not_imported);
             drop(awake);
             report_free_space(&library, &report);
             report(Input::Import(Report::Finished(finished)));
         });
         if let Err(error) = spawned {
             error!(%error, "cannot start to import games");
-            failed(Input::Import(Report::Finished(ImportReport {
-                end: bathynomos_library::ImportEnd::Interrupted(Interruption::Stopped),
-                imported: Vec::new(),
-                updated: Vec::new(),
-                already_on_console: 0,
-                not_imported: Vec::new(),
-            })));
+            let stopped = ImportEnd::Interrupted(Interruption::Stopped);
+            failed(Input::Import(Report::Finished(ImportReport::of(stopped))));
         }
     }
+}
+
+/// Imports `software`, the first of the `total` bytes of an import, until an interruption or a
+/// lack of room.
+fn import_software(
+    library: &Library,
+    software: &[SystemSoftware],
+    total: u64,
+    interrupt: &Interrupt,
+    report: &impl Fn(Input),
+) -> ImportReport {
+    let mut all = ImportReport::of(ImportEnd::Completed);
+    let mut throttle = Throttle::new(PROGRESS_INTERVAL);
+    let mut before = 0;
+    for (index, software) in software.iter().enumerate() {
+        report(Input::Import(Report::Copying { index }));
+        let one = library.import_system_software(software, interrupt, |copied| {
+            if throttle.ready() {
+                report(Input::Import(Report::Progress {
+                    copied: before + copied,
+                    kept: 0,
+                    total,
+                }));
+            }
+        });
+        before += software.size();
+        all.system_software += one.system_software;
+        all.system_software_there += one.system_software_there;
+        all.not_imported.extend(one.not_imported);
+        all.end = one.end;
+        if all.end != ImportEnd::Completed {
+            break;
+        }
+    }
+    all
 }
 
 /// Deletes what the engines keep for games and players that are gone. What stays, after a
@@ -705,6 +755,7 @@ pub(crate) mod tests {
     use bathynomos_games::SystemId;
     use bathynomos_library::ImportEnd;
     use bathynomos_test_n3ds as n3ds;
+    use bathynomos_test_playstation2 as playstation2;
 
     use super::*;
 
@@ -861,6 +912,31 @@ pub(crate) mod tests {
         }))
     }
 
+    /// What the scan of a drive finds that holds system software alone.
+    pub(crate) fn found_software() -> Result<Arc<Found>, Error> {
+        let dir = tempfile::tempdir()?;
+        let library = Library::open(
+            &dir.path().join("library"),
+            &dir.path().join("catalog"),
+            Path::new(bathynomos_library::DISC_READER),
+        )?;
+        let drive = dir.path().join("drive");
+        fs::create_dir(&drive)?;
+        fs::write(drive.join("a.bin"), playstation2::system_software())?;
+        let interrupt = Interrupt::new();
+        let scanned = library.scan(
+            &[drive],
+            &GameTypes::known(&[SystemId::Ps2]),
+            &interrupt,
+            |_| {},
+        )?;
+        Ok(Arc::new(Found {
+            place: Place::Drive(DriveId(1)),
+            scan: ScanId(1),
+            contents: scanned.ok_or("the scan was interrupted")?,
+        }))
+    }
+
     /// Keeps the console awake while it lives.
     struct Awake(Arc<AtomicBool>);
 
@@ -965,6 +1041,7 @@ pub(crate) mod tests {
                     mounts,
                 }) as Box<dyn FnOnce(&[Report]) -> Command>,
                 Box::new(|reports| Command::Import {
+                    software: [].into(),
                     drive: DRIVE,
                     label: String::new(),
                     games: match reports.last() {
@@ -1074,6 +1151,7 @@ pub(crate) mod tests {
         };
         let import = || {
             command(Command::Import {
+                software: [].into(),
                 drive: DriveId(1),
                 games: Arc::clone(&newer),
                 label: String::new(),
@@ -1149,6 +1227,7 @@ pub(crate) mod tests {
         )?;
         let found = found(&[Finding::new("Game")])?;
         let import = Box::new(move |_: &[Report]| Command::Import {
+            software: [].into(),
             drive: DriveId(1),
             label: String::new(),
             games: found.contents.games.as_slice().into(),

@@ -39,6 +39,10 @@ name = "gearsystem"
 follow = { releases = "{}" }
 
 [[core]]
+name = "lrps2"
+follow = { nothing = "upstream wrote the core again the day after this commit, with the code of single games in it: a newer one is another core to read" }
+
+[[core]]
 name = "melonds-ds"
 follow = { releases = "v{}" }
 

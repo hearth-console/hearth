@@ -248,6 +248,11 @@ impl Shell {
                 self.notify(NoticeKind::SaveNotDeleted, Subject::Console);
                 Vec::new()
             }
+            Report::SystemSoftware(installed) => self.system_software_read(installed),
+            Report::SystemSoftwareNotRemoved => {
+                self.notify(NoticeKind::SystemSoftwareNotRemoved, Subject::Console);
+                Vec::new()
+            }
             Report::Measured(usage) => {
                 self.storage.unanswered = self.storage.unanswered.saturating_sub(1);
                 // A game that leaves may still be on the disk: its end measures again.
@@ -264,7 +269,7 @@ impl Shell {
                     self.storage.other = games
                         .map(|game| game.size + previous(game).unwrap_or(0))
                         .chain(saves)
-                        .chain([self.storage.carried])
+                        .chain([self.storage.carried, self.system_software_size()])
                         .fold(usage.total.saturating_sub(free), u64::saturating_sub);
                     self.storage_measured(usage);
                 }

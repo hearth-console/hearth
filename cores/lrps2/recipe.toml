@@ -1,0 +1,23 @@
+systems = ["ps2"]
+source = "https://github.com/libretro/ps2"
+# The next day the authors began to write the whole core again in C, and then to weave the code
+# of single games into it: a later commit is another core to read.
+commit = "c906441de16dea5050c3be585dc31f9044a4b747"
+# The core is LGPL-3.0-or-later and GPL-3.0-or-later, with older parts, among them those of the
+# USB port, under GPL-2.0-or-later, and libretro-common, from which most of the rest under MIT
+# comes.
+license = "GPL-3.0-or-later AND LGPL-3.0-or-later AND GPL-2.0-or-later AND MIT AND BSD-2-Clause AND BSD-3-Clause AND Zlib AND LicenseRef-public-domain"
+build = [
+    [
+        "cmake", "-S", ".", "-B", "build",
+        "-DCMAKE_BUILD_TYPE=Release",
+        "-DUSE_VULKAN=OFF",
+        "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,--no-undefined",
+    ],
+    ["cmake", "--build", "build", "--target", "pcsx2_libretro", "--parallel", "{jobs}"],
+    ["strip", "--strip-unneeded", "build/bin/pcsx2_libretro.so"],
+]
+output = "build/bin/pcsx2_libretro.so"
+license_files = ["COPYING.GPLv3"]
+# The OpenGL loader carries no licence notice.
+unverified = ["3rdparty/glad/include/glad.h", "3rdparty/glad/src/glad.c"]

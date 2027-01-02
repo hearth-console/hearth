@@ -94,6 +94,7 @@ impl Looker<'_> {
             may_be_games: may_be_game,
             types: &GameTypes::known(&SystemId::ALL),
             installers: true,
+            system_software: false,
             listed: &[],
             disc_reader: self.disc_reader,
         }

@@ -1,0 +1,25 @@
+From 5242669210fa20425149e8cc335a17aefe1e6474 Mon Sep 17 00:00:00 2001
+From: BathynomOS contributors <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 21:11:55 +0000
+Subject: [PATCH 1/7] Ask for no depth buffer in the rendering context
+
+---
+ libretro/main.cpp | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/libretro/main.cpp b/libretro/main.cpp
+index 2570da0..fbfd5dd 100644
+--- a/libretro/main.cpp
++++ b/libretro/main.cpp
+@@ -2087,7 +2087,7 @@ static bool libretro_set_hw_render(retro_hw_context_type type)
+ 	hw_render.context_reset      = libretro_context_reset;
+ 	hw_render.context_destroy    = libretro_context_destroy;
+ 	hw_render.bottom_left_origin = true;
+-	hw_render.depth              = true;
++	hw_render.depth              = false;
+ 	hw_render.cache_context      = false;
+ 
+ 	switch (type)
+-- 
+2.43.0
+

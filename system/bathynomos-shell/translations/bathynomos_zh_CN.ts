@@ -1534,6 +1534,11 @@
         <translation>以前的存档</translation>
     </message>
     <message>
+        <source>Import</source>
+        <extracomment>Opens the import from a USB drive, for the system software that a game needs.</extracomment>
+        <translation>导入</translation>
+    </message>
+    <message>
         <source>Send</source>
         <extracomment>Sends the game whose page is open to another console.</extracomment>
         <translation>发送</translation>
@@ -1658,6 +1663,10 @@
         <translation>U盘</translation>
     </message>
     <message>
+        <source>Needs the system software of its console</source>
+        <translation>需要其主机的系统软件</translation>
+    </message>
+    <message>
         <source>Version %1</source>
         <extracomment>%1 is the version of a game, as its makers write it.</extracomment>
         <translation>版本%1</translation>
@@ -1766,6 +1775,10 @@
         <translation>用于“%1”</translation>
     </message>
     <message>
+        <source>The system software isn&apos;t included</source>
+        <translation>未包含系统软件</translation>
+    </message>
+    <message>
         <source>Update for %1</source>
         <extracomment>Of an update on a USB drive: %1 is the title of its game.</extracomment>
         <translation>“%1”的更新</translation>
@@ -1823,6 +1836,10 @@
         <source>Plug the drive into the console.</source>
         <translation>将U盘插入主机。</translation>
     </message>
+    <message>
+        <source>For PlayStation 2 games, also copy the system software of your own console.</source>
+        <translation>如需玩PlayStation 2游戏，请同时复制自己主机的系统软件。</translation>
+    </message>
 </context>
 <context>
     <name>ImportView</name>
@@ -1832,6 +1849,10 @@
         <translation>
             <numerusform>已导入%L1个游戏，共%Ln个。</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>The system software wasn&apos;t imported.</source>
+        <translation>系统软件未导入。</translation>
     </message>
     <message>
         <source>OK</source>
@@ -1895,6 +1916,10 @@
         <translation>选择U盘</translation>
     </message>
     <message>
+        <source>New system software</source>
+        <translation>新的系统软件</translation>
+    </message>
+    <message>
         <source>Games and apps to install</source>
         <translation>可安装的游戏和应用</translation>
     </message>
@@ -1917,8 +1942,20 @@
         <translation>正在导入游戏</translation>
     </message>
     <message>
+        <source>Importing system software</source>
+        <translation>正在导入系统软件</translation>
+    </message>
+    <message>
         <source>The drive for games was removed</source>
         <translation>游戏硬盘已移除</translation>
+    </message>
+    <message>
+        <source>System software imported</source>
+        <translation>系统软件已导入</translation>
+    </message>
+    <message>
+        <source>System software not imported</source>
+        <translation>系统软件未导入</translation>
     </message>
     <message numerus="yes">
         <source>%Ln games updated</source>
@@ -1947,6 +1984,11 @@
     <message>
         <source>Storage is full</source>
         <translation>存储空间已满</translation>
+    </message>
+    <message>
+        <source>Copy the system software of your %1 onto a USB drive, then plug it into the console.</source>
+        <extracomment>%1 is the name of a console, such as &quot;PlayStation 2&quot;.</extracomment>
+        <translation>将自己的%1的系统软件复制到U盘，然后插入主机。</translation>
     </message>
     <message>
         <source>Copy your games onto a USB drive, then plug it into the console.</source>
@@ -1987,6 +2029,10 @@
         <translation>从U盘中选择要导入的游戏。</translation>
     </message>
     <message>
+        <source>Games that need it start once it is on the console.</source>
+        <translation>系统软件导入主机后，需要它的游戏即可启动。</translation>
+    </message>
+    <message>
         <source>Free space after import: %1</source>
         <extracomment>%1 is a size, such as &quot;1.3 GB&quot;.</extracomment>
         <translation>导入后可用空间：%1</translation>
@@ -1998,6 +2044,10 @@
     <message>
         <source>Made by BathynomOS. They are downloaded when you install them; you can also bring them on a USB drive.</source>
         <translation>由BathynomOS制作。安装时下载；也可通过U盘导入。</translation>
+    </message>
+    <message>
+        <source>Keep the USB drive connected until the end. You can go back home and play meanwhile.</source>
+        <translation>完成前请勿拔出U盘。期间可返回主页继续游戏。</translation>
     </message>
     <message>
         <source>Keep both drives connected until the end. You can go back home and play while games are copied.</source>
@@ -2028,6 +2078,10 @@
     <message>
         <source>Plug the drive back in to import the rest.</source>
         <translation>重新插入U盘以导入其余内容。</translation>
+    </message>
+    <message>
+        <source>Plug the drive back in to import it.</source>
+        <translation>重新插入U盘以导入。</translation>
     </message>
     <message>
         <source>Remove games to make room.</source>
@@ -2071,6 +2125,11 @@
         <source>%1 in %2</source>
         <extracomment>A file inside another: %1 is its name, %2 the archive&apos;s.</extracomment>
         <translation>%2中的%1</translation>
+    </message>
+    <message>
+        <source>Imported</source>
+        <extracomment>Of system software that was copied from a USB drive.</extracomment>
+        <translation>已导入</translation>
     </message>
     <message>
         <source>Waiting for you in Downloads</source>
@@ -3226,6 +3285,22 @@ Leaves out a file that a program can do without.</extracomment>
     </message>
 </context>
 <context>
+    <name>RemoveSystemSoftwareDialog</name>
+    <message>
+        <source>Remove</source>
+        <extracomment>A button: removes the system software of a console.</extracomment>
+        <translation>移除</translation>
+    </message>
+    <message>
+        <source>Remove the system software?</source>
+        <translation>要移除系统软件吗？</translation>
+    </message>
+    <message>
+        <source>The games that need it won&apos;t start until you copy it from your own console again.</source>
+        <translation>重新从自己的主机复制之前，需要它的游戏将无法启动。</translation>
+    </message>
+</context>
+<context>
     <name>RemoveTransferDialog</name>
     <message>
         <source>Stop</source>
@@ -3809,6 +3884,12 @@ Leaves out a file that a program can do without.</extracomment>
         <translation>
             <numerusform>%Ln个存档 · %1</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>%1 · %2</source>
+        <comment>consoles and size</comment>
+        <extracomment>%1 is the name of a console, or several, and %2 what its system software takes, such as &quot;4.2 MB&quot;.</extracomment>
+        <translation>%1 · %2</translation>
     </message>
     <message>
         <source>Preparing…</source>
@@ -5332,9 +5413,23 @@ Why the open game can&apos;t be removed, or its drive ejected: %1 is its title.<
         <translation>谁来玩？</translation>
     </message>
     <message>
+        <source>System software</source>
+        <extracomment>What a game console itself runs, which some of its games need: the player copies it from their own console.</extracomment>
+        <translation>系统软件</translation>
+    </message>
+    <message>
+        <source>Import system software</source>
+        <extracomment>A button: copies it from a USB drive.</extracomment>
+        <translation>导入系统软件</translation>
+    </message>
+    <message>
         <source>%L1 of %L2</source>
         <extracomment>%L1 out of %L2, such as &quot;12 of 40&quot; achievements.</extracomment>
         <translation>%L1/%L2</translation>
+    </message>
+    <message>
+        <source>PlayStation 2</source>
+        <translation>PlayStation 2</translation>
     </message>
     <message>
         <source>From %1. Not checked by BathynomOS.</source>
@@ -5360,6 +5455,26 @@ Why the open game can&apos;t be removed, or its drive ejected: %1 is its title.<
     <message>
         <source>RetroAchievements password</source>
         <translation>RetroAchievements密码</translation>
+    </message>
+    <message>
+        <source>USB drive connected · system software to import</source>
+        <translation>U盘已插入 · 有系统软件可导入</translation>
+    </message>
+    <message>
+        <source>System software imported</source>
+        <translation>系统软件已导入</translation>
+    </message>
+    <message>
+        <source>System software not imported</source>
+        <translation>系统软件未导入</translation>
+    </message>
+    <message>
+        <source>Include the system software to import it</source>
+        <translation>请包含要导入的系统软件</translation>
+    </message>
+    <message>
+        <source>This game needs the system software of its console</source>
+        <translation>此游戏需要其主机的系统软件</translation>
     </message>
     <message>
         <source>A file is missing: %1</source>
@@ -5610,6 +5725,10 @@ Why the open game can&apos;t be removed, or its drive ejected: %1 is its title.<
 ----------
 %1 is the name of an engine.</extracomment>
         <translation>无法移除“%1”</translation>
+    </message>
+    <message>
+        <source>The system software couldn&apos;t be removed</source>
+        <translation>无法移除系统软件</translation>
     </message>
     <message>
         <source>%1 couldn&apos;t go back to its previous version</source>

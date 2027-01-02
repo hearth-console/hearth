@@ -1,0 +1,27 @@
+From bd2afc98eac9662336825b638bdab762bb9356bb Mon Sep 17 00:00:00 2001
+From: BathynomOS contributors <noreply@anthropic.com>
+Date: Sat, 2 Jan 2027 09:15:23 +0000
+Subject: [PATCH 6/7] Tell the frontend that a disc cannot be read
+
+---
+ libretro/main.cpp | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/libretro/main.cpp b/libretro/main.cpp
+index 73830f4..76eafc9 100644
+--- a/libretro/main.cpp
++++ b/libretro/main.cpp
+@@ -1722,7 +1722,9 @@ static bool RETRO_CALLCONV set_eject_state(bool ejected)
+ 	}
+ 	else
+ 	{
+-		VMManager::ChangeDisc(CDVD_SourceType::Iso, disk_images[image_index]);
++		/* The frontend is told, and chooses what goes in the open tray. */
++		if (!VMManager::ChangeDisc(CDVD_SourceType::Iso, disk_images[image_index]))
++			return false;
+ 		cdvdCtrlTrayClose();
+ 	}
+ 
+-- 
+2.43.0
+

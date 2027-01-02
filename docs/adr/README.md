@@ -18,11 +18,11 @@ Each record is short: context, decision, alternatives rejected, consequences, wh
 | [0015](0015-text-is-a-client-surface.md) | Text is always a client's surface | accepted, amended by 0026 |
 | [0016](0016-game-host-draws-around-the-picture.md) | The game host draws what surrounds the picture | accepted, amended by 0024 and 0032 |
 | [0017](0017-shell-restart-and-output-power.md) | Retained frames across shell restarts, output power from the shell | accepted, amended by 0026 |
-| [0018](0018-game-library.md) | Game library: one database, games by id, titles from an open catalog, packages for art | accepted, amended by 0021, 0029, 0031, 0055, 0057 and 0091 |
+| [0018](0018-game-library.md) | Game library: one database, games by id, titles from an open catalog, packages for art | accepted, amended by 0021, 0029, 0031, 0055, 0057, 0084 and 0091 |
 | [0019](0019-usr-image-and-state-partition.md) | The image carries /usr; state lives on a root partition created at first boot | accepted, amended, also by 0027 |
 | [0020](0020-offline-first-and-player-engines.md) | Offline first, online as a bonus; player engines in developer mode | accepted, amended by 0041, 0047, 0051, 0053, 0056, 0070, 0073 and 0083 |
 | [0021](0021-game-visuals.md) | Game visuals: the package's cover, then an image beside the game, then a plain tile | accepted |
-| [0022](0022-libretro-cores.md) | One libretro core per system, built by BathynomOS from pinned sources | accepted, amended, also by 0039 and 0048 |
+| [0022](0022-libretro-cores.md) | One libretro core per system, built by BathynomOS from pinned sources | accepted, amended, also by 0039, 0048 and 0084 |
 | [0023](0023-controllers-in-the-shell-protocol.md) | Controllers, player order and raw input in the shell protocol | accepted, amended by 0047, extended by 0058 |
 | [0024](0024-original-screen.md) | "Original screen": the game host renders the screen each system was made for | accepted, amended |
 | [0025](0025-navigation-graph-tooling.md) | Navigation graph tooling: Python for the generator and the static checker | accepted |
@@ -70,7 +70,7 @@ Each record is short: context, decision, alternatives rejected, consequences, wh
 | [0067](0067-how-a-raspberry-pi-4-starts.md) | A Raspberry Pi 4 starts through U-Boot | accepted, not tried on a machine |
 | [0068](0068-the-wifi-firmware-of-a-chromebook.md) | The Wi-Fi of a Snapdragon 7c Chromebook takes its firmware from ChromeOS | accepted, not tried on a machine |
 | [0069](0069-a-family-with-a-kernel-of-its-own.md) | A family of machines can have its own kernel, in an image of its own | proposed |
-| [0070](0070-one-home-of-paired-devices.md) | One home of paired devices, and one keeper for each thing they share | accepted, amended by 0106, not built |
+| [0070](0070-one-home-of-paired-devices.md) | One home of paired devices, and one keeper for each thing they share | accepted, amended by 0084 and 0106, not built |
 | [0071](0071-the-controls-a-machine-has.md) | The controls of a machine come from a sheet of data | accepted |
 | [0072](0072-keeping-every-part-current.md) | Every part is listed, and what depends on BathynomOS is tried against it | accepted |
 | [0073](0073-what-a-player-engine-may-declare.md) | What a player engine may declare | accepted |
@@ -79,6 +79,7 @@ Each record is short: context, decision, alternatives rejected, consequences, wh
 | [0081](0081-a-machine-with-two-gpus.md) | On a machine with two GPUs, each game takes the one that suits it | accepted |
 | [0082](0082-how-a-chromebook-starts.md) | A Chromebook with a Snapdragon 7c starts through U-Boot | accepted, completed by 0097, not tried on a machine |
 | [0083](0083-the-network-of-a-program.md) | The network of a program is its own, joined to the console's by pasta | accepted, amended |
+| [0084](0084-the-system-software-of-the-players-console.md) | The system software of the player's console, brought on the drive like a game | accepted |
 | [0085](0085-the-home-service.md) | The home service: one static program that keeps saves and games as files | accepted, amended by 0106 |
 | [0087](0087-a-theme-for-each-profile.md) | A theme for each profile: light, or a picture behind Home | accepted |
 | [0090](0090-achievements.md) | Achievements: a record of BathynomOS's own, filled by RetroAchievements in its casual mode | accepted |

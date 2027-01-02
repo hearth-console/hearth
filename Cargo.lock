@@ -552,6 +552,7 @@ dependencies = [
  "bathynomos-test-gamecube-wii",
  "bathynomos-test-n3ds",
  "bathynomos-test-pipewire",
+ "bathynomos-test-playstation2",
  "bathynomos-test-ps1",
  "bathynomos-test-psp",
  "bathynomos-test-save",
@@ -831,6 +832,7 @@ dependencies = [
  "bathynomos-recipe",
  "bathynomos-save",
  "bathynomos-test-n3ds",
+ "bathynomos-test-playstation2",
  "bathynomos-test-save",
  "flate2",
  "libc",
@@ -1310,6 +1312,7 @@ dependencies = [
  "bathynomos-test-localed",
  "bathynomos-test-n3ds",
  "bathynomos-test-pipewire",
+ "bathynomos-test-playstation2",
  "bathynomos-test-sysupdate",
  "bathynomos-test-timedated",
  "bathynomos-test-udisks",
@@ -1517,6 +1520,10 @@ dependencies = [
  "rustix 1.1.6",
  "serde_json",
 ]
+
+[[package]]
+name = "bathynomos-test-playstation2"
+version = "0.0.0"
 
 [[package]]
 name = "bathynomos-test-program"
@@ -6828,6 +6835,7 @@ dependencies = [
  "bathynomos-test-inputplumber",
  "bathynomos-test-localed",
  "bathynomos-test-networkmanager",
+ "bathynomos-test-playstation2",
  "bathynomos-test-ps1",
  "bathynomos-test-psp",
  "bathynomos-test-save",

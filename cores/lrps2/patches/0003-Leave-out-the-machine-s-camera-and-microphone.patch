@@ -1,0 +1,44 @@
+From f4d9fb4235ac76908015852aadd66d2f39390a0f Mon Sep 17 00:00:00 2001
+From: BathynomOS contributors <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 21:14:20 +0000
+Subject: [PATCH 3/7] Leave out the machine's camera and microphone
+
+---
+ pcsx2/CMakeLists.txt             |  2 +-
+ pcsx2/USB/usb-eyetoy/no_host.cpp | 11 +++++++++++
+ 2 files changed, 12 insertions(+), 1 deletion(-)
+ create mode 100644 pcsx2/USB/usb-eyetoy/no_host.cpp
+
+diff --git a/pcsx2/CMakeLists.txt b/pcsx2/CMakeLists.txt
+index 6f82556..5acdbb8 100644
+--- a/pcsx2/CMakeLists.txt
++++ b/pcsx2/CMakeLists.txt
+@@ -801,7 +801,7 @@ set(pcsx2USBSources
+ 	USB/usb-eyetoy/cam-frame.cpp
+ 	USB/usb-eyetoy/cam-jpeg.cpp
+ 	USB/usb-eyetoy/eyetoy-frontend.cpp
+-	USB/usb-eyetoy/eyetoy-host.cpp
++	USB/usb-eyetoy/no_host.cpp
+ 	USB/usb-eyetoy/jo_mpeg.cpp
+ 	USB/usb-eyetoy/usb-eyetoy-webcam.cpp
+ )
+diff --git a/pcsx2/USB/usb-eyetoy/no_host.cpp b/pcsx2/USB/usb-eyetoy/no_host.cpp
+new file mode 100644
+index 0000000..ecfa35c
+--- /dev/null
++++ b/pcsx2/USB/usb-eyetoy/no_host.cpp
+@@ -0,0 +1,11 @@
++// SPDX-License-Identifier: GPL-3.0+
++
++// The camera and the microphone come from the frontend, never from the machine's devices.
++
++#include "eyetoy-host.h"
++
++namespace usb_eyetoy
++{
++	std::unique_ptr<VideoDevice> CreateHostVideoDevice() { return nullptr; }
++	std::unique_ptr<MicSource> CreateHostMicSource() { return nullptr; }
++} // namespace usb_eyetoy
+-- 
+2.43.0
+

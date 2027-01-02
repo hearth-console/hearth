@@ -18,7 +18,7 @@ use crate::{
     BLASTEM, Core, GEARSYSTEM, GEARSYSTEM_GAME_GEAR, MELONDS_DS, MESEN, MESEN_S, MGBA, Played,
     SAMEBOY, SAMEBOY_COLOR, SERIAL, core_directory, manifest, manifest_values,
 };
-use crate::{dolphin, flycast, n3ds, nds, psp};
+use crate::{dolphin, flycast, lrps2, n3ds, nds, psp};
 use bathynomos_engine_io::input::layout::{Button, Layout, Side};
 use bathynomos_engine_io::input::pad::{FaceCodes, Mapper};
 
@@ -762,6 +762,7 @@ fn manifests_name_the_buttons_where_games_read_them() -> anyhow::Result<()> {
         )?;
     }
     check_marks(flycast::CORE, "dc", &flycast::MARKS, &flycast::controls())?;
+    check_marks(lrps2::CORE, "ps2", &lrps2::MARKS, &lrps2::controls())?;
     let psp = psp::CONTROLS.map(|(control, buttons, _)| (control, buttons.into()));
     check_marks(psp::CORE, "psp", &psp::MARKS, &psp)?;
     check_marks(n3ds::CORE, "3ds", &n3ds::MARKS, &n3ds::CONTROLS)

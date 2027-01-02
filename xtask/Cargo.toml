@@ -24,6 +24,7 @@ bathynomos-test-localed = { path = "../tests/bathynomos-test-localed" }
 bathynomos-test-networkmanager = { path = "../tests/bathynomos-test-networkmanager" }
 bathynomos-test-timedated = { path = "../tests/bathynomos-test-timedated" }
 bathynomos-test-endurance = { path = "../tests/bathynomos-test-endurance" }
+bathynomos-test-playstation2 = { path = "../tests/bathynomos-test-playstation2" }
 bathynomos-test-ps1 = { path = "../tests/bathynomos-test-ps1" }
 bathynomos-test-psp = { path = "../tests/bathynomos-test-psp" }
 bathynomos-test-save = { path = "../tests/bathynomos-test-save" }

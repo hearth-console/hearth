@@ -56,6 +56,7 @@ tables in one another; the shell refuses any other.
 | `{installed}` | `true` when an installer wrote that directory, `false` when it holds the files the player brought. |
 | `{system}` | System id, from the table below. |
 | `{save_dir}` | Absolute directory for the playing profile's saves of the game, created by the library; its content belongs to the engine. |
+| `{system_software}` | Absolute path of the [system software](../docs/adr/0084-the-system-software-of-the-players-console.md) of the console that the player brought. A system whose command line has it cannot start a game without it. Only an engine of BathynomOS can have it. |
 | `{picture}` | The shell's setting "Picture": `sharp`, `soft` or `original`. |
 | `{surround}` | The shell's setting "Around the picture": `black` or `blurred`. |
 | `{fill_screen}` | The shell's setting "Fill the screen": `true` or `false`. |
@@ -349,6 +350,7 @@ be used on BathynomOS.
 | `gc` | GameCube | 1 | More consoles |
 | `wii` | Wii | 1 | More consoles |
 | `dc` | Dreamcast | 1 | More consoles |
+| `ps2` | PlayStation 2 | 1 | More consoles |
 | `pc` | PC (Windows) | 1 | PC games, offline |
 | `native` | Native games and apps, from [recipes](recipe.md) | 1 | Developer mode and polish |
 | `remote` | [Games of a computer](#games-of-a-computer) | 1 | Games of a computer |
@@ -429,7 +431,7 @@ resume_points = false
 
 | Key | Values | Meaning |
 |---|---|---|
-| `media` | array of `battery-ram`, `command-chip`, `memory-card`, `system-storage` | The save media the system's games use; each game uses one or more of them. Battery RAM is written byte by byte (NES, SNES, Mega Drive, Master System, Game Gear, Game Boy, GBA SRAM games); a chip is written by commands (GBA flash and EEPROM games, a few NES, Game Gear and Game Boy Color games, N64, DS); a memory card (PlayStation, GameCube, Dreamcast); the console's own storage (Nintendo 3DS, PSP, Wii). |
+| `media` | array of `battery-ram`, `command-chip`, `memory-card`, `system-storage` | The save media the system's games use; each game uses one or more of them. Battery RAM is written byte by byte (NES, SNES, Mega Drive, Master System, Game Gear, Game Boy, GBA SRAM games); a chip is written by commands (GBA flash and EEPROM games, a few NES, Game Gear and Game Boy Color games, N64, DS); a memory card (PlayStation, PlayStation 2, GameCube, Dreamcast); the console's own storage (Nintendo 3DS, PSP, Wii). |
 | `resume_points` | boolean | Whether the engine can save a resume point for the system. `false` for every system in v1. |
 
 Each profile has its own save directory for a game,
@@ -803,6 +805,7 @@ properties passed to `StartTransientUnit`, so the shell substitutes
 | `/media` | empty (`TemporaryFileSystem=`): the drives for games are mounted there, with the files of other games ([ADR 0057](../docs/adr/0057-games-on-a-second-drive.md)) |
 | Content file | read-only (`BindReadOnlyPaths=`) |
 | `{achievements}` | read-only, `/run/bathynomos-achievements.toml` (`BindReadOnlyPaths=`) |
+| `{system_software}` | read-only (`BindReadOnlyPaths=`) |
 | `{save_dir}` | read-write (`BindPaths=`) |
 | `{engine_dir}`, `{engine_data}` | of its own engine only, for a game of a player engine: read-only (`BindReadOnlyPaths=`) and read-write (`BindPaths=`) |
 | `/run/media`, the mounted USB drives | none, but for an app whose recipe has `drives`: read-only, in `/run/bathynomos/drives` (`BindReadOnlyPaths=`). A drive plugged in later comes there too, with the options of its mount, which are read-only |

@@ -741,7 +741,7 @@ fn games_make_the_controller_vibrate() -> anyhow::Result<()> {
     for console in [GAMECUBE, WII] {
         let mut machine = console.start(Game::new(console.game))?;
         machine.run(10)?;
-        ensure!(machine.player.vibrates, "{:?}", console.system);
+        ensure!(machine.player.vibrates(), "{:?}", console.system);
     }
     Ok(())
 }

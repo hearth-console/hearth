@@ -51,7 +51,7 @@ Classic console games and Windows games sit side by side. They start from the ho
 - **Seventeen languages,** from English to Japanese. Most are translated by machine, and corrections are welcome.
 - **Hard to break.** The system is read-only, and an update that does not start gives way to the version before it.
 
-**Consoles:** NES, Super NES, Nintendo DS, Nintendo 3DS, GameCube, Wii, Game Boy, Game Boy Color, Game Boy Advance, Master System, Mega Drive, Game Gear, Dreamcast, PlayStation and PSP. BathynomOS comes without games: you bring your own.
+**Consoles:** NES, Super NES, Nintendo DS, Nintendo 3DS, GameCube, Wii, Game Boy, Game Boy Color, Game Boy Advance, Master System, Mega Drive, Game Gear, Dreamcast, PlayStation, PlayStation 2 and PSP. BathynomOS comes without games: you bring your own.
 
 **Computers:** desktops, laptops and handhelds with a 64-bit Intel or AMD processor, UEFI, and AMD or Intel graphics. NVIDIA cards from the GeForce GTX 16 and RTX 20 on are supported, but none has been tried yet.
 

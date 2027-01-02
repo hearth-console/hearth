@@ -13,7 +13,7 @@ use crate::games::{self, GameBoy, GameBoyBoard, Region};
 use crate::machine::Machine;
 use crate::{
     BLASTEM, GEARSYSTEM, GEARSYSTEM_GAME_GEAR, MELONDS_DS, MESEN, MESEN_S, MGBA, Played, SAMEBOY,
-    SAMEBOY_COLOR, SERIAL, dolphin, flycast, nds, psp,
+    SAMEBOY_COLOR, SERIAL, dolphin, flycast, lrps2, nds, psp,
 };
 
 /// Frames for the slowest of these consoles to start its game.
@@ -474,6 +474,20 @@ fn the_memory_of_a_dreamcast() -> anyhow::Result<()> {
     let game = bathynomos_test_dreamcast::Game::new();
     let mut machine = flycast::start(game)?;
     check_program(&mut machine, Console::Dreamcast, 0x1_0000, &game.program())
+}
+
+#[test]
+fn the_memory_of_a_playstation_2() -> anyhow::Result<()> {
+    let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let game = bathynomos_test_playstation2::Game::new();
+    let mut machine = lrps2::start(game)?;
+    let read_at = bathynomos_test_playstation2::PROGRAM_AT;
+    check_program(
+        &mut machine,
+        Console::PlayStation2,
+        read_at,
+        &game.program(),
+    )
 }
 
 #[test]

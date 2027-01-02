@@ -69,6 +69,8 @@ Item {
             return "";
         if (shell.addNewGames < 0)
             return "";
+        if (shell.addNewGames === 0 && shell.addSystemSoftware)
+            return Strings.systemSoftware;
         if (shell.addNewGames === 0 && shell.addPrograms > 0)
             return Strings.toInstall(shell.addPrograms);
         const catalogues = shell.catalogues.filter(catalogue => catalogue.standing === Shell.CatalogueOnDrive).length;

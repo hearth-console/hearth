@@ -15,14 +15,14 @@ use std::path::Path;
 use bathynomos_id::SystemId;
 
 use crate::cue;
-use crate::disc::{self, Container, Image};
+use crate::disc::{self, Console, Container, Image};
 use crate::files::{self, At, Folder, Found, GameFile};
 use crate::format::{self, System};
 use crate::gdi;
 use crate::package::PackageError;
 
 /// The consoles that have games of several discs, whose engines change them.
-pub const SYSTEMS: [SystemId; 3] = [SystemId::Ps1, SystemId::Gc, SystemId::Dc];
+pub const SYSTEMS: [SystemId; 4] = [SystemId::Ps1, SystemId::Ps2, SystemId::Gc, SystemId::Dc];
 
 /// The extension of a list of discs.
 pub const LIST_EXTENSION: &str = "m3u";
@@ -43,7 +43,7 @@ pub fn of_disc(
     path: &str,
     entry: &Found,
     folder: &mut dyn Folder,
-) -> Result<(SystemId, Vec<GameFile>), PackageError> {
+) -> Result<(Console, Vec<GameFile>), PackageError> {
     let mut files = match image {
         Image::Cue => cue::files(path, folder)?,
         Image::Gdi => gdi::files(path, folder)?,
@@ -53,13 +53,13 @@ pub fn of_disc(
             data: true,
         }],
     };
-    let system = disc::system(image, entry, &files, folder)?
-        .filter(|system| image.systems().contains(system))
+    let console = disc::console(image, entry, &files, folder)?
+        .filter(|console| image.systems().contains(&console.system))
         .ok_or(PackageError::NotRecognised)?;
     if image == Image::Nintendo(Container::Wbfs) {
         files.extend(parts(path, entry, folder)?);
     }
-    if system == SystemId::Ps1
+    if console.system == SystemId::Ps1
         && let Some((name, _)) = path.rsplit_once('.')
     {
         // The engine looks for the lowercase extension.
@@ -72,7 +72,7 @@ pub fn of_disc(
             });
         }
     }
-    Ok((system, files))
+    Ok((console, files))
 }
 
 /// The parts that follow the `.wbfs` file `entry`, at `path`: `.wbf1`, `.wbf2` and so on,
@@ -110,30 +110,32 @@ fn parts(
 pub fn of_list(
     name: &str,
     folder: &mut dyn Folder,
-) -> Result<(SystemId, Vec<GameFile>), PackageError> {
-    let (system, discs) = discs_of_list(name, folder)?;
-    Ok((system, gather(name, discs)?))
+) -> Result<(Console, Vec<GameFile>), PackageError> {
+    let (console, discs) = discs_of_list(name, folder)?;
+    Ok((console, gather(name, discs)?))
 }
 
 /// The console and the files of each disc that the list `name` gives.
 pub fn discs_of_list(
     name: &str,
     folder: &mut dyn Folder,
-) -> Result<(SystemId, Vec<Vec<GameFile>>), PackageError> {
+) -> Result<(Console, Vec<Vec<GameFile>>), PackageError> {
     let names = listed(name, folder)?;
     let distinct: HashSet<_> = names.iter().collect();
     if names.len() > DISC_LIMIT || distinct.len() < names.len() {
         return Err(PackageError::NotRecognised);
     }
     let mut discs = Vec::new();
-    let mut console = None;
+    let mut console: Option<Console> = None;
     for disc in names {
         let Some(System::InDisc(image)) = format::file_type(&disc).map(|kind| kind.system) else {
             return Err(PackageError::NotRecognised);
         };
         let entry = files::locate(folder, &disc)?;
-        let (system, files) = of_disc(image, &disc, &entry, folder)?;
-        if !SYSTEMS.contains(&system) || *console.get_or_insert(system) != system {
+        let (of_disc, files) = of_disc(image, &disc, &entry, folder)?;
+        if !SYSTEMS.contains(&of_disc.system)
+            || console.get_or_insert(of_disc).system != of_disc.system
+        {
             return Err(PackageError::NotRecognised);
         }
         discs.push(files);
@@ -306,7 +308,7 @@ mod tests {
             Ok(rest[..rest.len().min(limit as usize)].to_vec())
         }
 
-        fn system_of_chd(&mut self, _: &Found) -> Result<Option<SystemId>, PackageError> {
+        fn console_of_chd(&mut self, _: &Found) -> Result<Option<Console>, PackageError> {
             Ok(None)
         }
     }

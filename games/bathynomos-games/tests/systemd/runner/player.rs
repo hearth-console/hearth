@@ -137,6 +137,7 @@ impl Run {
             content_dir: None,
             installed: false,
             save_dir: &save_dir,
+            system_software: None,
             picture: PictureSettings::default(),
             vibration: true,
             gpu_power: None,

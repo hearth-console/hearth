@@ -86,6 +86,8 @@ impl From<&ManifestError> for Unusable {
 pub struct Systems {
     /// The games that the console takes.
     types: GameTypes,
+    /// The systems whose engine needs the system software of their console.
+    software: Vec<SystemId>,
     /// The buttons of each system whose engine places them.
     buttons: HashMap<SystemId, ConsoleButtons>,
     /// The engines that the player installed, by name; none out of developer mode.
@@ -176,6 +178,10 @@ impl Systems {
             let buttons = engines.for_system(system)?.buttons(system)?;
             Some((system, buttons.clone()))
         });
+        let software = engines.systems().filter(|&system| {
+            let engine = engines.for_system(system);
+            engine.is_some_and(|engine| engine.needs_system_software(system))
+        });
         let player = engines.player_engines();
         let declared = player.engines().iter().filter_map(Engine::player);
         let declared = declared.flat_map(PlayerEngine::systems).cloned();
@@ -200,6 +206,7 @@ impl Systems {
         let mut installed: Vec<_> = usable.map(InstalledEngine::usable).chain(refused).collect();
         installed.sort_by_cached_key(|engine| (folded(engine.name()), engine.id.clone()));
         Self {
+            software: software.collect(),
             buttons: buttons.collect(),
             types: game_types(engines),
             installed,
@@ -367,6 +374,11 @@ impl Library {
     /// Whether this machine runs the games of `system`, as far as is known.
     pub fn runs(&self, system: SystemId) -> bool {
         !self.beyond.contains(&system)
+    }
+
+    /// Whether the games of `system` start only with the system software of their console.
+    pub fn needs_system_software(&self, system: SystemId) -> bool {
+        self.systems.software.contains(&system)
     }
 
     /// The current profile's history of the game at `index`.
@@ -724,12 +736,28 @@ pub(crate) mod tests {
     /// `len` GBA games of an engine that reads A at the right and B at the
     /// bottom.
     pub(crate) fn library_with_buttons(len: usize) -> Result<Library, Box<dyn std::error::Error>> {
-        let engines = tempfile::tempdir()?;
-        std::fs::write(
-            engines.path().join("bathynomos-emu.toml"),
+        played_by(
+            len,
             "systems = [\"gba\"]\nexec = [\"/usr/bin/bathynomos-emu\", \"{content}\"]\n\
              [buttons.gba.original]\na = \"east\"\nb = \"south\"\n",
-        )?;
+        )
+    }
+
+    /// `len` games whose engine needs the system software of their console.
+    pub(crate) fn library_needing_software(
+        len: usize,
+    ) -> Result<Library, Box<dyn std::error::Error>> {
+        played_by(
+            len,
+            "systems = [\"gba\"]\nexec = [\"/usr/bin/bathynomos-emu\", \"--system-software\", \
+             \"{system_software}\", \"{content}\"]\n",
+        )
+    }
+
+    /// `len` games with the engine that `manifest` describes.
+    fn played_by(len: usize, manifest: &str) -> Result<Library, Box<dyn std::error::Error>> {
+        let engines = tempfile::tempdir()?;
+        std::fs::write(engines.path().join("bathynomos-emu.toml"), manifest)?;
         let games = (0..len).map(game).collect::<Result<_, _>>()?;
         Ok(Library::playable(
             games,

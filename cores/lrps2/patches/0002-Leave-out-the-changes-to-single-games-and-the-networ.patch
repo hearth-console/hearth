@@ -1,0 +1,132 @@
+From d6a77d96055870b6cffa932978ed3a71a5a10acb Mon Sep 17 00:00:00 2001
+From: BathynomOS contributors <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 21:13:18 +0000
+Subject: [PATCH 2/7] Leave out the changes to single games, and the network
+
+---
+ libretro/CMakeLists.txt |  2 +-
+ libretro/no_patches.cpp | 24 ++++++++++++++++++++++++
+ pcsx2/CMakeLists.txt    | 28 +---------------------------
+ pcsx2/DEV9/no_net.cpp   | 24 ++++++++++++++++++++++++
+ 4 files changed, 50 insertions(+), 28 deletions(-)
+ create mode 100644 libretro/no_patches.cpp
+ create mode 100644 pcsx2/DEV9/no_net.cpp
+
+diff --git a/libretro/CMakeLists.txt b/libretro/CMakeLists.txt
+index 41d470f..3d62b7c 100644
+--- a/libretro/CMakeLists.txt
++++ b/libretro/CMakeLists.txt
+@@ -14,7 +14,7 @@ target_sources(pcsx2_libretro PRIVATE
+    ${CMAKE_SOURCE_DIR}/libretro/audio_queue.c
+    ${CMAKE_SOURCE_DIR}/libretro/state_ext.c
+    ${CMAKE_SOURCE_DIR}/libretro/main.cpp
+-   ${CMAKE_SOURCE_DIR}/libretro/patches.cpp
++   ${CMAKE_SOURCE_DIR}/libretro/no_patches.cpp
+    ${CMAKE_SOURCE_DIR}/libretro/USB.cpp
+    ${CMAKE_SOURCE_DIR}/libretro/libretro-common/compat/compat_strl.c
+    ${CMAKE_SOURCE_DIR}/libretro/libretro-common/compat/compat_posix_string.c
+diff --git a/libretro/no_patches.cpp b/libretro/no_patches.cpp
+new file mode 100644
+index 0000000..122b0b1
+--- /dev/null
++++ b/libretro/no_patches.cpp
+@@ -0,0 +1,24 @@
++/*  PCSX2 - PS2 Emulator for PCs
++ *
++ *  PCSX2 is free software: you can redistribute it and/or modify it under the terms
++ *  of the GNU Lesser General Public License as published by the Free Software Found-
++ *  ation, either version 3 of the License, or (at your option) any later version.
++ *
++ *  PCSX2 is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
++ *  without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
++ *  PURPOSE.  See the GNU General Public License for more details.
++ *
++ *  You should have received a copy of the GNU General Public License along with PCSX2.
++ *  If not, see <http://www.gnu.org/licenses/>.
++ */
++
++/* A game runs as it was made: none of the changes to single games of patches.cpp. */
++
++#include "common/Pcsx2Defs.h"
++
++int lrps2_ingame_patches(const char* serial, u32 game_crc, const char* renderer,
++	bool hint_nointerlacing, bool hint_disable_mipmaps, bool hint_game_enhancements,
++	s8 hint_widescreen, s8 hint_uncapped_framerate, s8 hint_language_unlock)
++{
++	return 0;
++}
+diff --git a/pcsx2/CMakeLists.txt b/pcsx2/CMakeLists.txt
+index e5011e4..6f82556 100644
+--- a/pcsx2/CMakeLists.txt
++++ b/pcsx2/CMakeLists.txt
+@@ -724,36 +724,10 @@ set(pcsx2x86Headers
+ # POSIX, and the Sockets api covers ethernet without any system
+ # dependency.
+ set(pcsx2DEV9Sources
+-	DEV9/AdapterUtils.cpp
+ 	DEV9/DEV9.cpp
+-	DEV9/InternalServers/DHCP_Server.cpp
+-	DEV9/InternalServers/DNS_Logger.cpp
+-	DEV9/InternalServers/DNS_Server.cpp
+-	DEV9/PacketReader/ARP/ARP_Packet.cpp
+-	DEV9/PacketReader/ARP/ARP_PacketEditor.cpp
+-	DEV9/PacketReader/EthernetFrame.cpp
+-	DEV9/PacketReader/EthernetFrameEditor.cpp
+-	DEV9/PacketReader/IP/ICMP/ICMP_Packet.cpp
+-	DEV9/PacketReader/IP/IP_Options.cpp
+-	DEV9/PacketReader/IP/IP_Packet.cpp
+-	DEV9/PacketReader/IP/TCP/TCP_Options.cpp
+-	DEV9/PacketReader/IP/TCP/TCP_Packet.cpp
+-	DEV9/PacketReader/IP/UDP/DHCP/DHCP_Options.cpp
+-	DEV9/PacketReader/IP/UDP/DHCP/DHCP_Packet.cpp
+-	DEV9/PacketReader/IP/UDP/DNS/DNS_Classes.cpp
+-	DEV9/PacketReader/IP/UDP/DNS/DNS_Packet.cpp
+-	DEV9/PacketReader/IP/UDP/UDP_Packet.cpp
+-	DEV9/Sessions/BaseSession.cpp
+-	DEV9/Sessions/ICMP_Session/ICMP_Session.cpp
+-	DEV9/Sessions/TCP_Session/TCP_Session.cpp
+-	DEV9/Sessions/TCP_Session/TCP_Session_In.cpp
+-	DEV9/Sessions/TCP_Session/TCP_Session_Out.cpp
+-	DEV9/Sessions/UDP_Session/UDP_FixedPort.cpp
+-	DEV9/Sessions/UDP_Session/UDP_Session.cpp
+ 	DEV9/flash.cpp
+-	DEV9/net.cpp
++	DEV9/no_net.cpp
+ 	DEV9/smap.cpp
+-	DEV9/sockets.cpp
+ 	DEV9/ATA/ATA_Info.c
+ 	DEV9/ATA/ATA_State.c
+ 	DEV9/ATA/ATA_Transfer.c
+diff --git a/pcsx2/DEV9/no_net.cpp b/pcsx2/DEV9/no_net.cpp
+new file mode 100644
+index 0000000..28c6f12
+--- /dev/null
++++ b/pcsx2/DEV9/no_net.cpp
+@@ -0,0 +1,24 @@
++/*  PCSX2 - PS2 Emulator for PCs
++ *
++ *  PCSX2 is free software: you can redistribute it and/or modify it under the terms
++ *  of the GNU Lesser General Public License as published by the Free Software Found-
++ *  ation, either version 3 of the License, or (at your option) any later version.
++ *
++ *  PCSX2 is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
++ *  without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
++ *  PURPOSE.  See the GNU General Public License for more details.
++ *
++ *  You should have received a copy of the GNU General Public License along with PCSX2.
++ *  If not, see <http://www.gnu.org/licenses/>.
++ */
++
++/* The network adapter without a cable: it takes what a game sends and receives nothing. */
++
++#include "net.h"
++
++void tx_put(NetPacket* ptr) {}
++void ad_reset() {}
++bool net_rx_deliver() { return false; }
++void InitNet() {}
++void ReconfigureLiveNet(const Pcsx2Config& old_config) {}
++void TermNet() {}
+-- 
+2.43.0
+

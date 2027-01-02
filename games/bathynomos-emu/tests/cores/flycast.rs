@@ -6,7 +6,6 @@ use std::path::Path;
 use std::time::Duration;
 
 use anyhow::{Context as _, bail, ensure};
-use bathynomos_engine::DiscStatus;
 use bathynomos_games::{GameButton, SystemId};
 use bathynomos_test_dreamcast::{
     AGAIN, COLOURS, Course, DISC_AT, FIRST, Game, LANGUAGE_AT, NO_DISC, PICTURE, PLAYERS, Region,
@@ -15,13 +14,13 @@ use bathynomos_test_dreamcast::{
 use rustix::process::Signal;
 
 use crate::controls::{self, Control};
-use crate::discs::{self, Changer, Set};
 use crate::games::BLACK;
 use crate::machine::Machine;
 use crate::support::harness::{
     self, Frame, Game as Running, GameHost as _, Launch, Session, wait_until,
 };
 use crate::support::kept::{Run, read_kept_save};
+use crate::two_discs::TwoDiscs;
 use crate::video::layout;
 use crate::{Played, SERIAL, core_library, game_loaded_field, manifest_arguments, run_alone};
 
@@ -335,7 +334,7 @@ fn a_dreamcast_game_makes_the_controller_vibrate() -> anyhow::Result<()> {
     let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
     let mut machine = start(Game::new())?;
     machine.run(10)?;
-    ensure!(machine.player.vibrates);
+    ensure!(machine.player.vibrates());
     Ok(())
 }
 
@@ -505,87 +504,46 @@ fn a_dreamcast_save_completes_a_file_that_was_cut_short() -> anyhow::Result<()> 
     Ok(())
 }
 
-/// A game of two discs, and what changes them.
-struct TwoDiscs {
-    machine: Machine,
-    changer: Changer,
-}
-
-impl TwoDiscs {
-    /// Starts it with the disc `first`, from 1, in the drive.
-    fn start(first: u32) -> anyhow::Result<TwoDiscs> {
-        let discs = [0, 1].map(|disc| {
+/// The game of two discs, whose picture shows the one in the drive.
+fn two_discs() -> TwoDiscs {
+    TwoDiscs {
+        played: played(),
+        extension: "chd",
+        discs: [0, 1].map(|disc| {
             let game = Game {
                 disc,
                 ..Game::new()
             };
             game.disc()
-        });
-        let mut machine = Machine::load_set(played(), "chd", &discs, first, Vec::new())?;
-        let changer = Changer::new(Set::default(), discs::status(&mut machine.core));
-        Ok(TwoDiscs { machine, changer })
-    }
-
-    /// Runs frames until the game finds the disc `number` in the drive.
-    fn run_until_disc(&mut self, number: u8) -> anyhow::Result<()> {
-        const LIMIT: usize = 600;
-        const FRAME: Duration = Duration::from_nanos(16_683_350);
-        let mut seen = None;
-        for _ in 0..LIMIT {
-            self.changer.before_frame(&mut self.machine.core, FRAME);
-            self.machine.run(1)?;
-            seen = Screen::drawn(&self.machine)?.filter(|screen| screen.top == FIRST);
-            if seen.is_some_and(|screen| screen.players[0][DISC_AT] == number) {
-                return Ok(());
-            }
-        }
-        bail!("no disc {number} within {LIMIT} frames, but {seen:02x?}")
-    }
-
-    fn check_status(&self, disc: u32, error: bool) -> anyhow::Result<()> {
-        let expected = DiscStatus {
-            discs: 2,
-            disc,
-            error,
-        };
-        let status = self.changer.status();
-        ensure!(status == expected, "{status:?}");
-        Ok(())
+        }),
+        shown: |machine| {
+            let screen = Screen::drawn(machine)?;
+            Ok(screen
+                .filter(|screen| screen.top == FIRST)
+                .map(|screen| screen.players[0][DISC_AT]))
+        },
+        none: NO_DISC,
     }
 }
 
 #[test]
 fn a_dreamcast_game_reads_the_disc_the_player_changes_to() -> anyhow::Result<()> {
     let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
-    let mut game = TwoDiscs::start(1)?;
-    game.check_status(1, false)?;
-    game.run_until_disc(0)?;
-    game.changer.choose(2);
-    game.run_until_disc(NO_DISC)?;
-    game.run_until_disc(1)?;
-    game.check_status(2, false)
+    two_discs().check_change()
 }
 
 #[test]
 fn a_dreamcast_disc_that_is_gone_gives_way_to_the_one_before() -> anyhow::Result<()> {
     let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
-    let mut game = TwoDiscs::start(1)?;
-    game.run_until_disc(0)?;
-    fs::remove_file(game.machine.save_directory().join("2.chd"))?;
-    game.changer.choose(2);
-    game.run_until_disc(NO_DISC)?;
-    game.run_until_disc(0)?;
-    game.check_status(1, true)
+    two_discs().check_gone()
 }
 
 #[test]
 fn a_dreamcast_game_starts_with_the_disc_that_was_in_the_drive() -> anyhow::Result<()> {
     let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
-    let mut game = TwoDiscs::start(2)?;
-    game.check_status(2, false)?;
-    game.run_until_disc(1)?;
+    let machine = two_discs().check_second_first()?;
     // The unit is that of the first disc too.
-    ensure!(game.machine.save_directory().join(SAVE).exists());
+    ensure!(machine.save_directory().join(SAVE).exists());
     Ok(())
 }
 

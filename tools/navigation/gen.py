@@ -353,14 +353,20 @@ def play(on, hint, **kw):
             accept(on, hint, "Confirm (switch)", when=here + OTHER_GAME_SUSPENDED)]
 
 
-PLAY_ACTIONS = [
-    *play("game", "Play"),
-    accept("game", "Play", when="not game-suspended, not game-runs", effect="notice This console can't run this game"),
-    accept("game", "Resume", PLAYING, when="game-suspended, not went-further", clears_stack=True),
-    accept("game", "Resume", "Went further", when="game-suspended, went-further"),
-]
+def play_actions(**lacks_software):
+    """A on a game. `lacks_software` is what it does for one whose system software is missing."""
+    return [
+        *play("game", "Play"),
+        accept("game", "Play", when="not game-suspended, not game-runs, not game-lacks-software",
+               effect="notice This console can't run this game"),
+        accept("game", "Play", when="not game-suspended, not game-runs, game-lacks-software", **lacks_software),
+        accept("game", "Resume", PLAYING, when="game-suspended, not went-further", clears_stack=True),
+        accept("game", "Resume", "Went further", when="game-suspended, went-further"),
+    ]
+
+
 GAME_ACTIONS = [
-    *PLAY_ACTIONS,
+    *play_actions(target="Game page"),
     press("option", "Options", "Game page", on="game"),
 ]
 GAME_MAPPED = event("game-mapped", PLAYING, clears_stack=True,
@@ -418,6 +424,7 @@ HOME = [
     layer("Game page", "T11", "content.md#game-page", ret="opener",
           actions=[accept("button:Resume", "Resume", PLAYING, when="game-suspended", clears_stack=True),
                    *play("button:Play", "Play", closes_layers=True),
+                   *import_entry("button:Import", "Import", when="game-lacks-software, not game-suspended"),
                    *toggle("Add to favourites", "Remove from favourites", when="more-than-row",
                            effect="switch Favourite; the page stays"),
                    accept("entry:Buttons", "Choose", "Game buttons", when="buttons-placed"),
@@ -749,6 +756,7 @@ SETTINGS = [
                       for state, when in UPDATE_STEPS.items()),
                     accept("row:Games on the console", "Choose", "Storage games", when="not own-storage-empty"),
                     accept("row:Saves without a game", "Choose", "Storage saves", when="orphan-saves"),
+                    accept("row:System software", "Choose", "Remove system software", when="software-kept"),
                     accept("row:games-drive", "Choose", "Games drive", when="games-drive-known"),
                     accept("row:disk", "Choose", "Erase drive", when="disk-to-prepare, not write-in-progress"),
                     accept("row:disk", "Choose", when="disk-to-prepare, write-in-progress", effect=WAIT_NOTICE),
@@ -897,6 +905,8 @@ SETTINGS = [
                  accept("row:game", "Choose", when="game-suspended", effect="greyed: notice Close <title> first"),
                  OPENER_GONE),
     section_page("Storage saves", "content.md#storage", accept("row:save", "Choose", "Delete save"), OPENER_GONE),
+    dialog("Remove system software", "content.md#system-software",
+           accept("button:Remove", "Remove", "pop", effect="remove the system software from the console")),
     dialog("Delete save", "content.md#storage", accept("button:Delete", "Delete", "pop", effect="delete the save"),
            accept("button:Delete everywhere", "Delete everywhere", "pop", when="home-devices-listed",
                   effect="delete the save here and on the other devices")),
@@ -1168,7 +1178,8 @@ IMPORT = [
                     press("option", "Options", "Transfer options", on="row:download",
                           when="downloads-listed, not download-installing"),
                     event("installer-shown", PLAYING, clears_stack=True),
-                    *(replace(action, clears_stack=True) if action.target else action for action in PLAY_ACTIONS)]),
+                    *(replace(action, clears_stack=True) if action.target else action for action in play_actions(
+                          effect="notice This game needs the system software of its console"))]),
     layer("Transfer options", "T5", "content.md#a-download", ret="opener",
           actions=[*download_entries(),
                    accept("entry:Pause all", "Choose", "pop", when="several-downloads, downloads-pausable",
@@ -1206,9 +1217,11 @@ IMPORT = [
                         effect="greyed: notice Not enough space for these games"),
                  accept("button:Import <k> games", "Import <k> games",
                         when="games-found, selection-fits, nothing-selected",
-                        effect="greyed: notice Include a game to import it"),
+                        effect="greyed: notice Include a game to import it, or the system software on a drive "
+                               "without a game"),
                  *manage_storage("not selection-fits"),
-                 *toggle("Include", "Exclude", when="games-found", effect="include or exclude the game"),
+                 *toggle("Include", "Exclude", when="games-found",
+                         effect="include or exclude the game, or the system software"),
                  press("option", "Choose its game", "Game of a find", on="row:toggle", when="destinations-offered"),
                  accept("row:recipe", "Choose", "Recipe", when="recipes-found"),
                  accept("row:source", "Choose", "Catalogues", when="sources-found"),

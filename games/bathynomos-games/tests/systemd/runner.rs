@@ -381,6 +381,7 @@ pub fn run(player_data: PathBuf, windows: Option<&WindowsPrograms>) -> anyhow::R
         run.slow_to_save().await;
         run.stubborn().await;
         run.slow_save().await;
+        run.without_system_software().await;
         run.endless_stop().await;
         run.killed().await;
         run.watched().await;
@@ -545,6 +546,7 @@ impl Run {
             content_dir: self.content.parent(),
             installed: false,
             save_dir: &save_dir,
+            system_software: None,
             picture: PictureSettings::default(),
             vibration: true,
             gpu: None,
@@ -1071,6 +1073,27 @@ impl Run {
         }
         .await;
         self.record("end-slow-save", ended);
+        self.clean_up();
+    }
+
+    /// A game whose console lacks the system software does not start.
+    async fn without_system_software(&mut self) {
+        let refused = match self.start(&["{system_software}"]).await {
+            Err(error)
+                if matches!(
+                    error.downcast_ref(),
+                    Some(Error::NoSystemSoftware {
+                        system: SystemId::Gba,
+                        ..
+                    })
+                ) =>
+            {
+                self.no_unit_left()
+            }
+            Err(error) => Err(fail(error)),
+            Ok(_) => Err("it started".to_owned()),
+        };
+        self.record("no-system-software", refused);
         self.clean_up();
     }
 

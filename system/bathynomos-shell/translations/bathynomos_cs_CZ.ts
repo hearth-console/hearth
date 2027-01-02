@@ -1548,6 +1548,11 @@
         <translation>Starší pozice</translation>
     </message>
     <message>
+        <source>Import</source>
+        <extracomment>Opens the import from a USB drive, for the system software that a game needs.</extracomment>
+        <translation>Importovat</translation>
+    </message>
+    <message>
         <source>Send</source>
         <extracomment>Sends the game whose page is open to another console.</extracomment>
         <translation>Odeslat</translation>
@@ -1672,6 +1677,10 @@
         <translation>USB disk</translation>
     </message>
     <message>
+        <source>Needs the system software of its console</source>
+        <translation>Potřebuje systémový software své konzole</translation>
+    </message>
+    <message>
         <source>Version %1</source>
         <extracomment>%1 is the version of a game, as its makers write it.</extracomment>
         <translation>Verze %1</translation>
@@ -1780,6 +1789,10 @@
         <translation>Pro hru %1</translation>
     </message>
     <message>
+        <source>The system software isn&apos;t included</source>
+        <translation>Systémový software není zahrnutý</translation>
+    </message>
+    <message>
         <source>Update for %1</source>
         <extracomment>Of an update on a USB drive: %1 is the title of its game.</extracomment>
         <translation>Aktualizace pro %1</translation>
@@ -1839,6 +1852,10 @@
         <source>Plug the drive into the console.</source>
         <translation>Připojte disk ke konzoli.</translation>
     </message>
+    <message>
+        <source>For PlayStation 2 games, also copy the system software of your own console.</source>
+        <translation>Pro hry na PlayStation 2 zkopírujte i systémový software své vlastní konzole.</translation>
+    </message>
 </context>
 <context>
     <name>ImportView</name>
@@ -1850,6 +1867,10 @@
             <numerusform>Importované hry: %L1 z %Ln.</numerusform>
             <numerusform>Importované hry: %L1 z %Ln.</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>The system software wasn&apos;t imported.</source>
+        <translation>Systémový software nebyl importován.</translation>
     </message>
     <message>
         <source>OK</source>
@@ -1915,6 +1936,10 @@
         <translation>Vyberte USB disk</translation>
     </message>
     <message>
+        <source>New system software</source>
+        <translation>Nový systémový software</translation>
+    </message>
+    <message>
         <source>Games and apps to install</source>
         <translation>Hry a aplikace k instalaci</translation>
     </message>
@@ -1939,8 +1964,20 @@
         <translation>Import her</translation>
     </message>
     <message>
+        <source>Importing system software</source>
+        <translation>Import systémového softwaru</translation>
+    </message>
+    <message>
         <source>The drive for games was removed</source>
         <translation>Disk pro hry byl odpojen</translation>
+    </message>
+    <message>
+        <source>System software imported</source>
+        <translation>Systémový software importován</translation>
+    </message>
+    <message>
+        <source>System software not imported</source>
+        <translation>Systémový software neimportován</translation>
     </message>
     <message numerus="yes">
         <source>%Ln games updated</source>
@@ -1973,6 +2010,11 @@
     <message>
         <source>Storage is full</source>
         <translation>Úložiště je plné</translation>
+    </message>
+    <message>
+        <source>Copy the system software of your %1 onto a USB drive, then plug it into the console.</source>
+        <extracomment>%1 is the name of a console, such as &quot;PlayStation 2&quot;.</extracomment>
+        <translation>Zkopírujte systémový software svého %1 na USB disk a připojte ho ke konzoli.</translation>
     </message>
     <message>
         <source>Copy your games onto a USB drive, then plug it into the console.</source>
@@ -2013,6 +2055,10 @@
         <translation>Vyberte hry k importu z USB disku.</translation>
     </message>
     <message>
+        <source>Games that need it start once it is on the console.</source>
+        <translation>Hry, které ho potřebují, se spustí, jakmile bude v konzoli.</translation>
+    </message>
+    <message>
         <source>Free space after import: %1</source>
         <extracomment>%1 is a size, such as &quot;1.3 GB&quot;.</extracomment>
         <translation>Volné místo po importu: %1</translation>
@@ -2024,6 +2070,10 @@
     <message>
         <source>Made by BathynomOS. They are downloaded when you install them; you can also bring them on a USB drive.</source>
         <translation>Od tvůrců BathynomOS. Stáhnou se při instalaci; můžete je také přenést na USB disku.</translation>
+    </message>
+    <message>
+        <source>Keep the USB drive connected until the end. You can go back home and play meanwhile.</source>
+        <translation>Neodpojujte USB disk až do konce. Mezitím se můžete vrátit na domovskou obrazovku a hrát.</translation>
     </message>
     <message>
         <source>Keep both drives connected until the end. You can go back home and play while games are copied.</source>
@@ -2056,6 +2106,10 @@
     <message>
         <source>Plug the drive back in to import the rest.</source>
         <translation>Znovu připojte disk a importujte zbytek.</translation>
+    </message>
+    <message>
+        <source>Plug the drive back in to import it.</source>
+        <translation>Znovu připojte disk a importujte ho.</translation>
     </message>
     <message>
         <source>Remove games to make room.</source>
@@ -2101,6 +2155,11 @@
         <source>%1 in %2</source>
         <extracomment>A file inside another: %1 is its name, %2 the archive&apos;s.</extracomment>
         <translation>%1 v %2</translation>
+    </message>
+    <message>
+        <source>Imported</source>
+        <extracomment>Of system software that was copied from a USB drive.</extracomment>
+        <translation>Importováno</translation>
     </message>
     <message>
         <source>Waiting for you in Downloads</source>
@@ -3256,6 +3315,22 @@ Leaves out a file that a program can do without.</extracomment>
     </message>
 </context>
 <context>
+    <name>RemoveSystemSoftwareDialog</name>
+    <message>
+        <source>Remove</source>
+        <extracomment>A button: removes the system software of a console.</extracomment>
+        <translation>Odebrat</translation>
+    </message>
+    <message>
+        <source>Remove the system software?</source>
+        <translation>Odebrat systémový software?</translation>
+    </message>
+    <message>
+        <source>The games that need it won&apos;t start until you copy it from your own console again.</source>
+        <translation>Hry, které ho potřebují, se nespustí, dokud ho znovu nezkopírujete ze své vlastní konzole.</translation>
+    </message>
+</context>
+<context>
     <name>RemoveTransferDialog</name>
     <message>
         <source>Stop</source>
@@ -3847,6 +3922,12 @@ Leaves out a file that a program can do without.</extracomment>
             <numerusform>%Ln uložené pozice · %1</numerusform>
             <numerusform>%Ln uložených pozic · %1</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>%1 · %2</source>
+        <comment>consoles and size</comment>
+        <extracomment>%1 is the name of a console, or several, and %2 what its system software takes, such as &quot;4.2 MB&quot;.</extracomment>
+        <translation>%1 · %2</translation>
     </message>
     <message>
         <source>Preparing…</source>
@@ -5402,9 +5483,23 @@ Why the open game can&apos;t be removed, or its drive ejected: %1 is its title.<
         <translation>Kdo bude hrát?</translation>
     </message>
     <message>
+        <source>System software</source>
+        <extracomment>What a game console itself runs, which some of its games need: the player copies it from their own console.</extracomment>
+        <translation>Systémový software</translation>
+    </message>
+    <message>
+        <source>Import system software</source>
+        <extracomment>A button: copies it from a USB drive.</extracomment>
+        <translation>Importovat systémový software</translation>
+    </message>
+    <message>
         <source>%L1 of %L2</source>
         <extracomment>%L1 out of %L2, such as &quot;12 of 40&quot; achievements.</extracomment>
         <translation>%L1 z %L2</translation>
+    </message>
+    <message>
+        <source>PlayStation 2</source>
+        <translation>PlayStation 2</translation>
     </message>
     <message>
         <source>From %1. Not checked by BathynomOS.</source>
@@ -5430,6 +5525,26 @@ Why the open game can&apos;t be removed, or its drive ejected: %1 is its title.<
     <message>
         <source>RetroAchievements password</source>
         <translation>Heslo RetroAchievements</translation>
+    </message>
+    <message>
+        <source>USB drive connected · system software to import</source>
+        <translation>USB disk připojen · systémový software k importu</translation>
+    </message>
+    <message>
+        <source>System software imported</source>
+        <translation>Systémový software importován</translation>
+    </message>
+    <message>
+        <source>System software not imported</source>
+        <translation>Systémový software neimportován</translation>
+    </message>
+    <message>
+        <source>Include the system software to import it</source>
+        <translation>Pro import zahrňte systémový software</translation>
+    </message>
+    <message>
+        <source>This game needs the system software of its console</source>
+        <translation>Tato hra potřebuje systémový software své konzole</translation>
     </message>
     <message>
         <source>A file is missing: %1</source>
@@ -5682,6 +5797,10 @@ Why the open game can&apos;t be removed, or its drive ejected: %1 is its title.<
 ----------
 %1 is the name of an engine.</extracomment>
         <translation>%1 nelze odebrat</translation>
+    </message>
+    <message>
+        <source>The system software couldn&apos;t be removed</source>
+        <translation>Systémový software nelze odebrat</translation>
     </message>
     <message>
         <source>%1 couldn&apos;t go back to its previous version</source>

@@ -1541,6 +1541,11 @@
         <translation>Spielstände</translation>
     </message>
     <message>
+        <source>Import</source>
+        <extracomment>Opens the import from a USB drive, for the system software that a game needs.</extracomment>
+        <translation>Importieren</translation>
+    </message>
+    <message>
         <source>Send</source>
         <extracomment>Sends the game whose page is open to another console.</extracomment>
         <translation>Senden</translation>
@@ -1665,6 +1670,10 @@
         <translation>USB-Stick</translation>
     </message>
     <message>
+        <source>Needs the system software of its console</source>
+        <translation>Braucht die System-Software seiner Konsole</translation>
+    </message>
+    <message>
         <source>Version %1</source>
         <extracomment>%1 is the version of a game, as its makers write it.</extracomment>
         <translation>Version %1</translation>
@@ -1773,6 +1782,10 @@
         <translation>Für %1</translation>
     </message>
     <message>
+        <source>The system software isn&apos;t included</source>
+        <translation>Die System-Software ist nicht eingeschlossen</translation>
+    </message>
+    <message>
         <source>Update for %1</source>
         <extracomment>Of an update on a USB drive: %1 is the title of its game.</extracomment>
         <translation>Update für %1</translation>
@@ -1831,6 +1844,10 @@
         <source>Plug the drive into the console.</source>
         <translation>Schließe den Stick an die Konsole an.</translation>
     </message>
+    <message>
+        <source>For PlayStation 2 games, also copy the system software of your own console.</source>
+        <translation>Kopiere für PlayStation 2-Spiele auch die System-Software deiner eigenen Konsole.</translation>
+    </message>
 </context>
 <context>
     <name>ImportView</name>
@@ -1841,6 +1858,10 @@
             <numerusform>%L1 von %Ln Spiel importiert.</numerusform>
             <numerusform>%L1 von %Ln Spielen importiert.</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>The system software wasn&apos;t imported.</source>
+        <translation>Die System-Software wurde nicht importiert.</translation>
     </message>
     <message>
         <source>OK</source>
@@ -1905,6 +1926,10 @@
         <translation>Wähle einen USB-Stick</translation>
     </message>
     <message>
+        <source>New system software</source>
+        <translation>Neue System-Software</translation>
+    </message>
+    <message>
         <source>Games and apps to install</source>
         <translation>Spiele und Apps zum Installieren</translation>
     </message>
@@ -1928,8 +1953,20 @@
         <translation>Spiele werden importiert</translation>
     </message>
     <message>
+        <source>Importing system software</source>
+        <translation>System-Software wird importiert</translation>
+    </message>
+    <message>
         <source>The drive for games was removed</source>
         <translation>Das Spiele-Laufwerk wurde entfernt</translation>
+    </message>
+    <message>
+        <source>System software imported</source>
+        <translation>System-Software importiert</translation>
+    </message>
+    <message>
+        <source>System software not imported</source>
+        <translation>System-Software nicht importiert</translation>
     </message>
     <message numerus="yes">
         <source>%Ln games updated</source>
@@ -1960,6 +1997,11 @@
     <message>
         <source>Storage is full</source>
         <translation>Der Speicher ist voll</translation>
+    </message>
+    <message>
+        <source>Copy the system software of your %1 onto a USB drive, then plug it into the console.</source>
+        <extracomment>%1 is the name of a console, such as &quot;PlayStation 2&quot;.</extracomment>
+        <translation>Kopiere die System-Software deiner %1 auf einen USB-Stick und schließe ihn an die Konsole an.</translation>
     </message>
     <message>
         <source>Copy your games onto a USB drive, then plug it into the console.</source>
@@ -2000,6 +2042,10 @@
         <translation>Wähle die Spiele, die vom USB-Stick importiert werden.</translation>
     </message>
     <message>
+        <source>Games that need it start once it is on the console.</source>
+        <translation>Spiele, die sie brauchen, starten, sobald sie auf der Konsole ist.</translation>
+    </message>
+    <message>
         <source>Free space after import: %1</source>
         <extracomment>%1 is a size, such as &quot;1.3 GB&quot;.</extracomment>
         <translation>Freier Speicher nach dem Import: %1</translation>
@@ -2011,6 +2057,10 @@
     <message>
         <source>Made by BathynomOS. They are downloaded when you install them; you can also bring them on a USB drive.</source>
         <translation>Von BathynomOS. Sie werden beim Installieren heruntergeladen; du kannst sie auch auf einem USB-Stick mitbringen.</translation>
+    </message>
+    <message>
+        <source>Keep the USB drive connected until the end. You can go back home and play meanwhile.</source>
+        <translation>Lass den USB-Stick bis zum Ende eingesteckt. Du kannst inzwischen zur Startseite gehen und spielen.</translation>
     </message>
     <message>
         <source>Keep both drives connected until the end. You can go back home and play while games are copied.</source>
@@ -2042,6 +2092,10 @@
     <message>
         <source>Plug the drive back in to import the rest.</source>
         <translation>Schließe den Stick wieder an, um den Rest zu importieren.</translation>
+    </message>
+    <message>
+        <source>Plug the drive back in to import it.</source>
+        <translation>Schließe den Stick wieder an, um sie zu importieren.</translation>
     </message>
     <message>
         <source>Remove games to make room.</source>
@@ -2086,6 +2140,11 @@
         <source>%1 in %2</source>
         <extracomment>A file inside another: %1 is its name, %2 the archive&apos;s.</extracomment>
         <translation>%1 in %2</translation>
+    </message>
+    <message>
+        <source>Imported</source>
+        <extracomment>Of system software that was copied from a USB drive.</extracomment>
+        <translation>Importiert</translation>
     </message>
     <message>
         <source>Waiting for you in Downloads</source>
@@ -3241,6 +3300,22 @@ Leaves out a file that a program can do without.</extracomment>
     </message>
 </context>
 <context>
+    <name>RemoveSystemSoftwareDialog</name>
+    <message>
+        <source>Remove</source>
+        <extracomment>A button: removes the system software of a console.</extracomment>
+        <translation>Entfernen</translation>
+    </message>
+    <message>
+        <source>Remove the system software?</source>
+        <translation>System-Software entfernen?</translation>
+    </message>
+    <message>
+        <source>The games that need it won&apos;t start until you copy it from your own console again.</source>
+        <translation>Die Spiele, die sie brauchen, starten erst wieder, wenn du sie erneut von deiner eigenen Konsole kopierst.</translation>
+    </message>
+</context>
+<context>
     <name>RemoveTransferDialog</name>
     <message>
         <source>Stop</source>
@@ -3828,6 +3903,12 @@ Leaves out a file that a program can do without.</extracomment>
             <numerusform>%Ln Spielstand · %1</numerusform>
             <numerusform>%Ln Spielstände · %1</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>%1 · %2</source>
+        <comment>consoles and size</comment>
+        <extracomment>%1 is the name of a console, or several, and %2 what its system software takes, such as &quot;4.2 MB&quot;.</extracomment>
+        <translation>%1 · %2</translation>
     </message>
     <message>
         <source>Preparing…</source>
@@ -5367,9 +5448,23 @@ Why the open game can&apos;t be removed, or its drive ejected: %1 is its title.<
         <translation>Wer spielt?</translation>
     </message>
     <message>
+        <source>System software</source>
+        <extracomment>What a game console itself runs, which some of its games need: the player copies it from their own console.</extracomment>
+        <translation>System-Software</translation>
+    </message>
+    <message>
+        <source>Import system software</source>
+        <extracomment>A button: copies it from a USB drive.</extracomment>
+        <translation>System-Software importieren</translation>
+    </message>
+    <message>
         <source>%L1 of %L2</source>
         <extracomment>%L1 out of %L2, such as &quot;12 of 40&quot; achievements.</extracomment>
         <translation>%L1 von %L2</translation>
+    </message>
+    <message>
+        <source>PlayStation 2</source>
+        <translation>PlayStation 2</translation>
     </message>
     <message>
         <source>From %1. Not checked by BathynomOS.</source>
@@ -5395,6 +5490,26 @@ Why the open game can&apos;t be removed, or its drive ejected: %1 is its title.<
     <message>
         <source>RetroAchievements password</source>
         <translation>RetroAchievements-Passwort</translation>
+    </message>
+    <message>
+        <source>USB drive connected · system software to import</source>
+        <translation>USB-Stick angeschlossen · System-Software zu importieren</translation>
+    </message>
+    <message>
+        <source>System software imported</source>
+        <translation>System-Software importiert</translation>
+    </message>
+    <message>
+        <source>System software not imported</source>
+        <translation>System-Software nicht importiert</translation>
+    </message>
+    <message>
+        <source>Include the system software to import it</source>
+        <translation>Schließe die System-Software ein, um sie zu importieren</translation>
+    </message>
+    <message>
+        <source>This game needs the system software of its console</source>
+        <translation>Dieses Spiel braucht die System-Software seiner Konsole</translation>
     </message>
     <message>
         <source>A file is missing: %1</source>
@@ -5646,6 +5761,10 @@ Why the open game can&apos;t be removed, or its drive ejected: %1 is its title.<
 ----------
 %1 is the name of an engine.</extracomment>
         <translation>%1 konnte nicht entfernt werden</translation>
+    </message>
+    <message>
+        <source>The system software couldn&apos;t be removed</source>
+        <translation>Die System-Software konnte nicht entfernt werden</translation>
     </message>
     <message>
         <source>%1 couldn&apos;t go back to its previous version</source>

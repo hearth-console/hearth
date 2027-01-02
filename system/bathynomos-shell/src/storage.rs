@@ -8,7 +8,9 @@ use std::sync::Arc;
 
 use async_channel::{Receiver, Sender};
 use bathynomos_games::{GameId, ProfileId};
-use bathynomos_library::{Game, GamesDrive, GamesDriveId, Library, Place, Usage};
+use bathynomos_library::{
+    Game, GamesDrive, GamesDriveId, InstalledSoftware, Library, Place, Usage,
+};
 use bathynomos_system::{bus, system_units};
 use tracing::{error, info};
 
@@ -23,6 +25,10 @@ pub enum Command {
     /// Deletes what a profile saved of a game that is not on the console.
     /// [`Report::Measured`] answers it.
     DeleteSave { profile: ProfileId, game: GameId },
+    /// [`Report::SystemSoftware`] answers it, and the next one.
+    ReadSystemSoftware,
+    /// Removes all the system software.
+    RemoveSystemSoftware,
     /// Erases a disk to keep games on it.
     Prepare(Disk),
     /// Records a drive prepared and mounted, unless it holds games.
@@ -47,6 +53,9 @@ pub enum Report {
     SaveNotDeleted,
     /// `None` when the storage could not be read.
     Measured(Option<Usage>),
+    /// The system software on the console.
+    SystemSoftware(Vec<InstalledSoftware>),
+    SystemSoftwareNotRemoved,
     Drive(DriveReport),
 }
 
@@ -82,12 +91,16 @@ pub struct Storage {
     pub open_drive: OpenDrive,
 }
 
-/// Reports the drives, then runs the `commands` one at a time.
+/// Reports the drives and the system software, then runs the `commands` one at a time.
 pub async fn serve<R>(storage: Storage, commands: Receiver<Command>, report: R)
 where
     R: Fn(Report) + Clone + Send + 'static,
 {
-    off_thread(&storage.library, &report, report_drives).await;
+    off_thread(&storage.library, &report, |library, report| {
+        report_drives(library, report);
+        report_system_software(library, report);
+    })
+    .await;
     while let Ok(command) = commands.recv().await {
         execute(&storage, command, &report).await;
     }
@@ -105,6 +118,12 @@ where
                 delete_save(library, profile, game, report);
             })
             .await;
+        }
+        Command::ReadSystemSoftware => {
+            off_thread(library, report, report_system_software).await;
+        }
+        Command::RemoveSystemSoftware => {
+            off_thread(library, report, remove_system_software).await;
         }
         Command::Prepare(disk) => report(Report::Drive(prepare(&disk, &storage.holds).await)),
         Command::Add {
@@ -256,6 +275,25 @@ fn report_usage(library: &Library, report: &impl Fn(Report)) {
         .usage()
         .inspect_err(|error| error!(%error, "cannot measure the console's storage"));
     report(Report::Measured(usage.ok()));
+}
+
+fn report_system_software(library: &Library, report: &impl Fn(Report)) {
+    match library.system_software() {
+        Ok(installed) => report(Report::SystemSoftware(installed)),
+        Err(error) => error!(%error, "cannot read the system software"),
+    }
+}
+
+fn remove_system_software(library: &Library, report: &impl Fn(Report)) {
+    let removed = library.system_software().and_then(|installed| {
+        let mut systems = installed.iter().map(|software| software.system);
+        systems.try_for_each(|system| library.remove_system_software(system))
+    });
+    if let Err(error) = removed {
+        error!(%error, "cannot remove the system software");
+        report(Report::SystemSoftwareNotRemoved);
+    }
+    report_system_software(library, report);
 }
 
 fn report_drives(library: &Library, report: &impl Fn(Report)) {

@@ -1534,6 +1534,11 @@
         <translation>저장 데이터</translation>
     </message>
     <message>
+        <source>Import</source>
+        <extracomment>Opens the import from a USB drive, for the system software that a game needs.</extracomment>
+        <translation>가져오기</translation>
+    </message>
+    <message>
         <source>Send</source>
         <extracomment>Sends the game whose page is open to another console.</extracomment>
         <translation>보내기</translation>
@@ -1658,6 +1663,10 @@
         <translation>USB 드라이브</translation>
     </message>
     <message>
+        <source>Needs the system software of its console</source>
+        <translation>해당 본체의 시스템 소프트웨어 필요</translation>
+    </message>
+    <message>
         <source>Version %1</source>
         <extracomment>%1 is the version of a game, as its makers write it.</extracomment>
         <translation>버전 %1</translation>
@@ -1766,6 +1775,10 @@
         <translation>%1용</translation>
     </message>
     <message>
+        <source>The system software isn&apos;t included</source>
+        <translation>시스템 소프트웨어가 포함되지 않았어요</translation>
+    </message>
+    <message>
         <source>Update for %1</source>
         <extracomment>Of an update on a USB drive: %1 is the title of its game.</extracomment>
         <translation>%1 업데이트</translation>
@@ -1823,6 +1836,10 @@
         <source>Plug the drive into the console.</source>
         <translation>드라이브를 본체에 꽂으세요.</translation>
     </message>
+    <message>
+        <source>For PlayStation 2 games, also copy the system software of your own console.</source>
+        <translation>PlayStation 2 게임은 직접 소유한 본체의 시스템 소프트웨어도 복사하세요.</translation>
+    </message>
 </context>
 <context>
     <name>ImportView</name>
@@ -1832,6 +1849,10 @@
         <translation>
             <numerusform>게임 %Ln개 중 %L1개를 가져왔어요.</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>The system software wasn&apos;t imported.</source>
+        <translation>시스템 소프트웨어를 가져오지 못했어요.</translation>
     </message>
     <message>
         <source>OK</source>
@@ -1895,6 +1916,10 @@
         <translation>USB 드라이브 선택</translation>
     </message>
     <message>
+        <source>New system software</source>
+        <translation>새 시스템 소프트웨어</translation>
+    </message>
+    <message>
         <source>Games and apps to install</source>
         <translation>설치할 게임과 앱</translation>
     </message>
@@ -1917,8 +1942,20 @@
         <translation>게임 가져오는 중</translation>
     </message>
     <message>
+        <source>Importing system software</source>
+        <translation>시스템 소프트웨어 가져오는 중</translation>
+    </message>
+    <message>
         <source>The drive for games was removed</source>
         <translation>게임 드라이브가 분리됐어요</translation>
+    </message>
+    <message>
+        <source>System software imported</source>
+        <translation>시스템 소프트웨어 가져옴</translation>
+    </message>
+    <message>
+        <source>System software not imported</source>
+        <translation>시스템 소프트웨어 가져오지 못함</translation>
     </message>
     <message numerus="yes">
         <source>%Ln games updated</source>
@@ -1947,6 +1984,11 @@
     <message>
         <source>Storage is full</source>
         <translation>저장 공간이 가득 찼어요</translation>
+    </message>
+    <message>
+        <source>Copy the system software of your %1 onto a USB drive, then plug it into the console.</source>
+        <extracomment>%1 is the name of a console, such as &quot;PlayStation 2&quot;.</extracomment>
+        <translation>소유한 %1의 시스템 소프트웨어를 USB 드라이브에 복사한 뒤 본체에 꽂으세요.</translation>
     </message>
     <message>
         <source>Copy your games onto a USB drive, then plug it into the console.</source>
@@ -1987,6 +2029,10 @@
         <translation>USB 드라이브에서 가져올 게임을 선택하세요.</translation>
     </message>
     <message>
+        <source>Games that need it start once it is on the console.</source>
+        <translation>시스템 소프트웨어가 본체에 있으면 필요한 게임을 시작할 수 있어요.</translation>
+    </message>
+    <message>
         <source>Free space after import: %1</source>
         <extracomment>%1 is a size, such as &quot;1.3 GB&quot;.</extracomment>
         <translation>가져온 후 남은 공간: %1</translation>
@@ -1998,6 +2044,10 @@
     <message>
         <source>Made by BathynomOS. They are downloaded when you install them; you can also bring them on a USB drive.</source>
         <translation>BathynomOS에서 만든 앱이에요. 설치할 때 다운로드하며, USB 드라이브로 가져올 수도 있어요.</translation>
+    </message>
+    <message>
+        <source>Keep the USB drive connected until the end. You can go back home and play meanwhile.</source>
+        <translation>끝날 때까지 USB 드라이브를 분리하지 마세요. 그동안 홈으로 돌아가 플레이할 수 있어요.</translation>
     </message>
     <message>
         <source>Keep both drives connected until the end. You can go back home and play while games are copied.</source>
@@ -2028,6 +2078,10 @@
     <message>
         <source>Plug the drive back in to import the rest.</source>
         <translation>나머지를 가져오려면 드라이브를 다시 꽂으세요.</translation>
+    </message>
+    <message>
+        <source>Plug the drive back in to import it.</source>
+        <translation>가져오려면 드라이브를 다시 꽂으세요.</translation>
     </message>
     <message>
         <source>Remove games to make room.</source>
@@ -2071,6 +2125,11 @@
         <source>%1 in %2</source>
         <extracomment>A file inside another: %1 is its name, %2 the archive&apos;s.</extracomment>
         <translation>%1(%2 내)</translation>
+    </message>
+    <message>
+        <source>Imported</source>
+        <extracomment>Of system software that was copied from a USB drive.</extracomment>
+        <translation>가져옴</translation>
     </message>
     <message>
         <source>Waiting for you in Downloads</source>
@@ -3226,6 +3285,22 @@ Leaves out a file that a program can do without.</extracomment>
     </message>
 </context>
 <context>
+    <name>RemoveSystemSoftwareDialog</name>
+    <message>
+        <source>Remove</source>
+        <extracomment>A button: removes the system software of a console.</extracomment>
+        <translation>삭제</translation>
+    </message>
+    <message>
+        <source>Remove the system software?</source>
+        <translation>시스템 소프트웨어를 삭제할까요?</translation>
+    </message>
+    <message>
+        <source>The games that need it won&apos;t start until you copy it from your own console again.</source>
+        <translation>직접 소유한 본체에서 다시 복사할 때까지 필요한 게임이 시작되지 않아요.</translation>
+    </message>
+</context>
+<context>
     <name>RemoveTransferDialog</name>
     <message>
         <source>Stop</source>
@@ -3809,6 +3884,12 @@ Leaves out a file that a program can do without.</extracomment>
         <translation>
             <numerusform>저장 데이터 %Ln개 · %1</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>%1 · %2</source>
+        <comment>consoles and size</comment>
+        <extracomment>%1 is the name of a console, or several, and %2 what its system software takes, such as &quot;4.2 MB&quot;.</extracomment>
+        <translation>%1 · %2</translation>
     </message>
     <message>
         <source>Preparing…</source>
@@ -5332,9 +5413,23 @@ Why the open game can&apos;t be removed, or its drive ejected: %1 is its title.<
         <translation>누가 플레이하나요?</translation>
     </message>
     <message>
+        <source>System software</source>
+        <extracomment>What a game console itself runs, which some of its games need: the player copies it from their own console.</extracomment>
+        <translation>시스템 소프트웨어</translation>
+    </message>
+    <message>
+        <source>Import system software</source>
+        <extracomment>A button: copies it from a USB drive.</extracomment>
+        <translation>시스템 소프트웨어 가져오기</translation>
+    </message>
+    <message>
         <source>%L1 of %L2</source>
         <extracomment>%L1 out of %L2, such as &quot;12 of 40&quot; achievements.</extracomment>
         <translation>%L1/%L2</translation>
+    </message>
+    <message>
+        <source>PlayStation 2</source>
+        <translation>PlayStation 2</translation>
     </message>
     <message>
         <source>From %1. Not checked by BathynomOS.</source>
@@ -5360,6 +5455,26 @@ Why the open game can&apos;t be removed, or its drive ejected: %1 is its title.<
     <message>
         <source>RetroAchievements password</source>
         <translation>RetroAchievements 비밀번호</translation>
+    </message>
+    <message>
+        <source>USB drive connected · system software to import</source>
+        <translation>USB 드라이브 연결됨 · 가져올 시스템 소프트웨어 있음</translation>
+    </message>
+    <message>
+        <source>System software imported</source>
+        <translation>시스템 소프트웨어 가져옴</translation>
+    </message>
+    <message>
+        <source>System software not imported</source>
+        <translation>시스템 소프트웨어 가져오지 못함</translation>
+    </message>
+    <message>
+        <source>Include the system software to import it</source>
+        <translation>가져올 시스템 소프트웨어를 포함하세요</translation>
+    </message>
+    <message>
+        <source>This game needs the system software of its console</source>
+        <translation>이 게임에는 해당 본체의 시스템 소프트웨어가 필요해요</translation>
     </message>
     <message>
         <source>A file is missing: %1</source>
@@ -5610,6 +5725,10 @@ Why the open game can&apos;t be removed, or its drive ejected: %1 is its title.<
 ----------
 %1 is the name of an engine.</extracomment>
         <translation>%1: 삭제하지 못했어요</translation>
+    </message>
+    <message>
+        <source>The system software couldn&apos;t be removed</source>
+        <translation>시스템 소프트웨어를 삭제하지 못했어요</translation>
     </message>
     <message>
         <source>%1 couldn&apos;t go back to its previous version</source>

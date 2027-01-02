@@ -15,14 +15,14 @@ Shared rules:
 
 [T11 Item](templates.md#t11-item) with a large cover, opened with ≡ on a game tile in the recent row or the library grid; not on the Library tile. A on the tile still plays the game. Milestone: One game (Resume, Play, Close game); Library and import (the rest).
 
-**Facts**, two lines in label type, `textSecondary`: how long and when the current profile played ("Played 31 h 05 min · Last played: 28 November", or "Never played"), then the platform and the size of the game on the console, its [previous version](#updates-and-add-ons-of-a-game) included ("Super Nintendo · 2.1 MB"), and for a Windows or a Nintendo 3DS game its version when it is known ("PC · 1.2 GB · Version 1.4"). For a program that a recipe installed, the size comes first, then who offers it in place of the platform ("734 MB · BathynomOS"): "BathynomOS", "USB drive" or the name of the [catalogue](#catalogues), its address until its server has answered or once it was removed. This page, the filter of the library and [Achievements](#achievements) are the only places of the interface where the name of a platform appears ([experience.md](experience.md#principles)). A third line shows only when the game has something to say: "Runs slower than it should on this console", for a game that the console did not keep up with the last times it was played ([ADR 0048](../adr/0048-what-a-machine-can-run.md)). Where the cover is [not large](templates.md#large-cover), each fact has its line, with the day the game was added last; a game that shows its [achievements](#achievements-of-a-game) there keeps the first lines, down to how long it was played.
+**Facts**, two lines in label type, `textSecondary`: how long and when the current profile played ("Played 31 h 05 min · Last played: 28 November", or "Never played"), then the platform and the size of the game on the console, its [previous version](#updates-and-add-ons-of-a-game) included ("Super Nintendo · 2.1 MB"), and for a Windows or a Nintendo 3DS game its version when it is known ("PC · 1.2 GB · Version 1.4"). For a program that a recipe installed, the size comes first, then who offers it in place of the platform ("734 MB · BathynomOS"): "BathynomOS", "USB drive" or the name of the [catalogue](#catalogues), its address until its server has answered or once it was removed. This page, the filter of the library and [Achievements](#achievements) are the only places of the interface where the name of a platform appears, with those that name a console for its [system software](#games-that-need-system-software) ([experience.md](experience.md#principles)). A third line shows only when the game has something to say: "Runs slower than it should on this console", for a game that the console did not keep up with the last times it was played ([ADR 0048](../adr/0048-what-a-machine-can-run.md)), or what a game that does not start [needs](#games-that-need-system-software). Where the cover is [not large](templates.md#large-cover), each fact has its line, with the day the game was added last; a game that shows its [achievements](#achievements-of-a-game) there keeps the first lines, down to how long it was played.
 
 **Actions**, in this order, with the icons of the [icon table](design-system.md#icons):
 
 | Game state | Main action | Round buttons |
 |---|---|---|
 | Suspended (paused) | Resume `play` | Close `x` · Favourite `star` · Buttons `game-controller` · Earlier saves `clock-counter-clockwise` · Updates `plus` · Send `paper-plane-tilt` |
-| Not running | Play `play` | Favourite `star` · Buttons `game-controller` · Earlier saves `clock-counter-clockwise` · Updates `plus` · Send `paper-plane-tilt` · Move `hard-drive` · Remove `trash` |
+| Not running | Play `play`, or Import `download-simple` for a game that [needs system software](#games-that-need-system-software) | Favourite `star` · Buttons `game-controller` · Earlier saves `clock-counter-clockwise` · Updates `plus` · Send `paper-plane-tilt` · Move `hard-drive` · Remove `trash` |
 
 - **Resume** and **Play** do what A does on the tile ([experience.md](experience.md#journeys)). While another game is suspended, Play opens the switch dialog.
 - **Close** opens the close dialog of [experience.md](experience.md#close-a-game) over the page; Cancel returns to the page.
@@ -42,9 +42,13 @@ The page of an app has the same place and the same actions, with Open for Play.
 
 A console can lack what every game of a system needs, such as a feature of its graphics chip ([ADR 0048](../adr/0048-what-a-machine-can-run.md)). Such a game stays on the console and in every list, with its saves, for a drive or another console may have brought it. Its page says "Can't run on this console" on the line of what it has to say, and has no Play. A on its tile shows the notice "This console can't run this game" ([feedback.md](feedback.md)). Nothing names the feature, and nothing is said while the console does not know.
 
+### Games that need system software
+
+The games of a PlayStation 2 run on the software of that console, which BathynomOS cannot ship and the player copies from their own ([ADR 0084](../adr/0084-the-system-software-of-the-players-console.md)). A game comes to the console without it, for it may come later. Until then its page says "Needs the system software of its console" on the line of what it has to say, and Import takes the place of Play: it opens [Import](#import), in the state the drives lead to. A on the tile of the game opens its page, before any question about the player or a suspended game. Anywhere else that would start it, the notice "This game needs the system software of its console" shows instead ([feedback.md](feedback.md)). All of it goes as soon as the software is there.
+
 ### Focus and hints
 
-Focus starts on the first action every time (Resume or Play where one shows). Left and right move along the line; down goes to Achievements and up comes back to the action left. Otherwise up and down meet an edge. Resume clears the stack to Home ([Clearing](navigation.md#navigation-stack)); Play closes the page, and the game [leaves from its cover](experience.md#start-a-game). Hints: B Back, and A with the verb of the main action, "Choose" on a round button and on Achievements. B closes the page and returns focus to the tile; ≡ closes it too, as the button that opened it. HOME closes it and goes to home's recent row; held, quick access over the page ([navigation.md](navigation.md#ways-back-and-exceptions)).
+Focus starts on the first action every time (Resume, Play or Import where one shows). Left and right move along the line; down goes to Achievements and up comes back to the action left. Otherwise up and down meet an edge. Resume clears the stack to Home ([Clearing](navigation.md#navigation-stack)); Play closes the page, and the game [leaves from its cover](experience.md#start-a-game). Hints: B Back, and A with the verb of the main action, "Choose" on a round button and on Achievements. B closes the page and returns focus to the tile; ≡ closes it too, as the button that opened it. HOME closes it and goes to home's recent row; held, quick access over the page ([navigation.md](navigation.md#ways-back-and-exceptions)).
 
 ## Sort and filter
 
@@ -223,7 +227,7 @@ Entry point: Home > Add (system row). Title "Add", body "Choose where your games
 | Row | Shown | Value | Opens |
 |---|---|---|---|
 | Downloads, icon `download-simple` `caret-right` | Always | The share that is done of all that comes ("42 %"); nothing when nothing does | [Downloads](#downloads) |
-| USB drive, icon `usb` `caret-right` | Always | "<n> new games" once the drives are read, those that cannot be read aside, "<n> to install" when they hold no new game but [recipes](#recipes-on-a-drive) of programs that the console lacks, "<n> catalogues to add" when they hold neither, otherwise "No new games"; nothing without a readable drive, nor while a copy runs | [Import](#import), in the state the drives lead to |
+| USB drive, icon `usb` `caret-right` | Always | "<n> new games" once the drives are read, those that cannot be read aside, "<n> to install" when they hold no new game but [recipes](#recipes-on-a-drive) of programs that the console lacks, "<n> catalogues to add" when they hold neither, "System software" when it is all they bring, otherwise "No new games"; nothing without a readable drive, nor while a copy runs | [Import](#import), in the state the drives lead to |
 | All my games, icon `devices` `caret-right` | Once the console keeps a list of [the devices of its home](#my-devices) | "<n> games" | [All my games](#all-my-games) |
 | BathynomOS apps, icon `squares-four` `caret-right` | While the list of [BathynomOS's own apps](../adr/0052-bathynomos-own-apps.md) holds one | None | [BathynomOS apps](#bathynomos-apps) |
 | Catalogues, icon `books` `caret-right` | Always | None | [Catalogues](#catalogues) |
@@ -430,13 +434,14 @@ Entry points: Home > Add > USB drive, a copy from a drive in [Downloads](#downlo
 | Event | Text | Duration |
 |---|---|---|
 | Drive inserted, games found | "USB drive connected · <n> games to import" ("· no new games" when all are on the console) | 6 s |
+| Drive inserted, no new game but [system software](#system-software) that the console lacks | "USB drive connected · system software to import" | 6 s |
 | Drive inserted, no new game but [recipes](#recipes-on-a-drive) of programs that the console lacks | "USB drive connected · <title>", "USB drive connected · <n> to install" for several | 6 s |
-| Drive inserted, neither of these but addresses of [catalogues](#catalogues) that the console lacks | "USB drive connected · <n> catalogues to add" | 6 s |
+| Drive inserted, none of these but addresses of [catalogues](#catalogues) that the console lacks | "USB drive connected · <n> catalogues to add" | 6 s |
 | Drive inserted, nothing importable and no update; not shown over an app that [reads the drives](../adr/0041-recipes.md#the-drives-an-app-reads) | "USB drive connected · no games found" | 6 s |
 | Drive inserted, update newer than the running version found | "Version <v> is on the USB drive, ready to install from Settings > System" ([update](lifecycle.md#update)) | 6 s |
 | Drive inserted, update that its signature does not match | "The update on this USB drive is damaged" (Warning class, `warning` icon) | 6 s |
 | The drive of a running copy removed, Import off the stack | "USB drive removed · <n> of <total> games imported" | 6 s |
-| Copy finished, Import off the stack | "<n> games imported" (followed by "· <k> not imported" when some failed) | 6 s |
+| Copy finished, Import off the stack | "<n> games imported" (followed by "· <k> not imported" when some failed), "System software imported" or "System software not imported" for a copy without a game | 6 s |
 
 All but the damaged update are Info notices with the `download-simple` icon ([feedback.md](feedback.md#notice-rules)). Outside Import, whatever is on screen, a drive opens nothing: it shows its notice, and the player goes to Home > Add or Settings; the last step of the [first boot](lifecycle.md#first-boot) shows a button in place of the notice of a drive with new games. On Import's No drive, a drive that mounts replaces the state with Reading, or Several drives when more than one is mounted, without a notice. A drive holding games and an update shows two notices. The scan starts when the drive is mounted, so the count is known when the notice shows; unreadable drives are [feedback.md](feedback.md#usb-drives)'s. During a game these follow the notice rules of feedback.md.
 
@@ -446,7 +451,7 @@ The states "No drive", "Unreadable drive" and "Nothing found" are empty states: 
 
 | State | Title | Body | Control group | Hints |
 |---|---|---|---|---|
-| No drive | "Import games" | "Copy your games onto a USB drive, then plug it into the console." | Button "How to prepare the drive" | B Back, A Open |
+| No drive | "Import games"; "Import system software" from the page of a game that needs it | "Copy your games onto a USB drive, then plug it into the console."; "Copy the system software of your PlayStation 2 onto a USB drive, then plug it into the console." | Button "How to prepare the drive" | B Back, A Open |
 | Reading | "Reading the USB drive" | "Keep the USB drive connected." | Progress bar, "<n> files checked" | B Back |
 | Unreadable drive | "This USB drive can't be read" | "Prepare it on a computer as described in the help, then copy your games again." | Button "How to prepare the drive" | B Back, A Open |
 | Nothing found | "No games found" | "BathynomOS looks for games anywhere on the drive." | Button "How to prepare the drive" | B Back, A Open |
@@ -456,6 +461,15 @@ The states "No drive", "Unreadable drive" and "Nothing found" are empty states: 
 | Done (step 3) | "<n> games imported" (or "No games imported") | "They are at the front of home. You can unplug the USB drive." ("It is at the front of home. …" with one, "You can unplug the USB drive." with none; "Keep the USB drive connected for the games that wait for you." when any does) | Button "OK" (focused); row "Waiting for you in Downloads" with "<n> games" when any [asks questions](#a-game-that-asks-questions); row "Already on the console" with "<n> games" when any; section "Not imported": one row per file, its file name left (ellipsis in the middle), the reason right; no row is focusable, and a list longer than the screen scrolls ([Read-only lists](navigation.md#within-a-screen)) | B OK; L2 R2 Page when the list is longer than the screen |
 | Drive removed | "The USB drive was removed" | "<n> of <k> games were imported. Plug the drive back in to import the rest." | Button "OK" | B OK |
 | Storage full | "Storage is full" ("The drive for games is full" when the games go to [one](#games-drives)) | "<n> of <k> games were imported.", then "Remove games to make room." when the row shows | Row "Manage storage" `caret-right` (focused; [hidden](navigation.md#within-a-screen) when the place the games go to holds none), then button "OK" | B OK, A Choose on the row |
+
+- **System software** that the games of a console [need](#games-that-need-system-software) has a row above the games: the `gear-six` icon, the console, "System software" and its size ("System software · 4.2 MB") or "Already on the console", and a toggle, on for software that the console lacks. It is copied before the games; Copy then shows "System software" and the console in place of the title and of the count, and Done has a row "System software" with the value "Imported" or "Already on the console". A drive with nothing else to import shows:
+
+| State | Title | Body | Control group |
+|---|---|---|---|
+| Choose | "New system software", or "System software" when it is on the console | "Games that need it start once it is on the console." | Button "Import system software"; with none selected it is greyed, with the reason line "The system software isn't included" and the notice "Include the system software to import it" |
+| Copy | "Importing system software" | "Keep the USB drive connected until the end. You can go back home and play meanwhile." | As with games |
+| Done | "System software imported", "System software" when it was there, or "System software not imported" | "You can unplug the USB drive." | As with games |
+| Drive removed, Storage full | As with games | "The system software wasn't imported.", then "Plug the drive back in to import it." for a drive that was removed | As with games |
 
 - **Titles** of raw files are cleaned file names (experience.md rule) until the library knows better; a `.bathynomos` package gives its own title and art. Other games take as cover a PNG or JPEG image with the same name next to them, and otherwise get the plain tile ([ADR 0021](../adr/0021-game-visuals.md)).
 - **Already on the console**: before copying, a candidate whose name and size match a game imported earlier is marked "Already on the console" (unverified heuristic, [ADR 0018](../adr/0018-game-library.md)); during the copy the game id (SHA-256) decides. A game found identical after copying is discarded and counted in "Already on the console", not as a failure. Two identical files on one drive are listed once.
@@ -486,7 +500,7 @@ The states "No drive", "Unreadable drive" and "Nothing found" are empty states: 
 - **Drive removed before the copy**: when it is the drive the state reads (Reading, Unreadable drive, Nothing found, Choose), the import closes to the screen it was opened from, with the notice "USB drive removed" ([feedback.md](feedback.md#usb-drives)). On Several drives the state stays and the list updates, focus by stable focus; when one drive remains, Reading replaces the state for that drive.
 - **Drive removed mid-copy**: the partial file is deleted; games already moved stay. For a game of several files, the files already copied are kept, and importing it again goes on from them ([ADR 0031](../adr/0031-games-of-several-files.md)). Plugging the drive back in returns to Choose once it is read, where the imported games are now "Already on the console"; a drive without games shows its notice instead. A drive that was connected before the shell started gives no notice.
 - **Leaving during the copy**: B returns to the screen Import was opened from; the copy continues at low I/O priority and ends with a notice, also over BathynomOS apps and the page of a recipe. Opening Import again shows the copy. A game started meanwhile is not slowed perceptibly (unverified, needs measurement on a hardware twin).
-- **Back**: the states replace one another on the stack, so B from every state returns to the screen Import was opened from (Add, Downloads, Settings > Games, or Home after first boot); a copy in progress continues. Once a copy has ended on screen, home shows next with the focus on the first game imported, if any. HOME goes home, and a copy continues there too; held, it opens quick access.
+- **Back**: the states replace one another on the stack, so B from every state returns to the screen Import was opened from (Add, Downloads, Settings > Games, the page of a game that needs system software, or Home after first boot); a copy in progress continues. Once a copy has ended on screen, home shows next with the focus on the first game imported, if any; the page of a game that opened Import shows again instead, on Play once the game has its system software, unless the game has left the console. HOME goes home, and a copy continues there too; held, it opens quick access.
 - **After Manage storage.** When the player comes back after removing a game, with the import's drive still mounted (`read-drive-mounted`), the drive is read again and Choose follows, also after Storage full, with the games not imported that were chosen still selected. A drive removed meanwhile shows Drive removed instead.
 - **Manage storage** is a row wherever it appears. From Import it opens the "Games on the console" page of [Storage](#storage), or the page of the [drive](#games-drives) that the games go to, the same page as in Settings, on the largest game, shown without the tabs of Settings; B returns to Import; removing the import's drive closes it, and the import follows its own drive-removed rule ([Events of a node](navigation.md#navigation-stack)).
 - **Power during the copy.** The copy is a [write in progress](navigation.md#system-events): the power key shows the notice "Wait until the import finishes", the sleep timer does not fire, a closed lid lets the copy end before the console sleeps, and the critical battery dialog offers only "OK", never "Stop importing", while the copy continues. At UPower's action level the console powers off ([feedback.md](feedback.md#critical-battery)) and the copy ends as when the drive is removed mid-copy (above).
@@ -542,11 +556,12 @@ Hints: B Back, A Install or Update on the button, Choose on a row.
 
 ### Import help
 
-T4 Stage, title "Prepare a USB drive", opened by "How to prepare the drive" here, from Settings > Games and from first boot. The only screen that names file types. Body "BathynomOS takes .bathynomos packages, whole folders or installers of Windows games, and game files: <extension list>. To show a cover, put a PNG or JPEG image with the same name next to a game." The extension list is generated from the systems the console supports ([technical-needs.md](technical-needs.md#supported-file-types)), so it grows with each milestone that adds a system; it is in the body, the shorter column, to leave it room at every screen and interface size. Control group: three numbered rows of body text.
+T4 Stage, title "Prepare a USB drive", opened by "How to prepare the drive" here, from Settings > Games and from first boot. The only screen that names file types. Body "BathynomOS takes .bathynomos packages, whole folders or installers of Windows games, and game files: <extension list>. To show a cover, put a PNG or JPEG image with the same name next to a game." The extension list is generated from the systems the console supports ([technical-needs.md](technical-needs.md#supported-file-types)), so it grows with each milestone that adds a system; it is in the body, the shorter column, to leave it room at every screen and interface size. Control group: four numbered rows of body text.
 
 1. "On a computer, format the drive as exFAT or FAT32." (unverified: the list depends on the filesystems the image's udisks2 and kernel mount; NTFS and ext4 likely.)
 2. "Copy your games anywhere on the drive."
-3. "Plug the drive into the console."
+3. "For PlayStation 2 games, also copy the system software of your own console."
+4. "Plug the drive into the console."
 
 Hints: B Back.
 
@@ -910,6 +925,7 @@ Settings > Storage. T3. Milestone: Library and import. The values describe the c
 | Saves | size, of every profile | read-only |
 | Saves without a game `caret-right` † | "<n> saves · <size>" (hidden when none, [Unavailable elements](navigation.md#within-a-screen)) | Page: one row per save, whichever profile it belongs to, the game's last known title ("Unknown game" when it is lost) and size; with two profiles or more, a second line in caption type, `textSecondary`, names the save's profile, its avatar `captionLine` wide `space2` before the name. A opens a T6 dialog "Delete the save of <title>?" ("Delete the save of an unknown game?"), with the profile's avatar and name as its subtitle under the same condition, "It can't be recovered.", Cancel (focused), Delete, which deletes that profile's save only. In a [home](#my-devices) with other devices, there is no body, and the buttons are Cancel (focused), "Delete here" and "Delete everywhere"; on failure, the row comes back with the notice "The save couldn't be deleted", 6 s. Deleting the last save closes the page ([opener gone](navigation.md#navigation-stack)) |
 | Saves from your other devices † | size, of the saves of the games that only they have (hidden when none, [Unavailable elements](navigation.md#within-a-screen)) | read-only |
+| System software † | "<console> · <size>", such as "PlayStation 2 · 4.2 MB", the consoles one after the other (hidden when none, [Unavailable elements](navigation.md#within-a-screen)) | The dialog [below](#system-software) |
 | System and other data | size | read-only: everything else on the partition (settings, logs, caches), and the 512 MB that stay free for saves |
 | Free space | size, what games may still take, as in Downloads | read-only |
 | New games go to † | "This console" or the name of a drive (hidden with no drive for games connected) | Left and right change it: the console, then each drive for games that is connected. Developer mode and polish |
@@ -919,6 +935,10 @@ Settings > Storage. T3. Milestone: Library and import. The values describe the c
 - While sizes are measured, values read "Calculating…"; the bar appears with the first measurement. The page never blocks.
 - **Almost full** (threshold in [feedback.md](feedback.md#storage)): a line in label type, in `warning`, with the `warning` icon, under the line of the sizes, "Storage is almost full. Remove games you no longer play." Full: "Storage is full. Games can't save until you make room." ([feedback.md](feedback.md#storage) has what a game does when its save cannot be written).
 - Back and HOME as in the shared rules.
+
+### System software
+
+What the player [brought](#games-that-need-system-software) for the games of other consoles, kept on the console itself for every profile. A on its row opens a T6 dialog: title "Remove the system software?", the names of the consoles as the subtitle, body "The games that need it won't start until you copy it from your own console again.", buttons Cancel (focused), Remove. It removes that of every console; a game that runs goes on. The row then goes, and focus follows [stable focus](navigation.md#navigation-stack). On failure: notice "The system software couldn't be removed", 6 s.
 
 ### Games drives
 

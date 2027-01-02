@@ -265,6 +265,11 @@ Item {
                 case Shell.WaitForMove:
                     return "hard-drive";
                 case Shell.GamesToImport:
+                case Shell.SystemSoftwareToImport:
+                case Shell.SystemSoftwareImported:
+                case Shell.SystemSoftwareNotImported:
+                case Shell.NoSystemSoftwareSelected:
+                case Shell.NeedsSystemSoftware:
                 case Shell.ProgramFound:
                 case Shell.ProgramsToInstall:
                 case Shell.CataloguesToAdd:

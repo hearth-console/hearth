@@ -305,7 +305,7 @@ Phosphor, in its fill style, at `iconSize` (`iconRow` in a Row) and in the colou
 | Library; BathynomOS apps; Settings > Games | `squares-four` |
 | Catalogues | `books` |
 | Add, on home | `plus` |
-| Downloads; notices of an import; "Download", among an item's actions | `download-simple` |
+| Downloads; notices of an import; "Import", on the page of a game; "Download", among an item's actions | `download-simple` |
 | Controllers (status bar on T4, Home's bottom left, Settings section, pairing row) | `game-controller` |
 | Keyboard, in the row of a device | `keyboard` |
 | Wi-Fi connected (status area) | `wifi-high` |
@@ -325,7 +325,7 @@ Phosphor, in its fill style, at `iconSize` (`iconRow` in a Row) and in the colou
 | Display mode: External, This screen, Both | `monitor`, `device-tablet`, `devices` |
 | Other consoles, the subject of a page without any | `devices` |
 | "More", the last of an item's actions | `dots-three` |
-| Settings; Settings > System | `gear-six` |
+| Settings; Settings > System; system software on a drive | `gear-six` |
 | The main action of an item: Play, Resume | `play` |
 | Quick access: Screen | `monitor` |
 | Quick access: Layout | `columns` |

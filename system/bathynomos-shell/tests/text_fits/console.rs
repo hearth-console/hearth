@@ -17,8 +17,8 @@ use bathynomos_games::{
 };
 use bathynomos_library::{
     CatalogueAddress, DriveContents, DriveEntry, DriveFolder, FoundEngine, FoundRecipe, Game,
-    GameFiles, GameTypes, InstalledProgram, Interrupt, Offer, Parts, Place as GamesPlace, Play,
-    Profile, ProfileName, Reason, RecipeOrigin, Save, Usage,
+    GameFiles, GameTypes, InstalledProgram, InstalledSoftware, Interrupt, Offer, Parts,
+    Place as GamesPlace, Play, Profile, ProfileName, Reason, RecipeOrigin, Save, Usage,
 };
 use bathynomos_recipe::{Kind, Recipe};
 use bathynomos_shell::audio;
@@ -40,6 +40,7 @@ use bathynomos_shell::state::{
 };
 use bathynomos_shell::storage;
 use bathynomos_test_n3ds as n3ds;
+use bathynomos_test_playstation2 as playstation2;
 use bathynomos_wireless::bluetooth::{self, Device};
 use bathynomos_wireless::network::{
     Event, InvalidSsid, Network, NetworkId, Security, Signal, Ssid, State, Wifi, Wired, WiredLink,
@@ -350,6 +351,30 @@ pub fn found(scan: ScanId) -> Result<Arc<Found>, Box<dyn Error>> {
     }))
 }
 
+/// The same as [`found`], of a drive with the system software of a console and nothing else.
+pub fn system_software(scan: ScanId) -> Result<Arc<Found>, Box<dyn Error>> {
+    let dir = tempfile::tempdir()?;
+    let library = bathynomos_library::Library::open(
+        &dir.path().join("library"),
+        &dir.path().join("catalog"),
+        Path::new(bathynomos_library::DISC_READER),
+    )?;
+    let drive = dir.path().join("drive");
+    fs::create_dir(&drive)?;
+    fs::write(drive.join("dump.bin"), playstation2::system_software())?;
+    let contents = library.scan(
+        &[drive],
+        &GameTypes::known(&[SystemId::Ps2]),
+        &Interrupt::new(),
+        |_| {},
+    )?;
+    Ok(Arc::new(Found {
+        place: Place::Drive(DriveId(1)),
+        scan,
+        contents: contents.ok_or("the scan was interrupted")?,
+    }))
+}
+
 /// What the scan of a drive finds that holds the folders of Windows games with long
 /// names, those after the first for the first game of the console.
 pub fn folders(scan: ScanId) -> Result<Arc<Found>, Box<dyn Error>> {
@@ -608,6 +633,24 @@ impl Console {
         let mut titles = titles(1, 0)?;
         titles[0].system = SystemId::Nds;
         Self::started(titles, 1, scale, None, |_| {})
+    }
+
+    /// The same as [`Console::new`], its games in need of system software, which it has or not.
+    pub fn needing_software(
+        games: usize,
+        has: bool,
+        scale: UiScale,
+    ) -> Result<Self, Box<dyn Error>> {
+        let system = SystemId::Ps2;
+        let mut titles = titles(games, 0)?;
+        for title in &mut titles {
+            title.system = system;
+        }
+        let mut console = Self::started(titles, 1, scale, None, |_| {})?;
+        let size = 4_194_304;
+        let installed = Vec::from_iter(has.then_some(InstalledSoftware { system, size }));
+        console.input(Input::Storage(storage::Report::SystemSoftware(installed)));
+        Ok(console)
     }
 
     /// The same as [`Console::new`], with a game of each of [`PLATFORMS`] first,

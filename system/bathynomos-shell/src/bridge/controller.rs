@@ -336,6 +336,8 @@ pub mod ffi {
         KeptSavesRow,
         /// Those that this console carries for the others of the home.
         CarriedSavesRow,
+        /// The system software that the player brought.
+        SystemSoftwareRow,
         SystemDataRow,
         FreeSpaceRow,
         NewGamesPlaceRow,
@@ -590,6 +592,8 @@ pub mod ffi {
     #[namespace = "bathynomos::Shell"]
     enum GameOption {
         PlayOption,
+        /// In place of the first for a game that lacks the system software of its console.
+        ImportSystemSoftwareOption,
         FavouriteOption,
         ButtonsOption,
         EarlierSavesOption,
@@ -671,6 +675,7 @@ pub mod ffi {
         MasterSystem,
         GameGear,
         FirstPlayStation,
+        PlayStation2,
         NintendoDs,
         Nintendo3ds,
         PlayStationPortable,
@@ -729,6 +734,7 @@ pub mod ffi {
         GoBackDialog,
         DeletePreviousDialog,
         DeleteSaveDialog,
+        RemoveSystemSoftwareDialog,
         ForgetDriveDialog,
         PrepareDriveDialog,
         /// A question about developer mode or an engine (`engineQuestion`).
@@ -1089,6 +1095,7 @@ pub mod ffi {
         NotWentBack,
         PreviousNotDeleted,
         SaveNotDeleted,
+        SystemSoftwareNotRemoved,
         DriveRemovedInGame,
         /// The game is on the drive named, which is not connected.
         ConnectDrive,
@@ -1133,6 +1140,9 @@ pub mod ffi {
         ClockFailed,
         LanguageFailed,
         GamesToImport,
+        SystemSoftwareToImport,
+        SystemSoftwareImported,
+        SystemSoftwareNotImported,
         /// The program named can be installed from a drive.
         ProgramFound,
         ProgramsToInstall,
@@ -1148,7 +1158,9 @@ pub mod ffi {
         TransferFailed,
         NotEnoughSpace,
         NothingSelected,
+        NoSystemSoftwareSelected,
         GameBeyondConsole,
+        NeedsSystemSoftware,
         /// The page of a recipe is still reading.
         RecipeBusy,
         RecipeUnreadable,
@@ -1582,6 +1594,7 @@ pub mod ffi {
         #[qproperty(QList_i32, add_rows, READ = add_rows, NOTIFY = add_changed)]
         #[qproperty(i32, add_focus, READ = add_focus, NOTIFY = add_changed)]
         #[qproperty(i32, add_new_games, READ = add_new_games, NOTIFY = add_changed)]
+        #[qproperty(bool, add_system_software, READ = add_system_software, NOTIFY = add_changed)]
         #[qproperty(QList_QVariant, transfers, READ = transfers, NOTIFY = add_changed)]
         #[qproperty(i32, transfer_focus, READ = transfer_focus, NOTIFY = add_changed)]
         #[qproperty(i32, transfer_action, READ = transfer_action, NOTIFY = add_changed)]
@@ -1659,6 +1672,12 @@ pub mod ffi {
         #[qproperty(i32, import_scan, READ = import_scan, NOTIFY = import_changed)]
         #[qproperty(i32, import_found, READ = import_found, NOTIFY = import_changed)]
         #[qproperty(i32, import_new, READ = import_new, NOTIFY = import_changed)]
+        #[qproperty(QList_QVariant, import_software, READ = import_software, NOTIFY = import_changed)]
+        #[qproperty(i32, import_selected_software, READ = import_selected_software, NOTIFY = import_changed)]
+        #[qproperty(i32, import_needed_software, READ = import_needed_software, NOTIFY = import_changed)]
+        #[qproperty(i32, import_copying_software, READ = import_copying_software, NOTIFY = import_changed)]
+        #[qproperty(i32, import_imported_software, READ = import_imported_software, NOTIFY = import_changed)]
+        #[qproperty(i32, import_software_there, READ = import_software_there, NOTIFY = import_changed)]
         #[qproperty(QList_bool, import_included, READ = import_included, NOTIFY = import_changed)]
         #[qproperty(i32, import_focus, READ = import_focus, NOTIFY = import_changed)]
         #[qproperty(i32, import_selected, READ = import_selected, NOTIFY = import_changed)]
@@ -1746,6 +1765,8 @@ pub mod ffi {
         #[qproperty(QList_i32, storage_games, READ = storage_games, NOTIFY = storage_changed)]
         #[qproperty(QList_i32, unrun_games, READ = unrun_games, NOTIFY = storage_changed)]
         #[qproperty(f64, storage_saves, READ = storage_saves, NOTIFY = storage_changed)]
+        #[qproperty(QList_i32, system_software, READ = system_software, NOTIFY = storage_changed)]
+        #[qproperty(f64, system_software_bytes, READ = system_software_bytes, NOTIFY = storage_changed)]
         #[qproperty(f64, storage_carried, READ = storage_carried, NOTIFY = storage_changed)]
         #[qproperty(f64, storage_other, READ = storage_other, NOTIFY = storage_changed)]
         #[qproperty(f64, storage_free, READ = storage_free, NOTIFY = storage_changed)]
@@ -2157,15 +2178,18 @@ pub mod ffi {
         fn add_focus(self: &ShellController) -> i32;
         /// How many new games the USB drives hold; -1 while it is not known.
         fn add_new_games(self: &ShellController) -> i32;
+        /// Whether the drives hold system software that the console lacks.
+        fn add_system_software(self: &ShellController) -> bool;
         /// How many programs they bring, from recipes, that the console lacks.
         fn add_programs(self: &ShellController) -> i32;
         /// The entries of the page of the downloads while it is open, each
-        /// `{ title: string, games: int, cover: string, origin: string,
-        /// drive: string, fromDrive: bool, hasOptions: bool, moves: bool, place: int,
-        /// state: TransferState, group: TransferGroup, copied: real,
-        /// total: real, room: real, free: real, remaining: int, speed: real,
-        /// finished: int, added: int }`. `title` is empty for several games,
-        /// `origin` for a drive, `drive` for one without a label. `room` is
+        /// `{ title: string, games: int, software: list<int>, cover: string,
+        /// origin: string, drive: string, fromDrive: bool, hasOptions: bool,
+        /// moves: bool, place: int, state: TransferState, group: TransferGroup,
+        /// copied: real, total: real, room: real, free: real, remaining: int,
+        /// speed: real, finished: int, added: int }`. `title` is empty for several
+        /// games, `software` has the consoles whose system software comes without a
+        /// game, `origin` for a drive, `drive` for one without a label. `room` is
         /// what it takes on the storage, and `free` what it may take there, -1
         /// while unknown. `remaining` is in seconds and `speed`
         /// in bytes a second, both -1 while unknown. `finished` is the title
@@ -2340,6 +2364,17 @@ pub mod ffi {
         fn import_scan(self: &ShellController) -> i32;
         fn import_found(self: &ShellController) -> i32;
         fn import_new(self: &ShellController) -> i32;
+        /// The system software found, before the games: its `system`, its `bytes`, whether it is
+        /// `onConsole` already and whether it is `included`.
+        fn import_software(self: &ShellController) -> QList_QVariant;
+        fn import_selected_software(self: &ShellController) -> i32;
+        /// The console whose system software the game that opened the import needs; -1 for none.
+        fn import_needed_software(self: &ShellController) -> i32;
+        /// The console whose system software is being copied; -1 for none.
+        fn import_copying_software(self: &ShellController) -> i32;
+        fn import_imported_software(self: &ShellController) -> i32;
+        /// The system software of the import that the console had already.
+        fn import_software_there(self: &ShellController) -> i32;
         fn import_included(self: &ShellController) -> QList_bool;
         fn import_focus(self: &ShellController) -> i32;
         fn import_selected(self: &ShellController) -> i32;
@@ -2544,6 +2579,10 @@ pub mod ffi {
         /// the storage, in bytes; -1 until it is measured.
         fn storage_saves(self: &ShellController) -> f64;
         fn storage_other(self: &ShellController) -> f64;
+        /// The consoles whose system software the player brought. It stands while the dialog that
+        /// removes it fades out.
+        fn system_software(self: &ShellController) -> QList_i32;
+        fn system_software_bytes(self: &ShellController) -> f64;
         /// What the saves carried for the other devices of the home take, in bytes.
         fn storage_carried(self: &ShellController) -> f64;
         fn storage_free(self: &ShellController) -> f64;

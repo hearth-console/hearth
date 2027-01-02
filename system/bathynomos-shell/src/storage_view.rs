@@ -6,7 +6,7 @@ use cxx_qt_lib::{QList, QString, QVariant};
 
 use crate::bridge::controller::ffi;
 use crate::controller::{
-    ProfileView, QVariantMap, ShellController, byte_list, bytes, index, list, map, maps,
+    ProfileView, QVariantMap, ShellController, byte_list, bytes, index, list, map, maps, system,
 };
 use crate::state::{Room, Shell};
 
@@ -22,6 +22,9 @@ pub struct StorageView {
     usage: Option<UsageView>,
     /// What the saves carried for the other devices take.
     carried: u64,
+    /// The consoles whose system software the player brought, and what it takes.
+    system_software: Vec<i32>,
+    system_software_size: u64,
     room: ffi::StorageRoom,
     /// The saves of the games that are not on the console.
     kept_saves: Vec<SaveView>,
@@ -71,6 +74,10 @@ impl StorageView {
                 }
             }),
             carried: shell.carried_saves(),
+            system_software: (shell.system_software().iter())
+                .map(|software| system(software.system).repr)
+                .collect(),
+            system_software_size: shell.system_software_size(),
             room: match shell.storage_room() {
                 Room::Enough => ffi::StorageRoom::EnoughRoom,
                 Room::AlmostFull => ffi::StorageRoom::AlmostFull,
@@ -86,12 +93,15 @@ impl StorageView {
         }
     }
 
-    /// As it follows `before`: the dialog about a save keeps what it says while
-    /// it fades out.
+    /// As it follows `before`: the dialogs about a save and about the system software keep what
+    /// they say while they fade out.
     pub fn after(mut self, before: &Self) -> Self {
         if self.asked.is_none() {
             self.asked.clone_from(&before.asked);
             self.asked_is_shared = before.asked_is_shared;
+        }
+        if self.system_software.is_empty() {
+            self.system_software.clone_from(&before.system_software);
         }
         self
     }
@@ -147,6 +157,14 @@ impl ShellController {
 
     pub(crate) fn storage_carried(&self) -> f64 {
         bytes(self.storage_view().carried)
+    }
+
+    pub(crate) fn system_software(&self) -> QList<i32> {
+        list(self.storage_view().system_software.iter().copied())
+    }
+
+    pub(crate) fn system_software_bytes(&self) -> f64 {
+        bytes(self.storage_view().system_software_size)
     }
 
     pub(crate) fn storage_free(&self) -> f64 {

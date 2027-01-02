@@ -21,10 +21,16 @@ Item {
     readonly property bool needsDrive: [Shell.ImportNoDrive, Shell.ImportUnreadable, Shell.ImportNothingFound].includes(step)
     // What the end of an import lists: nothing after a removal, where only
     // the drive matters.
-    readonly property bool listsEnd: step === Shell.ImportDone && (shell.importHeld > 0 || shell.importAlready > 0 || shell.importFailures > 0)
+    readonly property bool listsEnd: step === Shell.ImportDone && (shell.importHeld > 0 || shell.importAlready > 0 || shell.importFailures > 0 || shell.importSoftwareThere > 0 || !copiesOnlySoftware && shell.importImportedSoftware > 0)
     readonly property bool makesRoom: step === Shell.ImportStorageFull && shell.importManagesStorage
     //: %L1 is how many of the %Ln games are on the console.
     readonly property string partlyImported: qsTr("%L1 of %Ln games were imported.", "", shell.importGames).arg(shell.importImported)
+
+    // Nothing to import but system software.
+    readonly property bool onlySoftware: shell.importFound === 0 && shell.importSoftware.length > 0
+    readonly property bool copiesOnlySoftware: shell.importGames === 0
+    // What became of the games, or of the system software without any.
+    readonly property string soFar: copiesOnlySoftware ? qsTr("The system software wasn't imported.") : partlyImported
 
     // The page of a recipe, or the list of what can be supplied for one of its
     // files, which show over the step.
@@ -71,13 +77,18 @@ Item {
         case Shell.ImportBathynomosApps:
             return shell.importPrograms.length > 0 ? accept(qsTr("Choose")) : [back];
         case Shell.ImportChoose:
-            if (shell.importFocus >= shell.importFound)
+            if (shell.importFocus >= shell.importSoftware.length + shell.importFound)
                 return accept(qsTr("Choose"));
-            if (shell.importFocus < 0)
-                return accept(shell.importSelected > 0 ? qsTr("Import %Ln games", "", shell.importSelected) : qsTr("Import games"));
+            if (shell.importFocus < 0) {
+                if (shell.importSelected > 0)
+                    return accept(qsTr("Import %Ln games", "", shell.importSelected));
+                return accept(shell.importSelectedSoftware > 0 || onlySoftware ? Strings.importSystemSoftware : qsTr("Import games"));
+            }
             {
+                const software = shell.importSoftware[shell.importFocus];
+                const included = software ? software.included : shell.importIncluded[shell.importFocus - shell.importSoftware.length];
                 //: Whether the focused game is among those to import.
-                const include = accept(shell.importIncluded[shell.importFocus] ? qsTr("Exclude") : qsTr("Include"));
+                const include = accept(included ? qsTr("Exclude") : qsTr("Include"));
                 const destination = {
                     button: HintBar.Menu,
                     //: What a button does: says which game of the console an update or an add-on is for.
@@ -122,16 +133,22 @@ Item {
         case Shell.ImportSeveralDrives:
             return qsTr("Choose a USB drive");
         case Shell.ImportChoose:
+            if (shell.importNew === 0 && shell.importSoftware.some(software => !software.onConsole))
+                return qsTr("New system software");
+            if (onlySoftware)
+                return Strings.systemSoftware;
             if (shell.importFound === 0)
                 return shell.importPrograms.length > 0 ? qsTr("Games and apps to install") : qsTr("Catalogues");
             return shell.importNew === 0 ? qsTr("No new games") : qsTr("%Ln new games", "", shell.importNew);
         case Shell.ImportBathynomosApps:
             return Strings.bathynomosApps;
         case Shell.ImportCopy:
-            return qsTr("Importing games");
+            return copiesOnlySoftware ? qsTr("Importing system software") : qsTr("Importing games");
         case Shell.ImportDone:
             if (shell.importLostDrive)
                 return qsTr("The drive for games was removed");
+            if (copiesOnlySoftware)
+                return shell.importImportedSoftware > 0 ? qsTr("System software imported") : shell.importSoftwareThere > 0 ? Strings.systemSoftware : qsTr("System software not imported");
             if (shell.importUpdated > 0)
                 return qsTr("%Ln games updated", "", shell.importUpdated);
             return shell.importImported === 0 ? qsTr("No games imported") : qsTr("%Ln games imported", "", shell.importImported);
@@ -140,13 +157,16 @@ Item {
         case Shell.ImportStorageFull:
             return shell.importsToDrive ? qsTr("The drive for games is full") : qsTr("Storage is full");
         default:
-            return qsTr("Import games");
+            return shell.importNeededSoftware >= 0 ? Strings.importSystemSoftware : qsTr("Import games");
         }
     }
 
     function body() {
         switch (step) {
         case Shell.ImportNoDrive:
+            if (shell.importNeededSoftware >= 0)
+                //: %1 is the name of a console, such as "PlayStation 2".
+                return qsTr("Copy the system software of your %1 onto a USB drive, then plug it into the console.").arg(Strings.platform(shell.importNeededSoftware, ""));
             return qsTr("Copy your games onto a USB drive, then plug it into the console.");
         case Shell.ImportReading:
             return qsTr("Keep the USB drive connected.");
@@ -158,11 +178,12 @@ Item {
             return qsTr("Several USB drives are connected.");
         case Shell.ImportChoose:
             {
-                if (shell.importFound === 0)
+                if (shell.importFound === 0 && !onlySoftware)
                     //: %1 is the name of the USB drive.
                     return shell.importDrive !== "" ? qsTr("On the USB drive “%1”. Choose what to add to the console.").arg(shell.importDrive) : qsTr("Choose what to add to the console from the USB drive.");
                 //: %1 is the name of the USB drive.
-                const choose = shell.importDrive !== "" ? qsTr("On the USB drive “%1”. Choose the games to import.").arg(shell.importDrive) : qsTr("Choose the games to import from the USB drive.");
+                const games = shell.importDrive !== "" ? qsTr("On the USB drive “%1”. Choose the games to import.").arg(shell.importDrive) : qsTr("Choose the games to import from the USB drive.");
+                const choose = onlySoftware ? qsTr("Games that need it start once it is on the console.") : games;
                 const known = shell.importFreeBytes >= 0 && shell.importFits;
                 //: %1 is a size, such as "1.3 GB".
                 return known ? choose + "\n" + qsTr("Free space after import: %1").arg(Strings.size(shell.importFreeBytes - shell.importNeededBytes)) : choose;
@@ -172,6 +193,8 @@ Item {
                 return qsTr("Made by BathynomOS. Connect the console to a network, then open this page again to see them.");
             return qsTr("Made by BathynomOS. They are downloaded when you install them; you can also bring them on a USB drive.");
         case Shell.ImportCopy:
+            if (copiesOnlySoftware)
+                return qsTr("Keep the USB drive connected until the end. You can go back home and play meanwhile.");
             if (shell.importsToDrive)
                 return qsTr("Keep both drives connected until the end. You can go back home and play while games are copied.");
             return qsTr("Keep the USB drive connected until the end. You can go back home and play while games are copied.");
@@ -182,9 +205,9 @@ Item {
                 return qsTr("Keep the USB drive connected for the games that wait for you.");
             return shell.importImported > 0 && shell.importUpdated === 0 ? qsTr("They are at the front of home. You can unplug the USB drive.", "", shell.importImported) : qsTr("You can unplug the USB drive.");
         case Shell.ImportDriveRemoved:
-            return partlyImported + " " + qsTr("Plug the drive back in to import the rest.");
+            return soFar + " " + (copiesOnlySoftware ? qsTr("Plug the drive back in to import it.") : qsTr("Plug the drive back in to import the rest."));
         case Shell.ImportStorageFull:
-            return shell.importManagesStorage ? partlyImported + " " + qsTr("Remove games to make room.") : partlyImported;
+            return shell.importManagesStorage ? soFar + " " + qsTr("Remove games to make room.") : soFar;
         default:
             return "";
         }
@@ -212,7 +235,7 @@ Item {
         }
         action: root.needsDrive ? qsTr("How to prepare the drive") : root.ended && !root.listsEnd && !root.makesRoom ? root.finish : ""
         actionFocused: root.showsFocus
-        step: root.step === Shell.ImportChoose && root.shell.importFound > 0 ? 1 : root.step === Shell.ImportCopy ? 2 : root.step === Shell.ImportDone ? 3 : 0
+        step: root.step === Shell.ImportChoose && root.shell.importSoftware.length + root.shell.importFound > 0 ? 1 : root.step === Shell.ImportCopy ? 2 : root.step === Shell.ImportDone ? 3 : 0
 
         Loader {
             anchors.fill: parent
@@ -349,6 +372,7 @@ Item {
 
                     // Its scan does not change while a game is copied.
                     readonly property int game: root.shell.importCopying
+                    readonly property bool isSoftware: root.shell.importCopyingSoftware >= 0
                     readonly property int into: root.shell.importGoesInto[game] ?? -1
                     readonly property int beside: root.shell.foundWith(game)
 
@@ -356,6 +380,7 @@ Item {
                     spacing: root.metrics.space4
 
                     GameTile {
+                        visible: !subject.isSoftware
                         width: root.metrics.panelArt
                         height: root.metrics.panelArt
                         metrics: root.metrics
@@ -367,7 +392,7 @@ Item {
 
                     Column {
                         anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width - root.metrics.panelArt - parent.spacing
+                        width: parent.width - (subject.isSoftware ? 0 : root.metrics.panelArt + parent.spacing)
 
                         UiText {
                             id: title
@@ -376,7 +401,7 @@ Item {
                             metrics: root.metrics
                             textStyle: UiText.Heading
                             elide: Text.ElideRight
-                            text: root.shell.foundTitle(subject.game)
+                            text: subject.isSoftware ? Strings.systemSoftware : root.shell.foundTitle(subject.game)
                         }
 
                         UiText {
@@ -384,7 +409,7 @@ Item {
                             textStyle: UiText.Label
                             color: Tokens.textSecondary
                             //: Which game is being copied: %L1 is its place among the %L2 games.
-                            text: qsTr("Game %L1 of %L2").arg(root.shell.importIndex + 1).arg(root.shell.importGames)
+                            text: subject.isSoftware ? Strings.platform(root.shell.importCopyingSoftware, "") : qsTr("Game %L1 of %L2").arg(root.shell.importIndex + 1).arg(root.shell.importGames)
                         }
                     }
                 }
@@ -486,7 +511,7 @@ Item {
             id: summary
 
             readonly property int failures: root.shell.importFailures
-            readonly property real aboveList: home.height + root.metrics.space4 + (held.visible ? held.height : 0) + (already.visible ? already.height : 0) + (failures > 0 ? heading.height + root.metrics.space4 + root.metrics.space2 : 0)
+            readonly property real aboveList: home.height + root.metrics.space4 + (held.visible ? held.height : 0) + (software.visible ? software.height : 0) + (already.visible ? already.height : 0) + (failures > 0 ? heading.height + root.metrics.space4 + root.metrics.space2 : 0)
             // Whole rows only.
             readonly property int lines: Math.max(1, Math.floor((height - aboveList) / ruler.implicitHeight))
 
@@ -534,9 +559,22 @@ Item {
                 }
 
                 MenuRow {
-                    id: held
+                    id: software
 
                     y: home.height + root.metrics.space4
+                    width: parent.width
+                    visible: root.shell.importSoftwareThere > 0 || !root.copiesOnlySoftware && root.shell.importImportedSoftware > 0
+                    metrics: root.metrics
+                    text: Strings.systemSoftware
+                    //: Of system software that was copied from a USB drive.
+                    value: root.shell.importImportedSoftware > 0 ? qsTr("Imported") : qsTr("Already on the console")
+                    cycles: false
+                }
+
+                MenuRow {
+                    id: held
+
+                    y: home.height + root.metrics.space4 + (software.visible ? software.height : 0)
                     width: parent.width
                     visible: root.shell.importHeld > 0
                     metrics: root.metrics
@@ -549,7 +587,7 @@ Item {
                 MenuRow {
                     id: already
 
-                    y: home.height + root.metrics.space4 + (held.visible ? held.height : 0)
+                    y: home.height + root.metrics.space4 + (software.visible ? software.height : 0) + (held.visible ? held.height : 0)
                     width: parent.width
                     visible: root.shell.importAlready > 0
                     metrics: root.metrics

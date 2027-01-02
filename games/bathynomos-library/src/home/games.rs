@@ -31,6 +31,7 @@ use super::sent_games::shown_game;
 use super::sources::Sources;
 use crate::additions::{self, Unchanged};
 use crate::library::{Error, Game, IN_LIBRARY, Library, Result, decoded, lock, unix_seconds};
+use crate::system_software;
 
 /// The games that a device tells of at most.
 const MAX_GAMES: usize = 20_000;
@@ -47,10 +48,11 @@ pub(super) const MAX_WANTED: usize = 1000;
 /// What the directory of a game has beside its files: its cover, what an import noted, what
 /// was added, which [`GameRecord`] tells, and the way back to a version before (ADR 0055),
 /// which stays on the console that made it.
-const BESIDE: [&str; 6] = [
+const BESIDE: [&str; 7] = [
     "cover.png",
     "cover.jpg",
     "sha1",
+    system_software::REGION_FILE,
     "store.json",
     additions::FILE,
     additions::PREVIOUS_DIR,

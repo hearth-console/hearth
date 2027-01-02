@@ -25,6 +25,7 @@ pub enum Console {
     GameCube = 16,
     NintendoDs = 18,
     Wii = 19,
+    PlayStation2 = 21,
     Dreamcast = 40,
     Psp = 41,
 }
@@ -43,6 +44,7 @@ impl Console {
             "nds" => Self::NintendoDs,
             "nes" => Self::Nintendo,
             "ps1" => Self::PlayStation,
+            "ps2" => Self::PlayStation2,
             "psp" => Self::Psp,
             "sms" => Self::MasterSystem,
             "snes" => Self::SuperNintendo,

@@ -4,9 +4,10 @@ use std::borrow::Cow;
 
 use bathynomos_id::SystemId;
 
-use crate::disc::{Container, Image};
+use crate::disc::{Console, Container, Image};
 use crate::discs;
 use crate::installers;
+use crate::region::Region;
 use crate::windows;
 
 /// File extensions of raw game files, lowercase, and what says the system of such a game.
@@ -110,6 +111,7 @@ impl FileType {
         GameFormat {
             system,
             extension: self.extension.clone(),
+            region: None,
         }
     }
 }
@@ -118,6 +120,7 @@ impl FileType {
 pub const N3DS_PROGRAM: GameFormat = GameFormat {
     system: SystemId::N3ds,
     extension: Cow::Borrowed("cxi"),
+    region: None,
 };
 
 /// Extension of BathynomOS game packages.
@@ -137,14 +140,17 @@ pub const ZIP_EXTENSION: &str = "zip";
 pub struct GameFormat {
     pub system: SystemId,
     pub extension: Cow<'static, str>,
+    /// Where the game was sold, when its disc tells it.
+    pub region: Option<Region>,
 }
 
 impl GameFormat {
-    /// A set of discs for `system`, whose entry file is their list.
-    pub fn set(system: SystemId) -> Self {
+    /// A set of discs for `console`, whose entry file is their list.
+    pub fn set(console: Console) -> Self {
         Self {
-            system,
+            system: console.system,
             extension: Cow::Borrowed(discs::LIST_EXTENSION),
+            region: console.region,
         }
     }
 
@@ -370,5 +376,9 @@ mod tests {
             ["iso", "gcm", "ciso", "wbfs", "gcz", "wia", "rvz", "m3u"]
         );
         assert_eq!(extensions(&[SystemId::Psp]), ["chd", "cso", "iso"]);
+        assert_eq!(
+            extensions(&[SystemId::Ps2]),
+            ["chd", "cue", "cso", "iso", "m3u"]
+        );
     }
 }

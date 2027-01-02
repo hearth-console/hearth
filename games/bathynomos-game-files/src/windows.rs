@@ -16,6 +16,7 @@ use crate::interrupt::Interrupt;
 use crate::package::{self, Archive, PackageError};
 
 pub const FORMAT: GameFormat = GameFormat {
+    region: None,
     system: SystemId::Pc,
     extension: Cow::Borrowed(PROGRAM_EXTENSION),
 };

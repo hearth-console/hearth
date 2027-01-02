@@ -15,9 +15,11 @@
 //!                                 game, as `crate::additions` describes
 //! <data>/library/games/<game id>/cover.<png|jpg>
 //! <data>/library/games/<game id>/sha1  SHA-1 of a game file the catalog did not know
+//! <data>/library/games/<game id>/region  where a game that needs system software was sold
 //! <data>/library/covers/<game id>.<png|jpg>  of a game on a drive
 //! <data>/library/incoming/       imports in progress and removals
 //! <data>/saves/                  the saves, as `crate::saves` describes
+//! <data>/system-software/        as `crate::system_software` describes
 //! <data>/home/                   what is shared with other consoles, as `crate::home` describes
 //! ```
 //!
@@ -224,6 +226,7 @@ pub struct Library {
     saves: PathBuf,
     /// The earlier saves, which others replaced.
     pub(crate) history: PathBuf,
+    pub(crate) system_software: PathBuf,
     /// What this console shares with the others of its home.
     pub(crate) home: Home,
     catalog: PathBuf,
@@ -286,6 +289,7 @@ impl Library {
             root,
             saves,
             history: data.join("history"),
+            system_software: data.join("system-software"),
             home: Home::new(data.join("home")),
             catalog: catalog.to_owned(),
             disc_reader: disc_reader.to_owned(),

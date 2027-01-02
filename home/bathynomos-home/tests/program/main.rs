@@ -137,6 +137,7 @@ fn the_program_reads_the_discs_of_the_directory_itself() -> Outcome {
         may_be_games: false,
         types: &GameTypes::known(&SystemId::ALL),
         installers: true,
+        system_software: false,
         listed: &[],
         disc_reader: Path::new(env!("CARGO_BIN_EXE_bathynomos-home")),
     };

@@ -31,6 +31,10 @@ QtObject {
     readonly property string allMyGames: qsTr("All my games")
     //: A game that needs more than the console has.
     readonly property string beyond: qsTr("Can't run on this console")
+    //: What a game console itself runs, which some of its games need: the player copies it from their own console.
+    readonly property string systemSoftware: qsTr("System software")
+    //: A button: copies it from a USB drive.
+    readonly property string importSystemSoftware: qsTr("Import system software")
     //: An engine that BathynomOS cannot run, or a game that nothing on the console runs.
     readonly property string unusable: qsTr("Can't be used")
     readonly property string slow: qsTr("Runs slower than it should on this console")
@@ -309,7 +313,10 @@ QtObject {
 
     // The name of what `ShellController.transfers` has.
     function transferTitle(transfer) {
-        return transfer.title !== "" ? transfer.title : gameCount(transfer.games);
+        if (transfer.title !== "")
+            return transfer.title;
+        // An import without a game copies system software.
+        return transfer.games > 0 ? gameCount(transfer.games) : consoles(transfer.software);
     }
 
     // What becomes of a transfer, as `ShellController.transfers` has it.
@@ -556,6 +563,8 @@ QtObject {
             return qsTr("Game Gear");
         case Shell.FirstPlayStation:
             return qsTr("PlayStation");
+        case Shell.PlayStation2:
+            return qsTr("PlayStation 2");
         case Shell.NintendoDs:
             return qsTr("Nintendo DS");
         case Shell.Nintendo3ds:
@@ -573,6 +582,11 @@ QtObject {
         default:
             return "";
         }
+    }
+
+    // The names of consoles of `Shell.System`.
+    function consoles(systems) {
+        return systems.map(system => platform(system, "")).join(", ");
     }
 
     // The names of what an engine runs, as `ShellController.engines` has them.
@@ -1229,6 +1243,12 @@ QtObject {
         switch (kind) {
         case Shell.GamesToImport:
             return count > 0 ? qsTr("USB drive connected · %Ln games to import", "", count) : qsTr("USB drive connected · no new games");
+        case Shell.SystemSoftwareToImport:
+            return qsTr("USB drive connected · system software to import");
+        case Shell.SystemSoftwareImported:
+            return qsTr("System software imported");
+        case Shell.SystemSoftwareNotImported:
+            return qsTr("System software not imported");
         case Shell.ProgramFound:
             //: %1 is the title of a game or an app that the USB drive installs.
             return qsTr("USB drive connected · %1").arg(name);
@@ -1272,8 +1292,12 @@ QtObject {
             return qsTr("Not enough space for these games");
         case Shell.NothingSelected:
             return qsTr("Include a game to import it");
+        case Shell.NoSystemSoftwareSelected:
+            return qsTr("Include the system software to import it");
         case Shell.GameBeyondConsole:
             return qsTr("This console can't run this game");
+        case Shell.NeedsSystemSoftware:
+            return qsTr("This game needs the system software of its console");
         case Shell.RecipeBusy:
             //: A button cannot install a game or an app yet.
             return qsTr("Wait a moment");
@@ -1500,6 +1524,8 @@ QtObject {
         case Shell.EngineDriveRemoved:
             //: %1 is the name of an engine.
             return qsTr("USB drive removed · %1 wasn't added").arg(name);
+        case Shell.SystemSoftwareNotRemoved:
+            return qsTr("The system software couldn't be removed");
         case Shell.EngineNotRemoved:
             //: %1 is the name of an engine.
             return qsTr("%1 couldn't be removed").arg(name);

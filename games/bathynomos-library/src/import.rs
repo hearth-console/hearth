@@ -38,6 +38,7 @@ use crate::library::{
 use crate::package::{self, Archive, Package, PackageError};
 use crate::places::{Place, Root};
 use crate::scan::{Candidate, NotImported, Reason};
+use crate::system_software;
 use crate::titles::Holds;
 use crate::transfers::Hold;
 use crate::updates::Steps;
@@ -104,7 +105,26 @@ pub struct ImportReport {
     pub updated: Vec<GameId>,
     /// Candidates found identical to an installed game, by game id.
     pub already_on_console: usize,
+    /// The consoles whose system software was imported.
+    pub system_software: usize,
+    /// Those whose system software was there already.
+    pub system_software_there: usize,
     pub not_imported: Vec<NotImported>,
+}
+
+impl ImportReport {
+    /// That of an import that ended so without doing anything.
+    pub fn of(end: ImportEnd) -> Self {
+        Self {
+            end,
+            imported: Vec::new(),
+            updated: Vec::new(),
+            already_on_console: 0,
+            system_software: 0,
+            system_software_there: 0,
+            not_imported: Vec::new(),
+        }
+    }
 }
 
 /// Why one candidate's copy stopped.
@@ -194,13 +214,7 @@ impl Library {
         interrupt: &Interrupt,
         mut on_event: impl FnMut(ImportEvent<'_>),
     ) -> ImportReport {
-        let mut report = ImportReport {
-            end: ImportEnd::Completed,
-            imported: Vec::new(),
-            updated: Vec::new(),
-            already_on_console: 0,
-            not_imported: Vec::new(),
-        };
+        let mut report = ImportReport::of(ImportEnd::Completed);
         let _import = match self.import_turn(interrupt) {
             Ok(turn) => turn,
             Err(interruption) => {
@@ -375,7 +389,10 @@ impl Library {
     }
 
     /// Waits for what copies games to end, or to be interrupted.
-    fn import_turn(&self, interrupt: &Interrupt) -> Result<MutexGuard<'_, ()>, Interruption> {
+    pub(crate) fn import_turn(
+        &self,
+        interrupt: &Interrupt,
+    ) -> Result<MutexGuard<'_, ()>, Interruption> {
         loop {
             match self.import_lock.try_lock() {
                 Ok(turn) => return Ok(turn),
@@ -671,6 +688,9 @@ impl Library {
             Some(kept) => staging.keep_cover(kept, cover)?,
             None => cover,
         };
+        if let Some(region) = format.region {
+            system_software::write_region(staging.path(), region)?;
+        }
         self.place_cover(&id, cover, root, &staging)?;
         let game = Installed {
             id,

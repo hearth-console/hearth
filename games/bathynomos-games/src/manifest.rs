@@ -27,6 +27,7 @@ pub(crate) enum Arg {
     ContentDir,
     System,
     SaveDir,
+    SystemSoftware,
     Picture,
     Surround,
     FillScreen,
@@ -110,6 +111,7 @@ impl Arg {
             "{content_dir}" => Self::ContentDir,
             "{system}" => Self::System,
             "{save_dir}" => Self::SaveDir,
+            "{system_software}" => Self::SystemSoftware,
             "{picture}" => Self::Picture,
             "{surround}" => Self::Surround,
             "{fill_screen}" => Self::FillScreen,
@@ -138,6 +140,7 @@ impl Arg {
             Self::ContentDir => values.files.to_owned(),
             Self::System => values.system.as_str().to_owned(),
             Self::SaveDir => values.save_dir.to_owned(),
+            Self::SystemSoftware => values.system_software.unwrap_or_default().to_owned(),
             Self::Picture => values.picture.picture.as_str().to_owned(),
             Self::Surround => values.picture.surround.as_str().to_owned(),
             Self::FillScreen => values.picture.fill_screen.to_string(),
@@ -173,6 +176,8 @@ pub(crate) struct Placeholders<'a> {
     /// Whether an installer wrote that directory.
     pub installed: bool,
     pub save_dir: &'a str,
+    /// The system software of the console, for an engine that needs it.
+    pub system_software: Option<&'a str>,
     pub picture: PictureSettings,
     pub vibration: bool,
     /// In billions of operations a second, if it is known.
@@ -498,6 +503,12 @@ impl Engine {
     /// Whether the engine watches achievements.
     pub fn watches_achievements(&self) -> bool {
         self.args.contains(&Arg::Achievements)
+    }
+
+    /// Whether the engine plays the games of `system` with the system software of a console,
+    /// which the player brings.
+    pub fn needs_system_software(&self, system: SystemId) -> bool {
+        self.args(system).any(|arg| *arg == Arg::SystemSoftware)
     }
 
     /// Whether the engine runs installers.
@@ -871,6 +882,7 @@ resume_points = false
             files: "/games/a",
             installed: false,
             save_dir: "/saves/a",
+            system_software: None,
             picture: PictureSettings::default(),
             vibration: true,
             gpu: None,
@@ -933,6 +945,7 @@ exec = [
             files: "/games/a",
             installed: true,
             save_dir: "/saves/a",
+            system_software: None,
             picture: PictureSettings::default(),
             vibration: true,
             gpu: None,
@@ -1032,6 +1045,7 @@ exec = [
             files: "/games/a.gba",
             installed: false,
             save_dir: "/saves/a",
+            system_software: None,
             picture: PictureSettings::default(),
             vibration: true,
             gpu: None,
@@ -1073,6 +1087,7 @@ exec = ["/usr/bin/bathynomos-emu", "--core", "/usr/lib/libretro/mgba_libretro.so
             files: "/g.nes",
             installed: false,
             save_dir: "/s",
+            system_software: None,
             picture: PictureSettings::default(),
             vibration: true,
             gpu: None,
@@ -1180,6 +1195,7 @@ gba = ["--option", "b=2"]
             files: "/game",
             installed: false,
             save_dir: "/saves",
+            system_software: None,
             picture: PictureSettings::default(),
             vibration: true,
             gpu: None,
@@ -1361,6 +1377,7 @@ gba = ["--option", "b=2"]
             files: "/g.gba",
             installed: false,
             save_dir: "/s",
+            system_software: None,
             picture: PictureSettings::default(),
             vibration: true,
             gpu: None,
@@ -1377,7 +1394,7 @@ gba = ["--option", "b=2"]
     fn command_substitutes_every_placeholder() -> TestResult {
         let engine = Engine::parse(
             "e",
-            "systems = [\"nds\"]\nexec = [\"/bin/e\", \"{system}\", \"{save_dir}\", \"{content_dir}\", \"{content}\"]\n",
+            "systems = [\"nds\"]\nexec = [\"/bin/e\", \"{system}\", \"{save_dir}\", \"{content_dir}\", \"{system_software}\", \"{content}\"]\n",
         )?;
         let command = engine.command(&Placeholders {
             system: SystemId::Nds,
@@ -1385,6 +1402,7 @@ gba = ["--option", "b=2"]
             files: "/games/a",
             installed: false,
             save_dir: "/saves/x",
+            system_software: Some("/software/nds/europe"),
             picture: PictureSettings::default(),
             vibration: true,
             gpu: None,
@@ -1395,8 +1413,16 @@ gba = ["--option", "b=2"]
         });
         assert_eq!(
             command,
-            ["/bin/e", "nds", "/saves/x", "/games/a", "/games/a/b c.nds"]
+            [
+                "/bin/e",
+                "nds",
+                "/saves/x",
+                "/games/a",
+                "/software/nds/europe",
+                "/games/a/b c.nds"
+            ]
         );
+        assert!(engine.needs_system_software(SystemId::Nds));
         Ok(())
     }
 
@@ -1412,6 +1438,7 @@ gba = ["--option", "b=2"]
             files: "/g",
             installed: false,
             save_dir: "/s",
+            system_software: None,
             picture: PictureSettings::default(),
             vibration: true,
             gpu: None,
@@ -1432,6 +1459,7 @@ gba = ["--option", "b=2"]
             files: "/g",
             installed: false,
             save_dir: "/s",
+            system_software: None,
             picture: chosen,
             vibration: true,
             gpu: None,
@@ -1465,6 +1493,7 @@ gba = ["--option", "b=2"]
                 files: "/g",
                 installed: false,
                 save_dir: "/s",
+                system_software: None,
                 picture: PictureSettings::default(),
                 vibration: true,
                 gpu,
@@ -1493,6 +1522,7 @@ gba = ["--option", "b=2"]
                 files: "/g",
                 installed: false,
                 save_dir: "/s",
+                system_software: None,
                 picture: PictureSettings::default(),
                 vibration: true,
                 gpu: None,
@@ -1518,6 +1548,7 @@ gba = ["--option", "b=2"]
             files: "/g",
             installed: false,
             save_dir: "/s",
+            system_software: None,
             picture: PictureSettings::default(),
             vibration: true,
             gpu: None,
@@ -1533,6 +1564,7 @@ gba = ["--option", "b=2"]
             files: "/g",
             installed: false,
             save_dir: "/s",
+            system_software: None,
             picture: PictureSettings::default(),
             vibration: false,
             gpu: None,

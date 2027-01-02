@@ -76,7 +76,7 @@ const PING_PERIOD: Duration = Duration::from_secs(1);
 /// noticeable.
 const SOUND_LATENCY: Duration = Duration::from_millis(80);
 
-/// Name of the empty system directory in the unit's runtime directory.
+/// Name of the system directory in the unit's runtime directory.
 const SYSTEM_DIRECTORY: &str = "system";
 /// Engine id when the process does not run in a game unit.
 const DEFAULT_ENGINE: &str = "bathynomos-emu";
@@ -105,6 +105,19 @@ struct Cli {
     /// language of its own; English if it does not have this one.
     #[arg(long, value_name = "CODE", default_value = "en")]
     language: Language,
+
+    /// The system software of the console, copied from the player's own.
+    #[arg(
+        long,
+        value_name = "FILE",
+        requires = "system_software_path",
+        conflicts_with = "system_dir"
+    )]
+    system_software: Option<PathBuf>,
+
+    /// Where the core looks for it, in the system directory.
+    #[arg(long, value_name = "PATH", requires = "system_software")]
+    system_software_path: Option<PathBuf>,
 
     /// How the game's pixels are drawn.
     #[arg(long, value_enum, default_value_t)]
@@ -278,7 +291,12 @@ fn run(cli: &Cli) -> Result<Exit, Failure> {
         .status(STATUS_FAILURE)?;
     let system_directory = match &cli.system_dir {
         Some(directory) => read_system_directory(directory).context("the system directory"),
-        None => create_system_directory().context("cannot create the system directory"),
+        None => create_system_directory(
+            cli.system_software
+                .as_deref()
+                .zip(cli.system_software_path.as_deref()),
+        )
+        .context("cannot create the system directory"),
     }
     .status(STATUS_FAILURE)?;
     let picture = PictureSettings {
@@ -589,13 +607,22 @@ fn restore(core: &mut Core, loaded: &Snapshot) {
 }
 
 /// The directory given to a core that has no `--system-dir`: where it would read
-/// a console's firmware. BathynomOS ships and keeps none, so it is empty and lasts as
-/// long as the unit; some cores need the directory to exist, and create files of
-/// their own in it.
-fn create_system_directory() -> anyhow::Result<CString> {
+/// a console's firmware. It lasts as long as the unit, and is empty but for the system
+/// software that the player brought, a copy with the place where the core looks for it; some
+/// cores need the directory to exist, and create files of their own in it.
+fn create_system_directory(software: Option<(&Path, &Path)>) -> anyhow::Result<CString> {
     let directory = runtime_directory()?.join(SYSTEM_DIRECTORY);
-    fs::create_dir_all(&directory)
-        .with_context(|| format!("cannot create {}", directory.display()))?;
+    let create = |directory: &Path| {
+        fs::create_dir_all(directory)
+            .with_context(|| format!("cannot create {}", directory.display()))
+    };
+    create(&directory)?;
+    if let Some((software, place)) = software {
+        let place = directory.join(place);
+        create(place.parent().unwrap_or(&directory))?;
+        fs::copy(software, &place)
+            .with_context(|| format!("cannot copy {}", software.display()))?;
+    }
     directory_string(&directory)
 }
 

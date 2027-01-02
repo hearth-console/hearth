@@ -1,0 +1,50 @@
+systems = ["ps2"]
+exec = [
+    "/usr/bin/bathynomos-emu",
+    "--core", "/usr/lib/libretro/lrps2_libretro.so",
+    "--system", "{system}",
+    "--save-dir", "{save_dir}",
+    "--system-software", "{system_software}",
+    "--system-software-path", "pcsx2/bios/system.bin",
+    "--achievements", "{achievements}",
+    "--picture", "{picture}",
+    "--surround", "{surround}",
+    "--fill-screen", "{fill_screen}",
+    "--vibration", "{vibration}",
+    "--joining-controller", "1",
+    "--gpu-power", "{gpu_power}",
+    "--pixel-power", "260",
+    "--console-size", "640x448",
+    "--level", "1:pcsx2_upscale_multiplier=1x (Native)",
+    "--level", "2:pcsx2_upscale_multiplier=2x",
+    "--level", "4:pcsx2_upscale_multiplier=4x",
+    "--level", "8:pcsx2_upscale_multiplier=8x",
+    "--option", "pcsx2_renderer=OpenGL",
+    "--option", "pcsx2_bios=system.bin",
+    # A memory card for each game, in its saves.
+    "--option", "pcsx2_shared_memory_cards=disabled",
+    # Its place goes with the game's unit.
+    "--option", "pcsx2_disable_shader_cache=enabled",
+    "{content}",
+]
+
+[requires]
+opengl-es = "3.1"
+
+[saves.ps2]
+media = ["memory-card"]
+resume_points = false
+
+[buttons.ps2.original]
+cross = "south"
+circle = "east"
+square = "west"
+triangle = "north"
+l1 = "l1"
+r1 = "r1"
+l2 = "l2"
+r2 = "r2"
+l3 = "l3"
+r3 = "r3"
+select = "select"
+start = "start"

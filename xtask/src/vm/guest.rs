@@ -187,6 +187,8 @@ const DREAMCAST_DISC: &str = "several-consoles/Dreamcast.chd";
 const GAME_GEAR_ROM: &str = "several-consoles/Game Gear.gg";
 const GAMECUBE_DISC: &str = "several-consoles/GameCube.iso";
 const MASTER_SYSTEM_ROM: &str = "several-consoles/Master System.sms";
+const PLAYSTATION_2_DISC: &str = "several-consoles/PlayStation 2.iso";
+const PLAYSTATION_2_SYSTEM_SOFTWARE: &str = "several-consoles/PlayStation 2 system software.bin";
 const WII_DISC: &str = "several-consoles/Wii.iso";
 const HEAVY_GAME: &str = "machine-fit/heavy.cso";
 const REFUSED_GAME: &str = "machine-fit/refused.3ds";
@@ -376,6 +378,8 @@ pub fn payload_files(scenario: Scenario) -> &'static [&'static str] {
             GAME_GEAR_ROM,
             GAMECUBE_DISC,
             MASTER_SYSTEM_ROM,
+            PLAYSTATION_2_DISC,
+            PLAYSTATION_2_SYSTEM_SOFTWARE,
             WII_DISC,
         ],
         Scenario::MachineFit => &[GAMEPAD_BINARY, HEAVY_GAME, REFUSED_GAME],
@@ -2140,6 +2144,8 @@ mod tests {
             (Scenario::SeveralConsoles, GAME_GEAR_ROM),
             (Scenario::SeveralConsoles, GAMECUBE_DISC),
             (Scenario::SeveralConsoles, MASTER_SYSTEM_ROM),
+            (Scenario::SeveralConsoles, PLAYSTATION_2_DISC),
+            (Scenario::SeveralConsoles, PLAYSTATION_2_SYSTEM_SOFTWARE),
             (Scenario::SeveralConsoles, WII_DISC),
             (Scenario::MachineFit, HEAVY_GAME),
             (Scenario::MachineFit, REFUSED_GAME),

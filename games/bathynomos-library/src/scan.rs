@@ -21,6 +21,7 @@ use crate::parts::{self, Needs};
 use crate::player_engines::FoundEngine;
 use crate::programs::{FoundRecipe, Offer};
 use crate::recipe::RecipeFile;
+use crate::system_software::SystemSoftware;
 use crate::titles::{Effect, Kind as TitleKind, Title};
 use crate::updates::Destination;
 
@@ -197,6 +198,8 @@ pub struct DriveContents {
     /// The files that hold an engine for developer mode, or the recipe of one, by path. They
     /// are nowhere else in this.
     pub engines: Vec<FoundEngine>,
+    /// The system software that the games of this console may need, one for each console.
+    pub system_software: Vec<SystemSoftware>,
     /// Packages, game files, folders of Windows games, recipes and addresses that BathynomOS
     /// cannot take.
     pub refused: Vec<NotImported>,
@@ -206,6 +209,13 @@ impl DriveContents {
     /// The games not yet on the console.
     pub fn new_games(&self) -> impl Iterator<Item = &Candidate> {
         self.games.iter().filter(|game| !game.already_on_console)
+    }
+
+    /// The system software not yet on the console.
+    pub fn new_system_software(&self) -> impl Iterator<Item = &SystemSoftware> {
+        self.system_software
+            .iter()
+            .filter(|software| !software.already_on_console())
     }
 
     /// The position of the new game that `title`, an update or an add-on, is for.
@@ -249,6 +259,7 @@ impl Library {
             may_be_games: false,
             types,
             installers: self.installers.is_some(),
+            system_software: true,
             listed,
             disc_reader: &self.disc_reader,
         };
@@ -383,6 +394,8 @@ impl Library {
         if unread && interrupt.wait(REMOVAL_REPORTED_WITHIN).is_some() {
             return Ok(None);
         }
+
+        contents.system_software = self.offered_software(found.system_software);
 
         for mut found in examined {
             let games = found.games.drain(..).map(Candidate::from);

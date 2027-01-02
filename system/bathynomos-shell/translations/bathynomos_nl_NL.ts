@@ -1541,6 +1541,11 @@
         <translation>Eerdere data</translation>
     </message>
     <message>
+        <source>Import</source>
+        <extracomment>Opens the import from a USB drive, for the system software that a game needs.</extracomment>
+        <translation>Importeren</translation>
+    </message>
+    <message>
         <source>Send</source>
         <extracomment>Sends the game whose page is open to another console.</extracomment>
         <translation>Versturen</translation>
@@ -1665,6 +1670,10 @@
         <translation>USB-stick</translation>
     </message>
     <message>
+        <source>Needs the system software of its console</source>
+        <translation>Heeft de systeemsoftware van zijn console nodig</translation>
+    </message>
+    <message>
         <source>Version %1</source>
         <extracomment>%1 is the version of a game, as its makers write it.</extracomment>
         <translation>Versie %1</translation>
@@ -1773,6 +1782,10 @@
         <translation>Voor %1</translation>
     </message>
     <message>
+        <source>The system software isn&apos;t included</source>
+        <translation>De systeemsoftware is niet meegenomen</translation>
+    </message>
+    <message>
         <source>Update for %1</source>
         <extracomment>Of an update on a USB drive: %1 is the title of its game.</extracomment>
         <translation>Update voor %1</translation>
@@ -1831,6 +1844,10 @@
         <source>Plug the drive into the console.</source>
         <translation>Sluit de stick aan op de console.</translation>
     </message>
+    <message>
+        <source>For PlayStation 2 games, also copy the system software of your own console.</source>
+        <translation>Zet voor PlayStation 2-games ook de systeemsoftware van je eigen console erop.</translation>
+    </message>
 </context>
 <context>
     <name>ImportView</name>
@@ -1841,6 +1858,10 @@
             <numerusform>%L1 van %Ln game geïmporteerd.</numerusform>
             <numerusform>%L1 van %Ln games geïmporteerd.</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>The system software wasn&apos;t imported.</source>
+        <translation>De systeemsoftware is niet geïmporteerd.</translation>
     </message>
     <message>
         <source>OK</source>
@@ -1905,6 +1926,10 @@
         <translation>Kies een USB-stick</translation>
     </message>
     <message>
+        <source>New system software</source>
+        <translation>Nieuwe systeemsoftware</translation>
+    </message>
+    <message>
         <source>Games and apps to install</source>
         <translation>Te installeren games en apps</translation>
     </message>
@@ -1928,8 +1953,20 @@
         <translation>Games importeren</translation>
     </message>
     <message>
+        <source>Importing system software</source>
+        <translation>Systeemsoftware importeren</translation>
+    </message>
+    <message>
         <source>The drive for games was removed</source>
         <translation>De gameschijf is verwijderd</translation>
+    </message>
+    <message>
+        <source>System software imported</source>
+        <translation>Systeemsoftware geïmporteerd</translation>
+    </message>
+    <message>
+        <source>System software not imported</source>
+        <translation>Systeemsoftware niet geïmporteerd</translation>
     </message>
     <message numerus="yes">
         <source>%Ln games updated</source>
@@ -1960,6 +1997,11 @@
     <message>
         <source>Storage is full</source>
         <translation>De opslag is vol</translation>
+    </message>
+    <message>
+        <source>Copy the system software of your %1 onto a USB drive, then plug it into the console.</source>
+        <extracomment>%1 is the name of a console, such as &quot;PlayStation 2&quot;.</extracomment>
+        <translation>Zet de systeemsoftware van je %1 op een USB-stick en sluit die aan op de console.</translation>
     </message>
     <message>
         <source>Copy your games onto a USB drive, then plug it into the console.</source>
@@ -2000,6 +2042,10 @@
         <translation>Kies de games om van de USB-stick te importeren.</translation>
     </message>
     <message>
+        <source>Games that need it start once it is on the console.</source>
+        <translation>Games die deze nodig hebben, starten zodra deze op de console staat.</translation>
+    </message>
+    <message>
         <source>Free space after import: %1</source>
         <extracomment>%1 is a size, such as &quot;1.3 GB&quot;.</extracomment>
         <translation>Vrije ruimte na importeren: %1</translation>
@@ -2011,6 +2057,10 @@
     <message>
         <source>Made by BathynomOS. They are downloaded when you install them; you can also bring them on a USB drive.</source>
         <translation>Gemaakt door BathynomOS. Ze worden gedownload bij het installeren; je kunt ze ook op een USB-stick meenemen.</translation>
+    </message>
+    <message>
+        <source>Keep the USB drive connected until the end. You can go back home and play meanwhile.</source>
+        <translation>Laat de USB-stick tot het einde aangesloten. Intussen kun je naar Home gaan en spelen.</translation>
     </message>
     <message>
         <source>Keep both drives connected until the end. You can go back home and play while games are copied.</source>
@@ -2042,6 +2092,10 @@
     <message>
         <source>Plug the drive back in to import the rest.</source>
         <translation>Sluit de stick weer aan om de rest te importeren.</translation>
+    </message>
+    <message>
+        <source>Plug the drive back in to import it.</source>
+        <translation>Sluit de stick weer aan om deze te importeren.</translation>
     </message>
     <message>
         <source>Remove games to make room.</source>
@@ -2086,6 +2140,11 @@
         <source>%1 in %2</source>
         <extracomment>A file inside another: %1 is its name, %2 the archive&apos;s.</extracomment>
         <translation>%1 in %2</translation>
+    </message>
+    <message>
+        <source>Imported</source>
+        <extracomment>Of system software that was copied from a USB drive.</extracomment>
+        <translation>Geïmporteerd</translation>
     </message>
     <message>
         <source>Waiting for you in Downloads</source>
@@ -3241,6 +3300,22 @@ Leaves out a file that a program can do without.</extracomment>
     </message>
 </context>
 <context>
+    <name>RemoveSystemSoftwareDialog</name>
+    <message>
+        <source>Remove</source>
+        <extracomment>A button: removes the system software of a console.</extracomment>
+        <translation>Verwijderen</translation>
+    </message>
+    <message>
+        <source>Remove the system software?</source>
+        <translation>Systeemsoftware verwijderen?</translation>
+    </message>
+    <message>
+        <source>The games that need it won&apos;t start until you copy it from your own console again.</source>
+        <translation>De games die deze nodig hebben, starten pas weer als je deze opnieuw van je eigen console kopieert.</translation>
+    </message>
+</context>
+<context>
     <name>RemoveTransferDialog</name>
     <message>
         <source>Stop</source>
@@ -3828,6 +3903,12 @@ Leaves out a file that a program can do without.</extracomment>
             <numerusform>%Ln save · %1</numerusform>
             <numerusform>%Ln saves · %1</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>%1 · %2</source>
+        <comment>consoles and size</comment>
+        <extracomment>%1 is the name of a console, or several, and %2 what its system software takes, such as &quot;4.2 MB&quot;.</extracomment>
+        <translation>%1 · %2</translation>
     </message>
     <message>
         <source>Preparing…</source>
@@ -5367,9 +5448,23 @@ Why the open game can&apos;t be removed, or its drive ejected: %1 is its title.<
         <translation>Wie speelt?</translation>
     </message>
     <message>
+        <source>System software</source>
+        <extracomment>What a game console itself runs, which some of its games need: the player copies it from their own console.</extracomment>
+        <translation>Systeemsoftware</translation>
+    </message>
+    <message>
+        <source>Import system software</source>
+        <extracomment>A button: copies it from a USB drive.</extracomment>
+        <translation>Systeemsoftware importeren</translation>
+    </message>
+    <message>
         <source>%L1 of %L2</source>
         <extracomment>%L1 out of %L2, such as &quot;12 of 40&quot; achievements.</extracomment>
         <translation>%L1 van %L2</translation>
+    </message>
+    <message>
+        <source>PlayStation 2</source>
+        <translation>PlayStation 2</translation>
     </message>
     <message>
         <source>From %1. Not checked by BathynomOS.</source>
@@ -5395,6 +5490,26 @@ Why the open game can&apos;t be removed, or its drive ejected: %1 is its title.<
     <message>
         <source>RetroAchievements password</source>
         <translation>Wachtwoord RetroAchievements</translation>
+    </message>
+    <message>
+        <source>USB drive connected · system software to import</source>
+        <translation>USB-stick aangesloten · systeemsoftware te importeren</translation>
+    </message>
+    <message>
+        <source>System software imported</source>
+        <translation>Systeemsoftware geïmporteerd</translation>
+    </message>
+    <message>
+        <source>System software not imported</source>
+        <translation>Systeemsoftware niet geïmporteerd</translation>
+    </message>
+    <message>
+        <source>Include the system software to import it</source>
+        <translation>Neem de systeemsoftware mee in de import</translation>
+    </message>
+    <message>
+        <source>This game needs the system software of its console</source>
+        <translation>Deze game heeft de systeemsoftware van zijn console nodig</translation>
     </message>
     <message>
         <source>A file is missing: %1</source>
@@ -5646,6 +5761,10 @@ Why the open game can&apos;t be removed, or its drive ejected: %1 is its title.<
 ----------
 %1 is the name of an engine.</extracomment>
         <translation>Verwijderen van %1 mislukt</translation>
+    </message>
+    <message>
+        <source>The system software couldn&apos;t be removed</source>
+        <translation>Verwijderen van de systeemsoftware mislukt</translation>
     </message>
     <message>
         <source>%1 couldn&apos;t go back to its previous version</source>

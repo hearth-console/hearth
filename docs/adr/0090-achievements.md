@@ -46,7 +46,7 @@ Games have no network on BathynomOS ([0020](0020-offline-first-and-player-engine
 
 | System | Core | Evaluated |
 |---|---|---|
-| Game Boy Advance, Game Boy, Game Boy Color, NES, Super NES, Nintendo DS, PlayStation, PSP, Master System, Game Gear, Dreamcast, GameCube, Wii | those of [0022](0022-libretro-cores.md), with patches that show the scratchpad of a PlayStation, every bank of a Game Boy cartridge, and the RAM of the SA-1 and of the Super FX | Yes |
+| Game Boy Advance, Game Boy, Game Boy Color, NES, Super NES, Nintendo DS, PlayStation, PlayStation 2, PSP, Master System, Game Gear, Dreamcast, GameCube, Wii | those of [0022](0022-libretro-cores.md), with patches that show the scratchpad of a PlayStation, every bank of a Game Boy cartridge, and the RAM of the SA-1 and of the Super FX | Yes |
 | Mega Drive | BlastEm | Yes. The service lists the core as [unsupported](https://docs.retroachievements.org/developer-docs/unsupported-emulators-and-cores) for its work RAM, which the test finds where the service has it |
 | Nintendo 3DS, Windows and native games | | No: the service has no list |
 

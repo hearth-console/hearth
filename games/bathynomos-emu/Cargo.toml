@@ -40,6 +40,7 @@ bathynomos-test-engine = { path = "../../tests/bathynomos-test-engine" }
 bathynomos-test-gamecube-wii = { path = "../../tests/bathynomos-test-gamecube-wii" }
 bathynomos-test-n3ds = { path = "../../tests/bathynomos-test-n3ds" }
 bathynomos-test-pipewire = { path = "../../tests/bathynomos-test-pipewire" }
+bathynomos-test-playstation2 = { path = "../../tests/bathynomos-test-playstation2" }
 bathynomos-test-ps1 = { path = "../../tests/bathynomos-test-ps1" }
 bathynomos-test-psp = { path = "../../tests/bathynomos-test-psp" }
 bathynomos-test-save = { path = "../../tests/bathynomos-test-save" }

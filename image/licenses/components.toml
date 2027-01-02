@@ -34,6 +34,10 @@ name = "Gearsystem"
 directory = "gearsystem"
 
 [[component]]
+name = "LRPS2"
+directory = "lrps2"
+
+[[component]]
 name = "melonDS DS"
 directory = "melonds-ds"
 

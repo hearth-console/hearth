@@ -1534,6 +1534,11 @@
         <translation>以前のセーブ</translation>
     </message>
     <message>
+        <source>Import</source>
+        <extracomment>Opens the import from a USB drive, for the system software that a game needs.</extracomment>
+        <translation>取り込む</translation>
+    </message>
+    <message>
         <source>Send</source>
         <extracomment>Sends the game whose page is open to another console.</extracomment>
         <translation>送る</translation>
@@ -1658,6 +1663,10 @@
         <translation>USBメモリー</translation>
     </message>
     <message>
+        <source>Needs the system software of its console</source>
+        <translation>対応する本体のシステムソフトウェアが必要</translation>
+    </message>
+    <message>
         <source>Version %1</source>
         <extracomment>%1 is the version of a game, as its makers write it.</extracomment>
         <translation>バージョン%1</translation>
@@ -1766,6 +1775,10 @@
         <translation>対象：%1</translation>
     </message>
     <message>
+        <source>The system software isn&apos;t included</source>
+        <translation>システムソフトウェアが含まれていません</translation>
+    </message>
+    <message>
         <source>Update for %1</source>
         <extracomment>Of an update on a USB drive: %1 is the title of its game.</extracomment>
         <translation>更新データ：%1</translation>
@@ -1823,6 +1836,10 @@
         <source>Plug the drive into the console.</source>
         <translation>USBメモリーを本体に接続。</translation>
     </message>
+    <message>
+        <source>For PlayStation 2 games, also copy the system software of your own console.</source>
+        <translation>PlayStation 2のゲームには、お持ちの本体のシステムソフトウェアもコピーしてください。</translation>
+    </message>
 </context>
 <context>
     <name>ImportView</name>
@@ -1832,6 +1849,10 @@
         <translation>
             <numerusform>%Ln本中%L1本のゲームを取り込みました。</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>The system software wasn&apos;t imported.</source>
+        <translation>システムソフトウェアを取り込めませんでした。</translation>
     </message>
     <message>
         <source>OK</source>
@@ -1895,6 +1916,10 @@
         <translation>USBメモリーを選んでください</translation>
     </message>
     <message>
+        <source>New system software</source>
+        <translation>新しいシステムソフトウェア</translation>
+    </message>
+    <message>
         <source>Games and apps to install</source>
         <translation>インストールするゲームとアプリ</translation>
     </message>
@@ -1917,8 +1942,20 @@
         <translation>ゲームを取り込み中</translation>
     </message>
     <message>
+        <source>Importing system software</source>
+        <translation>システムソフトウェアを取り込み中</translation>
+    </message>
+    <message>
         <source>The drive for games was removed</source>
         <translation>ゲーム用ドライブが取り外されました</translation>
+    </message>
+    <message>
+        <source>System software imported</source>
+        <translation>システムソフトウェアを取り込みました</translation>
+    </message>
+    <message>
+        <source>System software not imported</source>
+        <translation>システムソフトウェアが未取り込み</translation>
     </message>
     <message numerus="yes">
         <source>%Ln games updated</source>
@@ -1947,6 +1984,11 @@
     <message>
         <source>Storage is full</source>
         <translation>空き容量がありません</translation>
+    </message>
+    <message>
+        <source>Copy the system software of your %1 onto a USB drive, then plug it into the console.</source>
+        <extracomment>%1 is the name of a console, such as &quot;PlayStation 2&quot;.</extracomment>
+        <translation>お持ちの%1のシステムソフトウェアをUSBメモリーにコピーして、本体に接続してください。</translation>
     </message>
     <message>
         <source>Copy your games onto a USB drive, then plug it into the console.</source>
@@ -1987,6 +2029,10 @@
         <translation>USBメモリーから取り込むゲームを選んでください。</translation>
     </message>
     <message>
+        <source>Games that need it start once it is on the console.</source>
+        <translation>必要なゲームは、本体に取り込むと起動できます。</translation>
+    </message>
+    <message>
         <source>Free space after import: %1</source>
         <extracomment>%1 is a size, such as &quot;1.3 GB&quot;.</extracomment>
         <translation>取り込み後の空き容量：%1</translation>
@@ -1998,6 +2044,10 @@
     <message>
         <source>Made by BathynomOS. They are downloaded when you install them; you can also bring them on a USB drive.</source>
         <translation>BathynomOS製です。インストール時にダウンロードされます。USBメモリーで持ち込むこともできます。</translation>
+    </message>
+    <message>
+        <source>Keep the USB drive connected until the end. You can go back home and play meanwhile.</source>
+        <translation>終わるまでUSBメモリーを取り外さないでください。その間も、ホームに戻ってプレイできます。</translation>
     </message>
     <message>
         <source>Keep both drives connected until the end. You can go back home and play while games are copied.</source>
@@ -2028,6 +2078,10 @@
     <message>
         <source>Plug the drive back in to import the rest.</source>
         <translation>残りを取り込むには、USBメモリーを接続し直してください。</translation>
+    </message>
+    <message>
+        <source>Plug the drive back in to import it.</source>
+        <translation>取り込むには、USBメモリーを接続し直してください。</translation>
     </message>
     <message>
         <source>Remove games to make room.</source>
@@ -2071,6 +2125,11 @@
         <source>%1 in %2</source>
         <extracomment>A file inside another: %1 is its name, %2 the archive&apos;s.</extracomment>
         <translation>%1（%2内）</translation>
+    </message>
+    <message>
+        <source>Imported</source>
+        <extracomment>Of system software that was copied from a USB drive.</extracomment>
+        <translation>取り込み済み</translation>
     </message>
     <message>
         <source>Waiting for you in Downloads</source>
@@ -3226,6 +3285,22 @@ Leaves out a file that a program can do without.</extracomment>
     </message>
 </context>
 <context>
+    <name>RemoveSystemSoftwareDialog</name>
+    <message>
+        <source>Remove</source>
+        <extracomment>A button: removes the system software of a console.</extracomment>
+        <translation>削除</translation>
+    </message>
+    <message>
+        <source>Remove the system software?</source>
+        <translation>システムソフトウェアを削除しますか？</translation>
+    </message>
+    <message>
+        <source>The games that need it won&apos;t start until you copy it from your own console again.</source>
+        <translation>お持ちの本体からもう一度コピーするまで、必要なゲームは起動しません。</translation>
+    </message>
+</context>
+<context>
     <name>RemoveTransferDialog</name>
     <message>
         <source>Stop</source>
@@ -3809,6 +3884,12 @@ Leaves out a file that a program can do without.</extracomment>
         <translation>
             <numerusform>セーブデータ%Ln件 · %1</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>%1 · %2</source>
+        <comment>consoles and size</comment>
+        <extracomment>%1 is the name of a console, or several, and %2 what its system software takes, such as &quot;4.2 MB&quot;.</extracomment>
+        <translation>%1 · %2</translation>
     </message>
     <message>
         <source>Preparing…</source>
@@ -5332,9 +5413,23 @@ Why the open game can&apos;t be removed, or its drive ejected: %1 is its title.<
         <translation>誰がプレイしますか？</translation>
     </message>
     <message>
+        <source>System software</source>
+        <extracomment>What a game console itself runs, which some of its games need: the player copies it from their own console.</extracomment>
+        <translation>システムソフトウェア</translation>
+    </message>
+    <message>
+        <source>Import system software</source>
+        <extracomment>A button: copies it from a USB drive.</extracomment>
+        <translation>システムソフトウェアの取り込み</translation>
+    </message>
+    <message>
         <source>%L1 of %L2</source>
         <extracomment>%L1 out of %L2, such as &quot;12 of 40&quot; achievements.</extracomment>
         <translation>%L1／%L2</translation>
+    </message>
+    <message>
+        <source>PlayStation 2</source>
+        <translation>PlayStation 2</translation>
     </message>
     <message>
         <source>From %1. Not checked by BathynomOS.</source>
@@ -5360,6 +5455,26 @@ Why the open game can&apos;t be removed, or its drive ejected: %1 is its title.<
     <message>
         <source>RetroAchievements password</source>
         <translation>RetroAchievementsのパスワード</translation>
+    </message>
+    <message>
+        <source>USB drive connected · system software to import</source>
+        <translation>USBメモリー接続 · 取り込めるシステムソフトウェアあり</translation>
+    </message>
+    <message>
+        <source>System software imported</source>
+        <translation>システムソフトウェアを取り込みました</translation>
+    </message>
+    <message>
+        <source>System software not imported</source>
+        <translation>システムソフトウェアが未取り込み</translation>
+    </message>
+    <message>
+        <source>Include the system software to import it</source>
+        <translation>取り込むシステムソフトウェアを含めてください</translation>
+    </message>
+    <message>
+        <source>This game needs the system software of its console</source>
+        <translation>このゲームには、対応する本体のシステムソフトウェアが必要です</translation>
     </message>
     <message>
         <source>A file is missing: %1</source>
@@ -5610,6 +5725,10 @@ Why the open game can&apos;t be removed, or its drive ejected: %1 is its title.<
 ----------
 %1 is the name of an engine.</extracomment>
         <translation>%1を削除できませんでした</translation>
+    </message>
+    <message>
+        <source>The system software couldn&apos;t be removed</source>
+        <translation>システムソフトウェアを削除できませんでした</translation>
     </message>
     <message>
         <source>%1 couldn&apos;t go back to its previous version</source>

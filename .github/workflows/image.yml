@@ -96,7 +96,7 @@ jobs:
             ^games/bathynomos-games/tests/systemd/
             ^system/bathynomos-shell/src/(drives|installation|updates|state/(installer|settings|update))\.rs$
             ^[a-z]+/bathynomos-(components|machine|recovery|release|report|self-test|shell-client|system)/(cpp|src)/
-            ^tests/bathynomos-test-(dreamcast|gamecube-wii|ps1|psp|sega-8-bit)/
+            ^tests/bathynomos-test-(dreamcast|gamecube-wii|playstation2|ps1|psp|sega-8-bit)/
             ^image/
             ^rust-toolchain\.toml$
             ^tests/[a-z0-9]+(-[a-z0-9]+)?/
@@ -446,6 +446,8 @@ jobs:
           install -D --mode=0644 out/roms/game-gear.gg "out/payload/several-consoles/Game Gear.gg"
           install -D --mode=0644 out/roms/gamecube.iso out/payload/several-consoles/GameCube.iso
           install -D --mode=0644 out/roms/master-system.sms "out/payload/several-consoles/Master System.sms"
+          install -D --mode=0644 out/roms/playstation-2.iso "out/payload/several-consoles/PlayStation 2.iso"
+          install -D --mode=0644 out/roms/playstation-2-system-software.bin "out/payload/several-consoles/PlayStation 2 system software.bin"
           install -D --mode=0644 out/roms/wii.iso out/payload/several-consoles/Wii.iso
           for disc in 1 2; do
             install -D --mode=0644 "out/roms/two-discs (Disc $disc).chd" "out/payload/two-discs/bathynomos-test (Disc $disc).chd"
@@ -736,7 +738,7 @@ jobs:
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: target/debug/xtask vm --twin tv-1080p --scenario two-discs --label two-discs --payload out/payload --timeout 600
 
-      - name: Games of a Dreamcast, a Game Gear, a GameCube, a Master System and a Wii are imported and played, and find their saves
+      - name: Games of a Dreamcast, a Game Gear, a GameCube, a Master System, a PlayStation 2 and a Wii are imported and played, and find their saves
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: target/debug/xtask vm --twin tv-1080p --scenario several-consoles --label several-consoles --payload out/payload --timeout 600
 

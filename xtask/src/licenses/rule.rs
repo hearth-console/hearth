@@ -6,13 +6,14 @@ use spdx::{Expression, LicenseItem, ParseMode};
 
 /// The SPDX identifiers a core's licence expression may rely on. That OFL-1.1 is for
 /// fonts alone is for the review to see: an expression does not say what it covers.
-const ALLOWED: [&str; 25] = [
+const ALLOWED: [&str; 26] = [
     "GPL-3.0-only",
     "GPL-3.0-or-later",
     "AGPL-3.0-only",
     "AGPL-3.0-or-later",
     "GPL-2.0-or-later",
     "LGPL-2.1-or-later",
+    "LGPL-3.0-or-later",
     "MPL-2.0",
     "MIT",
     "BSD-2-Clause",

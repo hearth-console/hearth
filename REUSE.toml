@@ -405,6 +405,26 @@ precedence = "override"
 SPDX-FileCopyrightText = "1989 Sony Corp."
 SPDX-License-Identifier = "HPND"
 
+# Changes to LRPS2, whose licence they take.
+[[annotations]]
+path = "cores/lrps2/patches/**"
+precedence = "override"
+SPDX-FileCopyrightText = ["2002-2026 PCSX2 Dev Team", "2026 The BathynomOS Authors"]
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+# Licence texts that LRPS2 leaves out of its source.
+[[annotations]]
+path = "cores/lrps2/licenses/lgpl-3.0.txt"
+precedence = "override"
+SPDX-FileCopyrightText = "2007 Free Software Foundation, Inc."
+SPDX-License-Identifier = "LGPL-3.0-or-later"
+
+[[annotations]]
+path = "cores/lrps2/licenses/xbyak.txt"
+precedence = "override"
+SPDX-FileCopyrightText = "2007 MITSUNARI Shigeo"
+SPDX-License-Identifier = "BSD-3-Clause"
+
 # Changes to Gearsystem, whose licence they take.
 [[annotations]]
 path = "cores/gearsystem/patches/**"

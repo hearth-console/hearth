@@ -29,6 +29,7 @@ mod kept_saves;
     reason = "the host's libretro code, of which the controls tests run a core"
 )]
 mod libretro;
+mod lrps2;
 mod machine;
 #[path = "../../src/multitap.rs"]
 #[allow(dead_code, reason = "the tests name a game by its digest")]
@@ -45,6 +46,7 @@ mod saves;
     reason = "the host's touch screen, of which the test uses the stylus"
 )]
 mod touch;
+mod two_discs;
 #[path = "../../src/video"]
 #[allow(
     dead_code,

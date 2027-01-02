@@ -219,7 +219,7 @@ impl Shell {
                     None
                 }
                 Accepts::Row(row) if row.kind() == RowKind::Toggle => Some(Sound::Toggle),
-                Accepts::Import(ImportAccept::Toggle(_))
+                Accepts::Import(ImportAccept::Toggle(_) | ImportAccept::ToggleSoftware(_))
                 | Accepts::Favourite(_)
                 | Accepts::Profiles(ProfilesAccept::Row(
                     ProfileRow::ShowAchievements | ProfileRow::RecordActivity,

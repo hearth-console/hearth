@@ -54,6 +54,7 @@ bathynomos-test-inputplumber = { path = "../../tests/bathynomos-test-inputplumbe
 bathynomos-test-localed = { path = "../../tests/bathynomos-test-localed" }
 bathynomos-test-n3ds = { path = "../../tests/bathynomos-test-n3ds" }
 bathynomos-test-pipewire = { path = "../../tests/bathynomos-test-pipewire" }
+bathynomos-test-playstation2 = { path = "../../tests/bathynomos-test-playstation2" }
 bathynomos-test-sysupdate = { path = "../../tests/bathynomos-test-sysupdate" }
 bathynomos-test-timedated = { path = "../../tests/bathynomos-test-timedated" }
 bathynomos-test-udisks = { path = "../../tests/bathynomos-test-udisks" }

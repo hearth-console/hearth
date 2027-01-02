@@ -8,6 +8,7 @@ use std::path::Path;
 
 use bathynomos_games::SystemId;
 use bathynomos_library::{DriveContents, GameTypes, Interrupt, Library, Place, Reason};
+use bathynomos_test_playstation2::Game;
 use flate2::Compression;
 use flate2::write::DeflateEncoder;
 use sha1::{Digest as _, Sha1};
@@ -97,6 +98,7 @@ const WII: Mark = (0x18, [0x5D, 0x1C, 0x9E, 0xA3]);
 /// The consoles whose games are on discs.
 const ALL: &[SystemId] = &[
     SystemId::Ps1,
+    SystemId::Ps2,
     SystemId::Psp,
     SystemId::Gc,
     SystemId::Wii,
@@ -148,10 +150,6 @@ fn a_disc_of_another_console_is_refused() -> TestResult {
     let sheet = sheet("MODE1/2352", "00:00:00");
     for track in [
         bin(iso("SEGA SEGASATURN", None)),
-        bin(iso(
-            "PLAYSTATION",
-            Some("BOOT2 = cdrom0:\\SLUS_200.01;1\r\n"),
-        )),
         bin(vec![0; SECTORS * SECTOR]),
         b"short".to_vec(),
     ] {
@@ -176,6 +174,27 @@ fn an_early_playstation_disc_is_known() -> TestResult {
         &[("disc.cue", &sheet), ("disc.bin", &track)],
         Some(SystemId::Ps1),
     )
+}
+
+#[test]
+fn a_disc_of_the_playstation_2_is_known_in_every_kind_of_file() -> TestResult {
+    let image = Game::new().disc();
+    let track = raw(&image, 2);
+    let frames = image.len() / SECTOR;
+    let described = TRACK.replace("FRAMES:19", &format!("FRAMES:{frames}"));
+    let cue = sheet("MODE2/2352", "00:00:00");
+    let files: [&[(&str, &[u8])]; 6] = [
+        &[("disc.iso", &image)],
+        &[("disc.cso", &cso(&image)?)],
+        &[("disc.cue", &cue), ("disc.bin", &track)],
+        &[("cd.chd", &cd_chd(&track, RAW_SECTOR, &described))],
+        &[("dvd.chd", &chd(&image, SECTOR, b"DVD ", &[""]))],
+        &[("disc.zip", &zip(&[("disc.iso", &image)])?)],
+    ];
+    for files in files {
+        assert_system(files, Some(SystemId::Ps2))?;
+    }
+    Ok(())
 }
 
 #[test]

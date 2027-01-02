@@ -267,6 +267,8 @@ pub(crate) struct UnitPlan<'a> {
     pub player: Option<&'a PlayerEngine>,
     /// The game's file, or the directory of its files.
     pub files: &'a str,
+    /// The system software of the console, for an engine that needs it.
+    pub system_software: Option<&'a str>,
     pub save_dir: &'a str,
     /// The file of the achievements to watch, if there is one, and whose they are.
     pub achievements: Option<(&'a str, &'a Session)>,
@@ -356,6 +358,7 @@ impl UnitPlan<'_> {
         }
         let read = [
             Some(bind(self.files)),
+            self.system_software.map(bind),
             self.player.map(|player| bind(player.dir())),
             self.achievements
                 .map(|(file, _)| bind_at(file, ACHIEVEMENTS)),
@@ -828,6 +831,7 @@ mod tests {
         system: SystemId,
         paths: RuntimePaths,
         content: String,
+        system_software: Option<&'static str>,
         save_dir: String,
         achievements: Option<(String, Session)>,
         drives: bool,
@@ -848,6 +852,7 @@ mod tests {
                     "/var/lib/bathynomos".into(),
                 ),
                 content: "/games/a.gba".into(),
+                system_software: None,
                 save_dir: "/saves/a".into(),
                 achievements: None,
                 drives: false,
@@ -875,6 +880,7 @@ mod tests {
                 control: self.control,
                 player: self.player.as_ref(),
                 files: &self.content,
+                system_software: self.system_software,
                 save_dir: &self.save_dir,
                 achievements: self
                     .achievements
@@ -1319,6 +1325,20 @@ mod tests {
             [bind("/games/a.gba"), resolver.into()]
         );
         assert_eq!(find(&properties, "PrivateNetwork")?, &Variant::from(true));
+        Ok(())
+    }
+
+    #[test]
+    fn system_software_is_bound_read_only_beside_the_content() -> TestResult {
+        let fixture = Fixture {
+            system_software: Some("/system-software/ps2/europe"),
+            ..Fixture::new()
+        };
+        let properties = fixture.properties()?;
+        assert_eq!(
+            elements(&properties, "BindReadOnlyPaths")?,
+            [bind("/games/a.gba"), bind("/system-software/ps2/europe")]
+        );
         Ok(())
     }
 

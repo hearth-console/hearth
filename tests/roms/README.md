@@ -10,6 +10,8 @@ those of the GameCube and the Wii in
 [`bathynomos-test-gamecube-wii`](../bathynomos-test-gamecube-wii/src/lib.rs),
 those of the Dreamcast in
 [`bathynomos-test-dreamcast`](../bathynomos-test-dreamcast/src/lib.rs),
+that of the PlayStation 2, with the system software that starts it, in
+[`bathynomos-test-playstation2`](../bathynomos-test-playstation2/src/lib.rs),
 and the PSP game in
 [`bathynomos-test-psp`](../bathynomos-test-psp/src/lib.rs).
 

@@ -25,6 +25,8 @@ pub enum SystemId {
     Wii,
     /// Dreamcast.
     Dc,
+    /// PlayStation 2.
+    Ps2,
     /// Windows games.
     Pc,
     /// Native games and apps, installed from recipes.
@@ -35,7 +37,7 @@ pub enum SystemId {
 
 impl SystemId {
     /// The systems that BathynomOS knows.
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 18] = [
         Self::Gba,
         Self::Gb,
         Self::Gbc,
@@ -51,6 +53,7 @@ impl SystemId {
         Self::Gc,
         Self::Wii,
         Self::Dc,
+        Self::Ps2,
         Self::Pc,
         Self::Native,
     ];
@@ -73,6 +76,7 @@ impl SystemId {
             Self::Gc => "gc",
             Self::Wii => "wii",
             Self::Dc => "dc",
+            Self::Ps2 => "ps2",
             Self::Pc => "pc",
             Self::Native => "native",
             Self::Declared(system) => system.as_str(),
@@ -160,7 +164,7 @@ mod tests {
     fn known_ids_round_trip() -> Result<(), UnknownSystem> {
         let expected = [
             "gba", "gb", "gbc", "nes", "snes", "md", "sms", "gg", "ps1", "nds", "3ds", "psp", "gc",
-            "wii", "dc", "pc", "native",
+            "wii", "dc", "ps2", "pc", "native",
         ];
         assert_eq!(
             SystemId::ALL.map(|system| system.to_string()),

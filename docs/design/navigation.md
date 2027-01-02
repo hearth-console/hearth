@@ -425,12 +425,12 @@ Conditions, the values of `when`: one condition or several joined by ", " (all h
 | `import-on-stack` | An Import state is on the stack |
 | `catalogues-on-stack` | Catalogues is on the stack |
 | `selection-fits` | The games selected for import fit in the free space |
-| `nothing-selected` | No game is selected for import |
+| `nothing-selected` | No game is selected for import, and no system software |
 | `read-network` | The update that the node's state offers comes from the network |
 | `destinations-offered` | The focused game of the drive may go into a game of the console ([Which game it is for](content.md#which-game-it-is-for)) |
 | `additions-listed` | Something was added to the game, or it has a previous version ([Updates and add-ons of a game](content.md#updates-and-add-ons-of-a-game)) |
 | `previous-version` | The game has a previous version, and is neither open, closing nor changing |
-| `games-found` | The drive that Import reads holds games, and not recipes alone |
+| `games-found` | The drive that Import reads holds games or system software, and not recipes alone |
 | `sources-found` | The drive that Import reads holds addresses of catalogues |
 | `recipes-found` | The drive that Import reads holds recipes, or the console has those of BathynomOS's own apps |
 | `recipe-installable` | Nothing keeps the program of the page from being installed ([The page of a recipe](content.md#the-page-of-a-recipe)) |
@@ -448,6 +448,7 @@ Conditions, the values of `when`: one condition or several joined by ", " (all h
 | `long-list` | The list on screen is longer than one screen |
 | `values-changed` | A value of the panel differs from its default (sort and filter); the game has a layout of its buttons of its own ([Buttons of a game](content.md#buttons-of-a-game)) |
 | `orphan-saves` | A save belongs to no game on the console (Settings > Storage > Saves without a game) |
+| `software-kept` | The console has system software that the player brought ([System software](content.md#system-software)) |
 | `developer-mode` | Developer mode is on ([Developer mode](content.md#developer-mode)) |
 | `engine-installed` | The player added an engine |
 | `system-shared` | Several engines run a system ([Engines](content.md#engines)) |
@@ -460,7 +461,8 @@ Conditions, the values of `when`: one condition or several joined by ", " (all h
 | `folder-read` | What that folder holds is known, and it holds something |
 | `files-chosen` | The player included a file of the folder shown |
 | `engine-free` | Nothing keeps the engine of the focused row, or of the page, from being added, supplied or removed: BathynomOS can run it, no other engine takes the same games, no write is in progress and no game that it may run is open |
-| `game-runs` | The console has what the engine of the game needs, or does not know that it lacks it ([Games beyond the console](content.md#games-beyond-the-console)) |
+| `game-runs` | The console has what the engine of the game needs, or does not know that it lacks it ([Games beyond the console](content.md#games-beyond-the-console)), and the [system software](content.md#games-that-need-system-software) that the game needs |
+| `game-lacks-software` | The machine runs the game, and the console lacks the system software that it needs ([Games that need system software](content.md#games-that-need-system-software)) |
 | `own-storage-empty` | No game is on the console's own storage, whatever its [drives for games](content.md#games-drives) hold |
 | `games-drive-known` | The console prepared a drive for games ([Games drives](content.md#games-drives)) |
 | `games-drive-connected` | The drive whose page shows is connected |

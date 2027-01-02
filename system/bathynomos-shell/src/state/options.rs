@@ -12,6 +12,9 @@ use crate::callouts::{Callouts, Side};
 pub enum GameOption {
     /// Resumes the game when it is the suspended one. Shows for a game that the console runs.
     Play,
+    /// Opens Import, in place of Play. Shows for a game that lacks the system software of its
+    /// console.
+    ImportSystemSoftware,
     /// Shows while the game is the suspended one.
     Close,
     /// Shows for a game while the library shows.
@@ -39,6 +42,7 @@ pub(super) struct GameConditions {
     pub(super) suspended: bool,
     /// The machine runs its system.
     pub(super) runs: bool,
+    pub(super) lacks_system_software: bool,
     pub(super) removable: bool,
     pub(super) markable: bool,
     pub(super) has_buttons: bool,
@@ -172,8 +176,13 @@ impl Options {
             .moves_to
             .iter()
             .map(|&place| (GameOption::Move(place), true));
+        let (runs, lacks) = (conditions.runs, conditions.lacks_system_software);
         let first = [
-            (GameOption::Play, conditions.runs || conditions.suspended),
+            (GameOption::Play, conditions.suspended || runs && !lacks),
+            (
+                GameOption::ImportSystemSoftware,
+                !conditions.suspended && runs && lacks,
+            ),
             (GameOption::Close, conditions.suspended),
             (GameOption::Favourite, conditions.markable),
             (GameOption::Buttons, conditions.has_buttons),

@@ -11,7 +11,8 @@
 //! engines of the player in `docs/adr/0020-offline-first-and-player-engines.md`,
 //! profiles in `docs/adr/0029-player-profiles.md`, transfers in
 //! `docs/adr/0051-one-place-to-add-games-and-apps.md`, achievements in
-//! `docs/adr/0090-achievements.md`.
+//! `docs/adr/0090-achievements.md`, the system software of a console in
+//! `docs/adr/0084-the-system-software-of-the-players-console.md`.
 //!
 //! The API is blocking: the shell calls it from worker threads.
 
@@ -43,6 +44,7 @@ mod recipe;
 mod saves;
 mod scan;
 mod store_notes;
+mod system_software;
 mod transfers;
 mod tree;
 mod unpack;
@@ -50,7 +52,7 @@ mod updates;
 mod whole;
 
 use bathynomos_game_files::{
-    catalog, chd, cover, discs, files, format, interrupt, package, title, titles, windows,
+    catalog, chd, cover, discs, files, format, interrupt, package, region, title, titles, windows,
 };
 
 pub use achievements::{
@@ -91,6 +93,7 @@ pub use programs::{
 pub use recipe::{AnyRecipe, RecipeFileError, read_recipe};
 pub use saves::{Cause, NewSave, Replacement, Save, SaveState, Usage};
 pub use scan::{Candidate, DriveContents, FileName, NotImported, Reason};
+pub use system_software::{InstalledSoftware, SystemSoftware};
 pub use titles::Kind as TitleKind;
 pub use transfers::{
     Carrier, Hold, Need, Transfer, TransferFailure, TransferId, TransferProgress, TransferRequest,

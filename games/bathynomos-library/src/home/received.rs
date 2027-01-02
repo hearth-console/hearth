@@ -28,12 +28,14 @@ use crate::chd::DiscReader;
 use crate::cover::{ArtFormat, COVER_LIMIT};
 use crate::discs;
 use crate::files::{self, DriveFolder, Folder as _};
-use crate::format::{self, GameTypes};
+use crate::format::{self, GameFormat, GameTypes};
 use crate::import::{COPY_STAGING, STORAGE_RESERVE, Staging};
 use crate::installers;
 use crate::interrupt::Interrupt;
 use crate::library::{CONTENT_DIR, Installed, Library, Result, SETUP_DIR, lock};
 use crate::places::Place;
+use crate::region::Region;
+use crate::system_software;
 use crate::title;
 use crate::titles::{self, Holds};
 use crate::tree;
@@ -57,6 +59,7 @@ struct Identified {
     extension: Cow<'static, str>,
     /// For a game on discs, the digests of its data files.
     disc_files: Vec<[u8; 32]>,
+    region: Option<Region>,
 }
 
 impl Library {
@@ -188,6 +191,9 @@ impl Library {
             let game = staging.path().join(format!("game.{}", record.extension));
             File::open(game)?.set_modified(added)?;
         }
+        if let Some(region) = identified.region {
+            system_software::write_region(staging.path(), region)?;
+        }
         let cover = self.lay_cover(key, staging.path())?;
         let title = title::sanitize(&offer.listed.title);
         let size = offer.contents.size();
@@ -243,8 +249,9 @@ impl Library {
             };
             return Ok(found
                 .filter(|(_, files)| files.is_empty() && GameId::from_digest(id) == key.game)
-                .map(|(extension, _)| Identified {
-                    extension,
+                .map(|(format, _)| Identified {
+                    extension: format.extension,
+                    region: format.region,
                     disc_files: if discs::SYSTEMS.contains(&system) {
                         vec![id]
                     } else {
@@ -275,10 +282,11 @@ impl Library {
             return Ok((is_program && is_said).then_some(Identified {
                 extension: Cow::Borrowed(windows::PROGRAM_EXTENSION),
                 disc_files: Vec::new(),
+                region: None,
             }));
         }
         let content = directory.join(CONTENT_DIR);
-        let Some((extension, files)) = self.files_of(&content, entry, system)? else {
+        let Some((format, files)) = self.files_of(&content, entry, system)? else {
             return Ok(None);
         };
         let digests = by_path(contents);
@@ -320,7 +328,7 @@ impl Library {
         } else {
             data_of(&files, &digests).into_values().collect()
         };
-        let is_said = if extension == discs::LIST_EXTENSION {
+        let is_said = if format.is_set() {
             // The engine reads the list as the import wrote it.
             let list = files.first().and_then(|list| match &list.found.at {
                 files::At::Written(text) => Some(Digest::of(text.as_bytes())),
@@ -333,7 +341,8 @@ impl Library {
             GameId::of_files(data.clone()) == key.game
         };
         Ok(is_said.then(|| Identified {
-            extension,
+            extension: format.extension,
+            region: format.region,
             disc_files: if discs::SYSTEMS.contains(&system) {
                 data
             } else {
@@ -349,7 +358,7 @@ impl Library {
         directory: &Path,
         entry: &str,
         system: SystemId,
-    ) -> Result<Option<(Cow<'static, str>, Vec<files::GameFile>)>> {
+    ) -> Result<Option<(GameFormat, Vec<files::GameFile>)>> {
         let Some(kind) = format::file_type(entry) else {
             return Ok(None);
         };
@@ -362,7 +371,7 @@ impl Library {
         Ok(match found {
             // What an import keeps is the game alone.
             Ok(found) if found.format.system == system && matches!(found.holds, Holds::Game(_)) => {
-                Some((found.format.extension, found.files))
+                Some((found.format, found.files))
             }
             Ok(_) => None,
             Err(error) => {

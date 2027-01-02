@@ -52,6 +52,7 @@ pub fn run() -> Result<()> {
     write_gamecube_and_wii_games(&build_dir)?;
     write_games_for_a_machine(&build_dir)?;
     write_dreamcast_game(&build_dir)?;
+    write_playstation_2_game(&build_dir)?;
     let cover = build_dir.join("bathynomos-test.png");
     cover::write(&cover)?;
     println!("test cover: {}", cover.display());
@@ -152,6 +153,25 @@ fn write_dreamcast_game(build_dir: &Path) -> Result<()> {
     fs::write(&path, bathynomos_test_dreamcast::Game::new().disc())
         .with_context(|| format!("failed to write {}", path.display()))?;
     println!("test disc: {}", path.display());
+    Ok(())
+}
+
+/// Writes it with the system software that it needs.
+fn write_playstation_2_game(build_dir: &Path) -> Result<()> {
+    for (name, content) in [
+        (
+            "playstation-2.iso",
+            bathynomos_test_playstation2::Game::new().disc(),
+        ),
+        (
+            "playstation-2-system-software.bin",
+            bathynomos_test_playstation2::system_software(),
+        ),
+    ] {
+        let path = build_dir.join(name);
+        fs::write(&path, content).with_context(|| format!("failed to write {}", path.display()))?;
+        println!("test file: {}", path.display());
+    }
     Ok(())
 }
 

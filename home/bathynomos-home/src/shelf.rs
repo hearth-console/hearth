@@ -227,6 +227,7 @@ impl Shelf {
             types: &GameTypes::known(&SystemId::ALL),
             // What an installer leaves is only known once it has run.
             installers: false,
+            system_software: false,
             listed: &[],
             disc_reader: &self.disc_reader,
         };

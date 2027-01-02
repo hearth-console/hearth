@@ -63,6 +63,7 @@ pub(super) struct Conditions {
     pub(super) games: bool,
     /// Whether there are saves of games that are not on the console.
     pub(super) kept_saves: bool,
+    pub(super) system_software: bool,
     /// Whether this console carries saves for the others of the home.
     pub(super) carried_saves: bool,
     /// Whether new games can go elsewhere than on the console.
@@ -151,6 +152,7 @@ impl Section {
                 SettingsRow::LookForUpdates => conditions.wired || conditions.wifi,
                 SettingsRow::KeptSaves => conditions.kept_saves,
                 SettingsRow::CarriedSaves => conditions.carried_saves,
+                SettingsRow::SystemSoftware => conditions.system_software,
                 SettingsRow::NewGamesPlace => conditions.places,
                 SettingsRow::ChargeLimit => conditions.charge_limit,
                 SettingsRow::Engines => conditions.developer_mode,
@@ -232,6 +234,8 @@ pub enum SettingsRow {
     KeptSaves,
     /// Those that this console carries for the others of the home; shows while there are any.
     CarriedSaves,
+    /// The system software that the player brought; shows while there is some.
+    SystemSoftware,
     SystemData,
     FreeSpace,
     /// Shows while a drive for games is connected.
@@ -289,6 +293,8 @@ pub enum RowKind {
     StorageGames,
     /// A opens the list of the saves without a game.
     KeptSaves,
+    /// A asks whether to remove the system software.
+    SystemSoftware,
     /// A opens the page of a drive for games.
     GamesDrive,
     /// A asks to erase the disk for games.
@@ -318,7 +324,7 @@ pub enum Page {
 impl SettingsRow {
     /// But for the networks, the controllers, the devices, the headphones, the drives and the
     /// disks.
-    const ALL: [Self; 45] = [
+    const ALL: [Self; 46] = [
         Self::Theme,
         Self::InterfaceSize,
         Self::ReducedMotion,
@@ -348,6 +354,7 @@ impl SettingsRow {
         Self::Saves,
         Self::KeptSaves,
         Self::CarriedSaves,
+        Self::SystemSoftware,
         Self::SystemData,
         Self::FreeSpace,
         Self::NewGamesPlace,
@@ -400,6 +407,7 @@ impl SettingsRow {
             | Self::Saves
             | Self::KeptSaves
             | Self::CarriedSaves
+            | Self::SystemSoftware
             | Self::SystemData
             | Self::FreeSpace
             | Self::NewGamesPlace
@@ -456,6 +464,7 @@ impl SettingsRow {
             Self::MyDevices => RowKind::MyDevices,
             Self::GamesOnConsole => RowKind::StorageGames,
             Self::KeptSaves => RowKind::KeptSaves,
+            Self::SystemSoftware => RowKind::SystemSoftware,
             Self::GamesDrive(_) => RowKind::GamesDrive,
             Self::Disk(_) => RowKind::Disk,
             Self::Engines => RowKind::Engines,
@@ -537,6 +546,7 @@ impl Preferences {
             | SettingsRow::Saves
             | SettingsRow::KeptSaves
             | SettingsRow::CarriedSaves
+            | SettingsRow::SystemSoftware
             | SettingsRow::SystemData
             | SettingsRow::FreeSpace
             | SettingsRow::NewGamesPlace
@@ -973,6 +983,7 @@ mod tests {
         games: true,
         kept_saves: true,
         carried_saves: true,
+        system_software: true,
         places: true,
         drives: 0,
         disks: 0,
@@ -1002,6 +1013,7 @@ mod tests {
         games: false,
         kept_saves: false,
         carried_saves: false,
+        system_software: false,
         places: false,
         drives: 0,
         disks: 0,

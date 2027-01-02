@@ -1,0 +1,54 @@
+From ba3ab2cf94e633c9f1720774b7969d75228bc2bd Mon Sep 17 00:00:00 2001
+From: BathynomOS contributors <noreply@anthropic.com>
+Date: Sat, 2 Jan 2027 09:34:02 +0000
+Subject: [PATCH 7/7] Give each game the address maps of its own memory
+
+---
+ pcsx2/vtlb.cpp | 18 +++++-------------
+ 1 file changed, 5 insertions(+), 13 deletions(-)
+
+diff --git a/pcsx2/vtlb.cpp b/pcsx2/vtlb.cpp
+index 4a21115..8dff6d2 100644
+--- a/pcsx2/vtlb.cpp
++++ b/pcsx2/vtlb.cpp
+@@ -1323,21 +1323,16 @@ void vtlb_ResetFastmem(void)
+ //    default is used.
+ bool vtlb_Core_Alloc(void)
+ {
+-	// Can't return regions to the bump allocator
+-	static vtlb_virt_t* vmap = NULL;
+-	if (!vmap)
++	// The region goes with the memory it is in, which the next game does not have.
++	if (!vtlbdata.vmap)
+ 	{
+-		vmap = (vtlb_virt_t*)vmm_bump_alloc(&GetVmMemory()->bump, VMAP_SIZE);
++		PageProtectionMode mode;
++		vtlb_virt_t* vmap = (vtlb_virt_t*)vmm_bump_alloc(&GetVmMemory()->bump, VMAP_SIZE);
+ 		if (!vmap)
+ 		{
+ 			log_cb(RETRO_LOG_ERROR, "Failed to allocate vtlb vmap\n");
+ 			return false;
+ 		}
+-	}
+-
+-	if (!vtlbdata.vmap)
+-	{
+-		PageProtectionMode mode;
+ 		mode.m_read  = true;
+ 		mode.m_write = true;
+ 		mode.m_exec  = false;
+@@ -1412,10 +1407,7 @@ void vtlb_Alloc_Ppmap(void)
+ 	if (vtlbdata.ppmap)
+ 		return;
+ 
+-	static u32* ppmap = NULL;
+-
+-	if (!ppmap)
+-		ppmap = (u32*)vmm_bump_alloc(&GetVmMemory()->bump, PPMAP_SIZE);
++	u32* ppmap = (u32*)vmm_bump_alloc(&GetVmMemory()->bump, PPMAP_SIZE);
+ 
+ 	mode.m_read    = true;
+ 	mode.m_write   = true;
+-- 
+2.43.0
+

@@ -4,8 +4,8 @@ import QtQuick
 import BathynomOS.Design
 import BathynomOS.Shell
 
-// The games found on a drive, each with a toggle, under the button that
-// copies those chosen, then the programs that its recipes install and the
+// The system software and the games found on a drive, each with a toggle, under the
+// button that copies those chosen, then the programs that its recipes install and the
 // catalogues that it gives the address of, each with the caret of its page.
 // BathynomOS's own apps are listed as such programs. The list scrolls by whole
 // rows, the focused one with one row of context on each side.
@@ -16,12 +16,16 @@ Item {
     required property ShellController shell
     required property bool showsFocus
 
-    readonly property string refusal: shell.importSelected === 0 ? qsTr("No game is included") : shell.importFits ? "" : qsTr("Not enough space")
+    readonly property string refusal: nothingChosen ? games > 0 ? qsTr("No game is included") : qsTr("The system software isn't included") : shell.importFits ? "" : qsTr("Not enough space")
     readonly property real headerHeight: header.height
+    readonly property bool nothingChosen: shell.importSelected + shell.importSelectedSoftware === 0
+    readonly property int software: shell.importSoftware.length
     readonly property int games: shell.importFound
+    // What the button copies, before what opens a page.
+    readonly property int imports: software + games
     readonly property int programs: shell.importPrograms.length
     readonly property int catalogues: shell.importCatalogues.length
-    readonly property int count: games + programs + catalogues
+    readonly property int count: imports + programs + catalogues
     // BathynomOS's own apps are alone in their list.
     readonly property bool headsPrograms: programs > 0 && shell.importStep === Shell.ImportChoose
     readonly property real programsHeight: headsPrograms ? programsHeader.height : 0
@@ -33,29 +37,36 @@ Item {
 
     // Where a row starts.
     function rowTop(row: int): real {
-        return headerHeight + row * ruler.implicitHeight + (row >= games ? programsHeight : 0) + (row >= games + programs ? cataloguesHeight : 0);
+        return headerHeight + row * ruler.implicitHeight + (row >= imports ? programsHeight : 0) + (row >= imports + programs ? cataloguesHeight : 0);
     }
 
-    // What a row shows of a game found by a scan, or of a program after them, or
-    // of a catalogue after those.
+    // What a row shows of system software found by a scan, or of a game after it, or of a
+    // program after them, or of a catalogue after those.
     function entry(scan, index) {
-        if (index >= games + programs) {
-            const catalogue = shell.importCatalogues[index - games - programs];
+        if (index < software) {
+            const entry = shell.importSoftware[index];
+            return {
+                text: Strings.platform(entry.system, ""),
+                value: entry.onConsole ? qsTr("Already on the console") : `${Strings.systemSoftware} · ${Strings.size(entry.bytes)}`
+            };
+        }
+        if (index >= imports + programs) {
+            const catalogue = shell.importCatalogues[index - imports - programs];
             return {
                 text: catalogue?.address ?? "",
                 value: catalogue?.added ? qsTr("Already on the console") : ""
             };
         }
-        if (index >= games) {
-            const program = index - games;
+        if (index >= imports) {
+            const program = index - imports;
             return {
                 text: scan > 0 ? shell.programTitle(program) : "",
                 value: scan > 0 ? standing(program) : ""
             };
         }
         return {
-            text: scan > 0 ? shell.foundTitle(index) : "",
-            value: scan > 0 ? findStanding(index) : ""
+            text: scan > 0 ? shell.foundTitle(index - software) : "",
+            value: scan > 0 ? findStanding(index - software) : ""
         };
     }
 
@@ -102,8 +113,8 @@ Item {
         width: parent.width
         metrics: root.metrics
         leadingWidth: root.metrics.rowArt
-        toggles: root.games > 0
-        opensPage: root.games === 0
+        toggles: root.imports > 0
+        opensPage: root.imports === 0
         valueLines: 2
         count: root.count
 
@@ -168,7 +179,7 @@ Item {
                 id: header
 
                 width: list.width
-                visible: root.games > 0
+                visible: root.imports > 0
                 height: visible ? button.height + (reason.visible ? root.metrics.space2 + reason.height : 0) + (manage.visible ? root.metrics.space2 + manage.height : 0) + root.metrics.space4 + section.height + root.metrics.space2 : 0
 
                 PillButton {
@@ -180,8 +191,12 @@ Item {
                     metrics: root.metrics
                     held: root.refusal !== ""
                     focused: root.showsFocus && root.shell.importFocus < 0 && !root.shell.importStorageFocused
-                    //: %1 is the size of the games, such as "1.3 GB".
-                    text: root.shell.importSelected > 0 ? qsTr("Import %Ln games · %1", "", root.shell.importSelected).arg(Strings.size(root.shell.importSelectedBytes)) : qsTr("Import games")
+                    text: {
+                        if (root.shell.importSelected > 0)
+                            //: %1 is the size of the games, such as "1.3 GB".
+                            return qsTr("Import %Ln games · %1", "", root.shell.importSelected).arg(Strings.size(root.shell.importSelectedBytes));
+                        return root.shell.importSelectedSoftware > 0 || root.games === 0 ? Strings.importSystemSoftware : qsTr("Import games");
+                    }
                 }
 
                 UiText {
@@ -226,9 +241,9 @@ Item {
             Item {
                 id: programsHeader
 
-                y: root.headerHeight + root.games * list.rowHeight
+                y: root.headerHeight + root.imports * list.rowHeight
                 width: list.width
-                height: (root.games > 0 ? root.metrics.space4 : 0) + programsSection.height + root.metrics.space2
+                height: (root.imports > 0 ? root.metrics.space4 : 0) + programsSection.height + root.metrics.space2
                 visible: root.headsPrograms
 
                 UiText {
@@ -248,9 +263,9 @@ Item {
             Item {
                 id: cataloguesHeader
 
-                y: root.rowTop(root.games + root.programs) - height
+                y: root.rowTop(root.imports + root.programs) - height
                 width: list.width
-                height: (root.games + root.programs > 0 ? root.metrics.space4 : 0) + cataloguesSection.height + root.metrics.space2
+                height: (root.imports + root.programs > 0 ? root.metrics.space4 : 0) + cataloguesSection.height + root.metrics.space2
                 visible: root.catalogues > 0
 
                 UiText {
@@ -273,12 +288,14 @@ Item {
                     id: row
 
                     required property int index
-                    // Each row keeps what it shows while that does: a game, or a
-                    // program after them, or a catalogue after those.
+                    // Each row keeps what it shows while that does: system software, or a
+                    // game after it, or a program after them, or a catalogue after those.
                     readonly property int place: list.firstRow + ((index - list.firstRow) % list.rows + list.rows) % list.rows
                     // Read again when another scan replaces this one.
                     readonly property int scan: root.shell.importScan
-                    readonly property int program: place - root.games
+                    readonly property int game: place - root.software
+                    readonly property int program: place - root.imports
+                    readonly property bool isSoftware: game < 0
                     readonly property bool isCatalogue: program >= root.programs
                     readonly property var entry: root.entry(scan, place)
 
@@ -287,17 +304,17 @@ Item {
                     height: list.rowHeight
                     metrics: root.metrics
                     leadingWidth: root.metrics.rowArt
-                    icon: isCatalogue ? "books" : ""
+                    icon: isCatalogue ? "books" : isSoftware ? "gear-six" : ""
                     text: entry.text
                     value: entry.value
                     valueLines: 2
                     toggles: program < 0
-                    on: root.shell.importIncluded[place] ?? false
+                    on: (isSoftware ? root.shell.importSoftware[place]?.included : root.shell.importIncluded[game]) ?? false
                     opensPage: program >= 0
                     focused: root.showsFocus && place === root.shell.importFocus
 
                     GameTile {
-                        visible: !row.isCatalogue
+                        visible: !row.isCatalogue && !row.isSoftware
                         x: root.metrics.rowPadding
                         anchors.verticalCenter: parent.verticalCenter
                         width: root.metrics.rowArt
@@ -306,15 +323,15 @@ Item {
                         metrics: root.metrics
                         name: row.text
                         cover: {
-                            if (row.scan <= 0 || row.isCatalogue)
+                            if (row.scan <= 0 || row.isCatalogue || row.isSoftware)
                                 return "";
                             if (row.program >= 0)
                                 return root.shell.programCover(row.program);
-                            const into = root.shell.importGoesInto[row.place] ?? -1;
+                            const into = root.shell.importGoesInto[row.game] ?? -1;
                             if (into >= 0)
                                 return root.shell.titleCover(into);
-                            const beside = root.shell.foundWith(row.place);
-                            return root.shell.foundCover(beside >= 0 ? beside : row.place);
+                            const beside = root.shell.foundWith(row.game);
+                            return root.shell.foundCover(beside >= 0 ? beside : row.game);
                         }
                         // A cover on a drive is read to fill this size, not to fit in it.
                         coverSize: width

@@ -10,6 +10,7 @@ use crate::cue::{self, DataTrack};
 use crate::files::{At, Folder, Found, GameFile};
 use crate::gdi;
 use crate::package::PackageError;
+use crate::region::Region;
 
 /// The bytes of a sector that belong to its files.
 pub const SECTOR: usize = 2048;
@@ -74,29 +75,46 @@ impl Image {
     /// The consoles whose engines play such a file.
     pub fn systems(self) -> &'static [SystemId] {
         match self {
-            Self::Iso => &[SystemId::Psp, SystemId::Gc, SystemId::Wii],
-            Self::Cso => &[SystemId::Psp],
-            Self::Chd => &[SystemId::Ps1, SystemId::Psp, SystemId::Dc],
-            Self::Cue => &[SystemId::Ps1, SystemId::Dc],
+            Self::Iso => &[SystemId::Ps2, SystemId::Psp, SystemId::Gc, SystemId::Wii],
+            Self::Cso => &[SystemId::Ps2, SystemId::Psp],
+            Self::Chd => &[SystemId::Ps1, SystemId::Ps2, SystemId::Psp, SystemId::Dc],
+            Self::Cue => &[SystemId::Ps1, SystemId::Ps2, SystemId::Dc],
             Self::Gdi | Self::Cdi => &[SystemId::Dc],
             Self::Nintendo(_) => &[SystemId::Gc, SystemId::Wii],
         }
     }
 }
 
+/// The console a disc is for.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Console {
+    pub system: SystemId,
+    /// For a console whose system software the player brings, when the disc gives one known.
+    pub region: Option<Region>,
+}
+
+impl Console {
+    pub fn of(system: SystemId) -> Self {
+        Self {
+            system,
+            region: None,
+        }
+    }
+}
+
 /// The console the disc of `image` is for, or `None` when it is none of those known. Its
 /// file is `entry`, of `folder`; `files` are the game's when it is of several.
-pub fn system(
+pub fn console(
     image: Image,
     entry: &Found,
     files: &[GameFile],
     folder: &mut dyn Folder,
-) -> Result<Option<SystemId>, PackageError> {
+) -> Result<Option<Console>, PackageError> {
     match image {
-        Image::Nintendo(container) => nintendo(container, entry, folder),
+        Image::Nintendo(container) => Ok(nintendo(container, entry, folder)?.map(Console::of)),
         Image::Iso => {
             if let Some(system) = nintendo(Container::Plain, entry, folder)? {
-                return Ok(Some(system));
+                return Ok(Some(Console::of(system)));
             }
             let mut read = |number| read_at(folder, entry, at(number, SECTOR), SECTOR);
             identify(&mut read)
@@ -104,27 +122,27 @@ pub fn system(
         Image::Cso => Cso::open(folder, entry)?.map_or(Ok(None), |mut cso| {
             identify(&mut |number| cso.sector(number))
         }),
-        Image::Chd => folder.system_of_chd(entry),
+        Image::Chd => folder.console_of_chd(entry),
         Image::Cue => {
             for track in cue::data_tracks(entry, folder)? {
-                if let Some(system) = system_of_track(&track, files, folder)? {
-                    return Ok(Some(system));
+                if let Some(console) = console_of_track(&track, files, folder)? {
+                    return Ok(Some(console));
                 }
             }
             Ok(None)
         }
         Image::Gdi => gdi::data_track(entry, folder)?
-            .map_or(Ok(None), |track| system_of_track(&track, files, folder)),
+            .map_or(Ok(None), |track| console_of_track(&track, files, folder)),
         Image::Cdi => discjuggler(entry, folder),
     }
 }
 
 /// The console of the disc whose sheet comes first of `files`, as one of its tracks tells.
-fn system_of_track(
+fn console_of_track(
     track: &DataTrack,
     files: &[GameFile],
     folder: &mut dyn Folder,
-) -> Result<Option<SystemId>, PackageError> {
+) -> Result<Option<Console>, PackageError> {
     let Some(file) = files.first().and_then(|sheet| {
         let path = cue::beside(&sheet.path, &track.file);
         files.iter().find(|file| file.path == path)
@@ -147,7 +165,7 @@ fn system_of_track(
 /// The console of a disc in the format of DiscJuggler, which the Dreamcast alone has here. The
 /// end of the file tells whether it is one: an entry of an archive is taken as it is when that
 /// is out of reach.
-fn discjuggler(file: &Found, folder: &mut dyn Folder) -> Result<Option<SystemId>, PackageError> {
+fn discjuggler(file: &Found, folder: &mut dyn Folder) -> Result<Option<Console>, PackageError> {
     const END: usize = 8;
     const VERSIONS: RangeInclusive<u32> = 0x8000_0004..=0x8000_0006;
 
@@ -155,11 +173,11 @@ fn discjuggler(file: &Found, folder: &mut dyn Folder) -> Result<Option<SystemId>
         return Ok(None);
     };
     if !is_in_reach(file, at) {
-        return Ok(Some(SystemId::Dc));
+        return Ok(Some(Console::of(SystemId::Dc)));
     }
     Ok(read_at(folder, file, at, END)?
         .filter(|end| VERSIONS.contains(&little_endian(end, 0)) && little_endian(end, 4) != 0)
-        .map(|_| SystemId::Dc))
+        .map(|_| Console::of(SystemId::Dc)))
 }
 
 /// The console of a disc of the GameCube or of the Wii, which the words of its header
@@ -213,9 +231,9 @@ pub fn size_of_wbfs(file: &Found, folder: &mut dyn Folder) -> Result<Option<u64>
 pub type ReadSector<'a> = dyn FnMut(u32) -> Result<Option<Vec<u8>>, PackageError> + 'a;
 
 /// `sector` gives the data of a sector of the track read, or `None` past its end.
-pub fn identify(sector: &mut ReadSector<'_>) -> Result<Option<SystemId>, PackageError> {
+pub fn identify(sector: &mut ReadSector<'_>) -> Result<Option<Console>, PackageError> {
     if sector(0)?.is_some_and(|start| start.starts_with(b"SEGA SEGAKATANA ")) {
-        return Ok(Some(SystemId::Dc));
+        return Ok(Some(Console::of(SystemId::Dc)));
     }
     let Some(volume) = sector(VOLUME)? else {
         return Ok(None);
@@ -229,19 +247,33 @@ pub fn identify(sector: &mut ReadSector<'_>) -> Result<Option<SystemId>, Package
         .rposition(|byte| !matches!(byte, b' ' | 0))
         .map_or(0, |last| last + 1);
     match &system[..end] {
-        b"PSP GAME" => Ok(Some(SystemId::Psp)),
+        b"PSP GAME" => Ok(Some(Console::of(SystemId::Psp))),
         // The discs of the PlayStation 2 say the same.
-        b"PLAYSTATION" if !starts_a_playstation_2(&volume, sector)? => Ok(Some(SystemId::Ps1)),
+        b"PLAYSTATION" => {
+            let start = start_file(&volume, sector)?;
+            let serial = start.as_deref().and_then(serial_of_playstation_2);
+            Ok(Some(match serial {
+                Some(serial) => Console {
+                    system: SystemId::Ps2,
+                    region: Region::of_serial(serial),
+                },
+                None => Console::of(SystemId::Ps1),
+            }))
+        }
         _ => Ok(None),
     }
 }
 
-/// Whether the file that names the disc's program does it as the PlayStation 2 reads it.
-/// Early discs of the first PlayStation have no such file.
-fn starts_a_playstation_2(
-    volume: &[u8],
-    sector: &mut ReadSector<'_>,
-) -> Result<bool, PackageError> {
+/// The file name of the program, its serial, as `start`, the file that names it, has it for the
+/// PlayStation 2: `BOOT2 = cdrom0:\SLUS_200.01;1`. The first PlayStation has `BOOT` instead.
+fn serial_of_playstation_2(start: &str) -> Option<&str> {
+    let (_, program) = start.split_once("BOOT2")?;
+    program.lines().next()?.rsplit(['\\', '/', ':']).next()
+}
+
+/// The start of the file that names the disc's program, which early discs of the first
+/// PlayStation lack.
+fn start_file(volume: &[u8], sector: &mut ReadSector<'_>) -> Result<Option<String>, PackageError> {
     const ROOT: usize = 156;
     let (first, size) = extent(&volume[ROOT..]);
     let sectors = size.div_ceil(SECTOR as u32).min(FOLDER_LIMIT);
@@ -256,13 +288,13 @@ fn starts_a_playstation_2(
         {
             let name = &record[33..];
             if name.len() >= 10 && name[..10].eq_ignore_ascii_case(b"SYSTEM.CNF") {
-                let text = sector(extent(record).0)?.unwrap_or_default();
-                return Ok(text.windows(5).any(|word| word == b"BOOT2"));
+                let text = sector(extent(record).0)?;
+                return Ok(text.map(|text| String::from_utf8_lossy(&text).into_owned()));
             }
             records = rest;
         }
     }
-    Ok(false)
+    Ok(None)
 }
 
 /// The first sector and the size of what a folder's record describes.

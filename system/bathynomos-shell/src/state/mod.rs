@@ -66,6 +66,7 @@ mod sorting;
 mod sound;
 mod sound_output;
 mod storage;
+mod system_software;
 #[cfg(test)]
 pub(crate) mod tests;
 mod touch;
@@ -89,7 +90,8 @@ use bathynomos_games::{
     GameButton, GameId, PadButton, ProfileId, ProgramSettings, SaveError, SeenButtons, SystemId,
 };
 use bathynomos_library::{
-    Additions, Game, GamesDriveId, Place as GamesPlace, Play, Profile, Transfer, TransferId,
+    Additions, Game, GamesDriveId, InstalledSoftware, Place as GamesPlace, Play, Profile, Transfer,
+    TransferId,
 };
 use bathynomos_wireless::{bluetooth, network as wireless};
 
@@ -998,6 +1000,8 @@ pub enum Confirm {
     /// Delete the focused save, whose game is not on the console; over the list
     /// of them. It may go from the other devices too when it is `shared`.
     DeleteSave { shared: bool },
+    /// Remove the system software that the player brought; over Settings.
+    RemoveSystemSoftware,
     /// Go on from the focused earlier save; over the list of them.
     ReturnToSave,
     /// Turn on developer mode; over Settings, as the four below.
@@ -1093,6 +1097,7 @@ impl Confirm {
             | Self::GoBack { .. }
             | Self::DeletePrevious { .. }
             | Self::DeleteSave { shared: false }
+            | Self::RemoveSystemSoftware
             | Self::ReturnToSave
             | Self::ForgetDrive { .. }
             | Self::PrepareDrive
@@ -1804,6 +1809,8 @@ pub struct Shell {
     narrow: bool,
     /// What the engines run since they changed, until the library follows.
     systems_due: Option<Systems>,
+    /// The system software that the console has, once it was read.
+    system_software: Option<Vec<InstalledSoftware>>,
     /// See [`Input::Portrait`].
     portrait: bool,
     home: Home,
@@ -1991,6 +1998,7 @@ impl Shell {
             open_buttons: None,
             narrow: false,
             systems_due: None,
+            system_software: None,
             portrait: false,
             home: Home::default(),
             settings_screen: SettingsScreen::default(),
@@ -2291,6 +2299,7 @@ impl Shell {
         GameConditions {
             suspended: self.suspended_game() == Some(game),
             runs: self.runs(game),
+            lacks_system_software: self.lacks_system_software(game),
             removable: self.is_removable(game),
             markable: self.recent().library_tile()
                 && !self.library.get(game).is_some_and(Game::is_app),
@@ -2547,6 +2556,7 @@ impl Shell {
             players: self.can_order_players(),
             games: !self.storage_games().is_empty(),
             kept_saves: !self.kept_saves().is_empty(),
+            system_software: !self.system_software().is_empty(),
             carried_saves: self.carried_saves() > 0,
             places: self.has_places(),
             drives: self.games_drives().len(),
@@ -4868,6 +4878,7 @@ impl Shell {
                 GameOption::Buttons
                 | GameOption::EarlierSaves
                 | GameOption::Additions
+                | GameOption::ImportSystemSoftware
                 | GameOption::Achievements => Accepts::GamePage(options.focus),
                 GameOption::Send => Accepts::Send(options.game),
                 GameOption::Move(to) => Accepts::MoveGame {
@@ -6161,6 +6172,7 @@ impl Shell {
             Act::Accept if !self.option_entries().contains(&options.focus) => Vec::new(),
             Act::Accept => match options.focus {
                 GameOption::Play => self.activate(options.game),
+                GameOption::ImportSystemSoftware => self.open_import_for(options.game),
                 GameOption::Favourite => vec![Effect::SetFavourite {
                     game: options.game,
                     favourite: !self.library.play(options.game).favourite,
@@ -6454,7 +6466,7 @@ impl Shell {
         }
         match (self.home.view, action) {
             (HomeView::Recent, Act::Accept) => match self.recent().slot(self.home.recent_focus) {
-                Some(Slot::Game(game)) => self.activate(game),
+                Some(Slot::Game(game)) => self.activate_tile(game),
                 Some(Slot::Transfer(id)) => {
                     self.open_downloads(Some(id));
                     Vec::new()
@@ -6469,7 +6481,7 @@ impl Shell {
             },
             (HomeView::Recent, Act::Back) => self.boundary(None, false),
             (HomeView::Library, Act::Accept) => match self.focused_in_library() {
-                Some(game) => self.activate(game),
+                Some(game) => self.activate_tile(game),
                 None => Vec::new(),
             },
             (HomeView::Library, Act::Back) => {
@@ -6724,6 +6736,10 @@ impl Shell {
             (Act::Accept, Some(RowKind::KeptSaves)) => {
                 self.settings_screen.place = Place::KeptSaves(0);
                 self.stop_repeat();
+                Vec::new()
+            }
+            (Act::Accept, Some(RowKind::SystemSoftware)) => {
+                self.show_settings_dialog(Some(Confirm::RemoveSystemSoftware));
                 Vec::new()
             }
             (Act::Accept, Some(RowKind::GamesDrive)) => {
@@ -7168,6 +7184,10 @@ impl Shell {
             self.notify(NoticeKind::GameBeyondConsole, Subject::Game(game));
             return true;
         }
+        if self.lacks_system_software(game) {
+            self.notify(NoticeKind::NeedsSystemSoftware, Subject::Game(game));
+            return true;
+        }
         self.asks_for_drive(game) || self.awaits_its_files(game)
     }
 
@@ -7425,6 +7445,7 @@ impl Shell {
             (Confirm::Close, _) => self.close_suspended(),
             (Confirm::RemoveGame { game }, _) => self.remove_game(game),
             (Confirm::DeleteSave { .. }, _) => self.delete_save(false),
+            (Confirm::RemoveSystemSoftware, _) => self.remove_system_software(),
             (Confirm::ReturnToSave, _) => self.return_to_save(),
             (Confirm::GoBack { game }, _) => self.go_back(game),
             (Confirm::DeletePrevious { game }, _) => self.delete_previous(game),

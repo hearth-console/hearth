@@ -265,6 +265,7 @@ fn fits_at(scale: UiScale) -> Result<()> {
     achievements(&mut check, scale)?;
     quick_access(&mut check, scale)?;
     importing(&mut check, scale)?;
+    system_software(&mut check, scale)?;
     updates_of_games(&mut check, scale)?;
     titles_of_games(&mut check, scale)?;
     recipes(&mut check, scale)?;
@@ -2965,9 +2966,137 @@ fn importing(check: &mut Check, scale: UiScale) -> Result<()> {
             updated: Vec::new(),
             already_on_console: not_imported.len(),
             not_imported,
+            system_software: 0,
+            system_software_there: 0,
         }));
         check.home(&mut console, "ImportView", scene);
     }
+    Ok(())
+}
+
+/// The system software of a console: the page of a game that lacks it, its import, its row in
+/// Settings and its notices.
+fn system_software(check: &mut Check, scale: UiScale) -> Result<()> {
+    let (drive, scan) = (DriveId(1), ScanId(2));
+    let found = console::system_software(scan)?;
+    let scanned = Report::Scanned {
+        drive,
+        scan,
+        found: Some(found),
+    };
+    let open = || -> Result<Console> {
+        let mut console = Console::needing_software(3, false, scale)?;
+        console.presses(&[Action::Accept; 2]);
+        console.plug(1);
+        console.import(Report::FreeSpace(vec![(
+            GamesPlace::Console,
+            300_000_000_000,
+        )]));
+        console.import(scanned.clone());
+        Ok(console)
+    };
+    let report = |imported| {
+        Report::Finished(ImportReport {
+            end: ImportEnd::Completed,
+            imported: Vec::new(),
+            updated: Vec::new(),
+            already_on_console: 0,
+            not_imported: Vec::new(),
+            system_software: imported,
+            system_software_there: 0,
+        })
+    };
+
+    let mut console = Console::needing_software(3, false, scale)?;
+    console.press(Action::Accept);
+    check.home(
+        &mut console,
+        "GamePage",
+        "page of a game without its system software",
+    );
+    console.press(Action::Accept);
+    check.home(
+        &mut console,
+        "ImportView",
+        "import for a game without its system software",
+    );
+
+    let mut console = open()?;
+    check.home(&mut console, "ImportChoice", "import of system software");
+    console.press(Action::Down);
+    check.home(&mut console, "ImportChoice", "import on system software");
+    console.presses(&[Action::Accept, Action::Up, Action::Accept]);
+    check.view(
+        &mut console,
+        "NoticeLayer",
+        "NoticeLayer",
+        "notice of no system software included",
+    );
+
+    let mut console = open()?;
+    console.press(Action::Accept);
+    console.import(Report::Copying { index: 0 });
+    check.home(&mut console, "ImportView", "import copying system software");
+    console.press(Action::Back);
+    console.press(Action::Back);
+    console.presses(&[Action::Down, Action::Accept, Action::Up, Action::Accept]);
+    check.home(
+        &mut console,
+        "DownloadsView",
+        "the copy of system software in the downloads",
+    );
+
+    for imported in [1, 0] {
+        let mut console = open()?;
+        console.press(Action::Accept);
+        console.import(report(imported));
+        check.home(
+            &mut console,
+            "ImportView",
+            &format!("import of system software done, {imported} copied"),
+        );
+        let mut console = open()?;
+        console.presses(&[Action::Accept, Action::Back]);
+        console.import(report(imported));
+        check.view(
+            &mut console,
+            "NoticeLayer",
+            "NoticeLayer",
+            &format!("notice of system software, {imported} copied"),
+        );
+    }
+
+    let mut console = Console::new(1, scale)?;
+    console.plug(1);
+    console.import(scanned);
+    check.view(
+        &mut console,
+        "NoticeLayer",
+        "NoticeLayer",
+        "notice of a drive with system software",
+    );
+
+    let mut console = Console::needing_software(3, true, scale)?;
+    console.open_storage(Vec::new(), 300_000_000_000);
+    console.press(Action::Down);
+    check.home(
+        &mut console,
+        "SettingsView",
+        "settings, on the system software",
+    );
+    console.press(Action::Accept);
+    check.home(
+        &mut console,
+        "RemoveSystemSoftwareDialog",
+        "removing the system software",
+    );
+    console.input(Input::Storage(storage::Report::SystemSoftwareNotRemoved));
+    check.view(
+        &mut console,
+        "NoticeLayer",
+        "NoticeLayer",
+        "notice of system software that is not removed",
+    );
     Ok(())
 }
 
@@ -3065,6 +3194,8 @@ fn updates_of_games(check: &mut Check, scale: UiScale) -> Result<()> {
                 updated: vec![GameId::from_digest([0; 32])],
                 already_on_console: 0,
                 not_imported: not_imported.clone(),
+                system_software: 0,
+                system_software_there: 0,
             }));
         };
         finish(&mut console);
