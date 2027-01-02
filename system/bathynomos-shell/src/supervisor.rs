@@ -62,7 +62,7 @@ use bathynomos_games::{
 };
 use bathynomos_library::{Achievement, Candidate, Interrupt, Place, TransferId};
 use bathynomos_machine_report::Machine;
-use bathynomos_recipe::{Kind, Recipe};
+use bathynomos_recipe::{Kind, Platform, Recipe};
 use futures_util::future::{self, BoxFuture, Either};
 use futures_util::stream::{self, BoxStream, Fuse, FuturesUnordered};
 use futures_util::{FutureExt, Stream, StreamExt};
@@ -1278,25 +1278,33 @@ impl<R: Fn(Input) + Clone + Send + 'static> Supervisor<R> {
         if self.current.is_some() {
             return Err(StartError::Busy);
         }
-        let engines = self.engines.get();
-        let engine = engines
-            .for_system(title.system)
-            .ok_or(StartError::NoEngine(title.system))?;
-        let files = title.reachable_files()?;
         let library = Arc::clone(&self.library);
         let game = title.clone();
+        let recipe = blocking::unblock(move || library.recipe(&game)).await;
+        let engines = self.engines.get();
+        let (system, engine) = match &recipe {
+            // No engine of the player's runs what a recipe installs.
+            Some(recipe) if recipe.platform == Platform::Windows => {
+                (SystemId::Pc, engines.shipped_for(SystemId::Pc))
+            }
+            _ => (title.system, engines.for_system(title.system)),
+        };
+        let engine = engine.ok_or(StartError::NoEngine(system))?;
+        let files = title.reachable_files()?;
+        let library = Arc::clone(&self.library);
+        let game = title.id;
         let player_engine = engine.player().map(|_| engine.id().to_owned());
-        let (save_dir, recipe, keeps_history) = blocking::unblock(move || {
+        let (save_dir, keeps_history) = blocking::unblock(move || {
             // Asked first: nothing is opened yet for a failure to leave behind.
             let keeps_history = library.records_activity(&profile)?;
             let save_dir = match player_engine {
                 // Its saves are for no other engine, on no other device.
-                Some(engine) => library.create_save_dir(&profile, &game.id, Some(&engine)),
+                Some(engine) => library.create_save_dir(&profile, &game, Some(&engine)),
                 None => library
-                    .begin_session(&profile, &game.id)
+                    .begin_session(&profile, &game)
                     .map(|session| session.map(|session| session.save_dir)),
             };
-            save_dir.map(|save_dir| (save_dir, library.recipe(&game), keeps_history))
+            save_dir.map(|save_dir| (save_dir, keeps_history))
         })
         .await?;
         let save_dir = save_dir.ok_or(StartError::NoProfile(profile))?;
@@ -1306,7 +1314,7 @@ impl<R: Fn(Input) + Clone + Send + 'static> Supervisor<R> {
         } else {
             None
         };
-        let buttons = engine.buttons(title.system).cloned();
+        let buttons = engine.buttons(system).cloned();
         (self.report)(Input::OpenButtons(buttons));
         // Read at each start: it is written again when the compositor starts again.
         let machine = Machine::read().unwrap_or_else(|error| {
@@ -1318,7 +1326,7 @@ impl<R: Fn(Input) + Clone + Send + 'static> Supervisor<R> {
             .start(
                 Launch {
                     engine,
-                    system: title.system,
+                    system,
                     game: title.id,
                     profile,
                     content: &files.content,

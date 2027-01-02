@@ -13,6 +13,8 @@ calloop = { version = "0.14", features = ["signals"] }
 clap.workspace = true
 bathynomos-engine = { path = "../bathynomos-engine" }
 bathynomos-program = { path = "../bathynomos-program" }
+bathynomos-recipe = { path = "../bathynomos-recipe" }
+bathynomos-recipe-run = { path = "../bathynomos-recipe-run" }
 inotify = { version = "0.11", default-features = false }
 rustix = { version = "1", features = ["process"] }
 serde.workspace = true

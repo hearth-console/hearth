@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use bathynomos_games::Position;
 use bathynomos_recipe::{
     ArchiveFormat, Build, Content, Download, EngineRecipe, Kind, Layer, LayerPath, Marks, Offered,
-    Place, Processor, Recipe, RecipeError, SettingValues, is_of_an_engine,
+    Place, Platform, Processor, Recipe, RecipeError, SettingValues, is_of_an_engine,
 };
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -287,6 +287,73 @@ fn a_download_says_its_processor_only_to_tell_it_from_another() {
         assert!(
             matches!(read, Err(RecipeError::Invalid(_) | RecipeError::Syntax(..))),
             "{read:?} of {refused}"
+        );
+    }
+}
+
+/// The game, for Windows, with a server beside it.
+fn with_companion() -> String {
+    let game = GAME
+        .lines()
+        .map(|line| match line.starts_with("processors") {
+            true => "processors = [\"x86_64\"]\nplatform = \"windows\"",
+            false => line,
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    game + "\n[companion]\nexec = [\"{program}/server\", \"{file:patch}\", \"--name={player}\"]\n"
+}
+
+#[test]
+fn a_program_for_windows_may_have_a_companion() -> TestResult {
+    let linux = Recipe::parse(GAME)?;
+    assert_eq!(linux.platform, Platform::Linux);
+    assert_eq!(linux.companion(&files(&[]), &settings()), None);
+
+    let windows = Recipe::parse(&with_companion())?;
+    assert_eq!(windows.platform, Platform::Windows);
+    let companion = windows
+        .companion(&files(&[]), &settings())
+        .ok_or("a companion")?;
+    assert_eq!(
+        companion.arguments,
+        ["/run/bathynomos/program/server", "--name=Ana {home}"]
+    );
+    assert_eq!(
+        companion.environment.get("QUEST_FULL").map(String::as_str),
+        Some("true")
+    );
+    Ok(())
+}
+
+#[test]
+fn what_goes_with_windows_alone_is_refused_elsewhere() {
+    let windows = with_companion();
+    for (recipe, why) in [
+        (
+            changed(&windows, "platform = \"windows\"", ""),
+            "a companion goes with a program for Windows",
+        ),
+        (
+            changed(
+                &windows,
+                "processors = [\"x86_64\"]",
+                "processors = [\"x86_64\", \"aarch64\"]",
+            ),
+            "a program for Windows is for x86_64 alone",
+        ),
+        (
+            format!("platform = \"windows\"\n{APP}"),
+            "a program for Windows is a game",
+        ),
+        (
+            changed(&windows, "{program}/server", "server"),
+            "companion.exec does not start with a program below {program}",
+        ),
+    ] {
+        assert_eq!(
+            Recipe::parse(&recipe),
+            Err(RecipeError::Invalid(why.to_owned()))
         );
     }
 }

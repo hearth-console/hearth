@@ -2,7 +2,6 @@
 //! their end, and its control.
 
 use std::os::unix::net::UnixStream;
-use std::path::PathBuf;
 use std::process::ExitStatus;
 use std::rc::Rc;
 use std::time::Duration;
@@ -15,18 +14,20 @@ use bathynomos_program::child::signal_all;
 use bathynomos_program::layers::{Mounts, Saves};
 use bathynomos_program::{Exit, Failure, Session, StatusContext as _, namespace, network};
 use bathynomos_recipe::{Kind, Recipe};
+use bathynomos_recipe_run::{
+    Installed, PLAYER_LAYERS, SETUP, own_cache, process, read_recipe, spawn,
+};
 use calloop::channel::Channel;
 use calloop::generic::Generic;
 use calloop::signals::{Signal, Signals};
 use calloop::timer::{TimeoutAction, Timer};
 use calloop::{EventLoop, Interest, LoopHandle, LoopSignal, Mode, PostAction, RegistrationToken};
 use rustix::io::Errno;
-use rustix::process::{self, WaitOptions, waitpid};
+use rustix::process::{Signal as Sent, WaitOptions, waitpid};
 
+use crate::Run;
 use crate::compositor::Compositor;
-use crate::layers::{Installed, PLAYER_LAYERS, SETUP};
 use crate::link::{self, Link, Said};
-use crate::{Run, program};
 
 /// Time an app has to be ready for a pause, within the 2 s that the shell gives
 /// `Pause()`.
@@ -57,7 +58,7 @@ pub fn run(run: &Run) -> Result<Exit, Failure> {
     let signals =
         Signals::new(&[Signal::SIGTERM, Signal::SIGINT, Signal::SIGCHLD]).status(Exit::FAILURE)?;
 
-    let recipe = program::read_recipe(&run.recipe).status(Exit::CONTENT)?;
+    let recipe = read_recipe(&run.recipe).status(Exit::CONTENT)?;
     // Kept until the engine ends.
     let _network = recipe.network.then(network::join).flatten();
     // While the process has a single thread.
@@ -105,22 +106,13 @@ pub fn run(run: &Run) -> Result<Exit, Failure> {
     played.map(|()| app.session.end(app.exit.unwrap_or(Exit::Ended)))
 }
 
-/// The engine's cache, and the part of it that is this program's for this
-/// player alone.
-fn cache() -> anyhow::Result<(PathBuf, PathBuf)> {
-    let cache = cache_directory().context("CACHE_DIRECTORY is not set")?;
-    let variable = |name| std::env::var(name).with_context(|| format!("{name} is not set"));
-    let own = cache
-        .join("programs")
-        .join(variable("BATHYNOMOS_GAME")?)
-        .join(variable("BATHYNOMOS_PROFILE")?);
-    Ok((cache, own))
-}
-
 impl App {
     /// Mounts what the program sees and starts it.
     fn start(&mut self, run: &Run, recipe: &Recipe, installed: &Installed) -> Result<(), Failure> {
-        let (cache, own) = cache().status(Exit::FAILURE)?;
+        let cache = cache_directory()
+            .context("CACHE_DIRECTORY is not set")
+            .status(Exit::FAILURE)?;
+        let own = own_cache(&cache).status(Exit::FAILURE)?;
         let runtime = runtime_directory().status(Exit::FAILURE)?;
         self.session.listen().status(Exit::FAILURE)?;
         installed
@@ -144,14 +136,13 @@ impl App {
         if recipe.kind == Kind::App {
             self.serve_app().status(Exit::FAILURE)?;
         }
-        let mut program =
-            program::process(&recipe.start(installed.given(), &run.settings.values()))
-                .context("the recipe starts nothing")
-                .status(Exit::CONTENT)?;
+        let mut program = process(&recipe.start(installed.given(), &run.settings.values()))
+            .context("the recipe starts nothing")
+            .status(Exit::CONTENT)?;
         if self.link.is_some() {
             program.env("BATHYNOMOS_APP", link::SOCKET);
         }
-        let first = program::spawn(&mut program)?;
+        let first = spawn(&mut program)?;
         self.first = Some(first.id());
         self.session.started();
         Ok(())
@@ -302,11 +293,11 @@ impl App {
     }
 
     fn end_processes(&self) -> anyhow::Result<()> {
-        signal_all(process::Signal::TERM)?;
+        signal_all(Sent::TERM)?;
         self.handle
             .insert_source(Timer::from_duration(Session::STOP_TIMEOUT), |_, (), app| {
                 tracing::warn!("the program did not end in time");
-                if let Err(error) = signal_all(process::Signal::KILL) {
+                if let Err(error) = signal_all(Sent::KILL) {
                     tracing::error!("cannot kill the program: {error:#}");
                     app.signal.stop();
                 }

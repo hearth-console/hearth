@@ -14,6 +14,7 @@ clap.workspace = true
 bathynomos-engine = { path = "../bathynomos-engine" }
 bathynomos-program = { path = "../bathynomos-program" }
 bathynomos-recipe = { path = "../bathynomos-recipe" }
+bathynomos-recipe-run = { path = "../bathynomos-recipe-run" }
 rustix = { version = "1", features = ["process"] }
 tracing.workspace = true
 

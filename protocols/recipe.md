@@ -3,7 +3,8 @@
 A recipe says where a native game or an app is published, how to start it and
 which files the player supplies
 ([ADR 0041](../docs/adr/0041-recipes.md)). `bathynomos-recipe` reads the format,
-`bathynomos-library` the file that holds it, and `bathynomos-native` runs the program.
+`bathynomos-library` the file that holds it, and `bathynomos-native` runs the program,
+or `bathynomos-pc` when it is for Windows.
 The console installs one from a USB drive, on its page "Add"; no other origin
 offers recipes yet (Developer mode and polish). A recipe can also bring an
 [engine](#engines) of the player's: it has fewer keys, and is installed
@@ -85,12 +86,15 @@ A key that is not below is an error, so a key added later raises `format`.
 | `licence`, `sources` | The licence of the program, and the address of the sources of this build. |
 | `build` | `official`, or `rebuilt` or `modified` with `builder`, the name of who built it. |
 | `processors` | The processors its programs are for, at least one: `x86_64`, `aarch64` (64-bit ARM). Each has one or more [downloads](#downloads). |
+| `platform` | Optional. `linux`, the default, or `windows`, for a [Windows game](#windows-games). |
 | `exec` | The command line. The first element is `{program}/` and a path. |
-| `environment` | Optional table of variables, for the program only. |
+| `environment` | Optional table of variables, for the program and its companion only. |
 
 BathynomOS sets, and a recipe cannot: `HOME`, `LANG`, `WAYLAND_DISPLAY`, those that
 start with `XDG_` or `BATHYNOMOS_`, `SDL_JOYSTICK_DISABLE_UDEV`, `APPDIR` when a
-download is an AppImage, and the variables of systemd. It also sets
+download is an AppImage, the variables of systemd, and those
+by which BathynomOS sets Proton: `PROTON_ENABLE_WAYLAND`, `PROTON_USE_WINED3D`, `UMU_ID`,
+`WINEDEBUG`, `WINEPREFIX` and those that start with `STEAM_COMPAT_`. It also sets
 `GILRS_DISABLE_UDEV`, for programs that read controllers with gilrs. BathynomOS 0.2.0
 does not, so a recipe for it may set `GILRS_DISABLE_UDEV = "1"` itself.
 
@@ -104,6 +108,40 @@ kept for each player apart, over files that never change; what it writes in
 process that ends with another status than 0, or by a signal, is a crash, and
 ends the others. When the player closes it, every process gets SIGTERM, then
 SIGKILL after 3 seconds.
+
+## Windows games
+
+With `platform = "windows"`, the program is a Windows one, in a game for `x86_64`
+alone ([ADR 0114](../docs/adr/0114-windows-games-from-recipes.md)). It runs in
+Proton, and starts in the directory where it is. It sees the files of the
+console on its drive `Z:`, so a path such as `{home}/quest.cfg` works as it is for
+a program that takes `/` between names. What it writes in its Windows
+environment, its registry included, is kept for each player too. The program
+ends with its last Windows process, and its status says nothing: a crash is what
+Windows calls one.
+
+`[companion]`, optional, for such a game, has the `exec` of a Linux program that
+runs beside it, such as the server it plays on:
+
+```toml
+[companion]
+exec = ["{program}/server/start", "--data", "{home}/server"]
+```
+
+- It starts first, and has one minute to write the line `ready` on its standard
+  output. The game starts then.
+- It has the same files, the same network and the same variables as the game, and
+  starts in `{program}`. Without `network`, the game and it reach each other by the
+  local address, and nothing else. It cannot listen on a port below 1024.
+- Once the game has ended, its first process gets SIGTERM, and has 15 seconds to
+  end, and to end what it started. What is left then is killed.
+- If it ends before the game, the game ends too, as after a crash.
+- It is frozen and resumed with the game.
+
+What a server keeps for one console alone, such as the files of a running
+database, goes in the `local` paths of [`[saves]`](#how-it-fits-the-console). What it
+writes as it ends, such as an export of that database, can then follow the
+player to another console.
 
 ## What a program finds
 

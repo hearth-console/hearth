@@ -935,6 +935,7 @@ dependencies = [
  "bathynomos-engine",
  "bathynomos-program",
  "bathynomos-recipe",
+ "bathynomos-recipe-run",
  "bathynomos-test-save",
  "bathynomos-test-unit",
  "calloop",
@@ -966,6 +967,8 @@ dependencies = [
  "anyhow",
  "bathynomos-engine",
  "bathynomos-program",
+ "bathynomos-recipe",
+ "bathynomos-recipe-run",
  "bathynomos-test-save",
  "bathynomos-test-unit",
  "calloop",
@@ -1141,6 +1144,19 @@ dependencies = [
  "serde",
  "thiserror 2.0.21",
  "toml",
+]
+
+[[package]]
+name = "bathynomos-recipe-run"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "bathynomos-engine",
+ "bathynomos-program",
+ "bathynomos-recipe",
+ "clap",
+ "rustix 1.1.6",
+ "tracing",
 ]
 
 [[package]]

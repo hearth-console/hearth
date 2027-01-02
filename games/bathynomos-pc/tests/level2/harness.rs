@@ -5,7 +5,7 @@ use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use bathynomos_test_unit::Unit;
+use bathynomos_test_unit::{Unit, sandboxed};
 use tempfile::TempDir;
 
 use crate::compositor::{Compositor, Shown};
@@ -164,10 +164,46 @@ impl Console {
         player: &str,
         installed: bool,
     ) -> anyhow::Result<Game> {
+        let engine = Command::new(env!("CARGO_BIN_EXE_bathynomos-pc"));
+        self.run(engine, files, program, player, installed)
+    }
+
+    /// Starts for `player` the game that the recipe installed, whose programs are
+    /// the scripts `game`, for Windows, and `companion`.
+    pub fn play_recipe(
+        &mut self,
+        player: &str,
+        game: &str,
+        companion: &str,
+    ) -> anyhow::Result<Game> {
+        for directory in ["recipe/content/home", "recipe/content/program/bin"] {
+            fs::create_dir_all(self.path(directory))?;
+        }
+        fs::write(self.path("recipe/recipe.toml"), include_str!("recipe.toml"))?;
+        let programs = self.path("recipe/content/program");
+        fs::write(programs.join("bin/quest.exe"), format!("MZ=\n{game}"))?;
+        let server = programs.join("server");
+        fs::write(&server, format!("#!/bin/sh\n{companion}\n"))?;
+        fs::set_permissions(server, Permissions::from_mode(0o755))?;
+        let mut engine = sandboxed(env!("CARGO_BIN_EXE_bathynomos-pc"));
+        engine
+            .env("BATHYNOMOS_GAME", "quest")
+            .env("BATHYNOMOS_PROFILE", player);
+        self.run(engine, "recipe", "recipe.toml", player, false)
+    }
+
+    /// Has `engine` run `program` of the directory `files`.
+    fn run(
+        &mut self,
+        mut engine: Command,
+        files: &str,
+        program: &str,
+        player: &str,
+        installed: bool,
+    ) -> anyhow::Result<Game> {
         self.units += 1;
         let saves = self.path("saves").join(player);
         fs::create_dir_all(&saves)?;
-        let mut engine = Command::new(env!("CARGO_BIN_EXE_bathynomos-pc"));
         engine
             .arg("run")
             .arg("--proton")
@@ -177,6 +213,11 @@ impl Console {
             .arg("--content-dir")
             .arg(self.path(files))
             .args(["--installed", &installed.to_string()])
+            .args(["--language", "fr", "--interface-size", "large"])
+            .args(["--reduced-motion", "false", "--button-labels", "xbox"])
+            .args(["--confirm-button", "bottom", "--picture", "sharp"])
+            .args(["--surround", "black", "--fill-screen", "false"])
+            .args(["--vibration", "true", "--player", "-Zoé $HOME"])
             .args(["--gpu", "A GPU"])
             .args(["--gpu-power", self.gpu_power, "--pixel-power", "225"])
             .args(["--vulkan", self.vulkan])

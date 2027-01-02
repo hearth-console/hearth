@@ -1,0 +1,20 @@
+[package]
+name = "bathynomos-recipe-run"
+description = "What BathynomOS's engines share to run what a recipe installed: its files as layers, its processes and the settings it is told."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+bathynomos-engine = { path = "../bathynomos-engine" }
+bathynomos-program = { path = "../bathynomos-program" }
+bathynomos-recipe = { path = "../bathynomos-recipe" }
+rustix = { version = "1", features = ["process"] }
+tracing.workspace = true
+
+[lints]
+workspace = true

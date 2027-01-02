@@ -6,24 +6,8 @@ use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use bathynomos_test_unit::Unit;
+use bathynomos_test_unit::{Unit, sandboxed};
 use tempfile::TempDir;
-
-/// Gives the engine what systemd does and it cannot do without: a `/run` of
-/// its own, and to be the first process of its unit. `mount` needs the
-/// privileges of the namespace, which the engine then gives up with its own.
-const SANDBOX: [&str; 10] = [
-    "--user",
-    "--map-current-user",
-    "--keep-caps",
-    "--mount",
-    "--pid",
-    "--fork",
-    "--kill-child",
-    "sh",
-    "-c",
-    r#"mount -t tmpfs tmpfs /run && exec "$0" "$@""#,
-];
 
 /// What stays between two starts: the program, the saves and the cache.
 pub struct Console {
@@ -106,10 +90,7 @@ impl Console {
     /// Starts the engine on the recipe with the `arguments` that come before it.
     fn unit(&mut self, arguments: impl FnOnce(&Console, &mut Command)) -> anyhow::Result<Unit> {
         self.units += 1;
-        let mut engine = Command::new("unshare");
-        engine
-            .args(SANDBOX)
-            .arg(env!("CARGO_BIN_EXE_bathynomos-native"));
+        let mut engine = sandboxed(env!("CARGO_BIN_EXE_bathynomos-native"));
         arguments(self, &mut engine);
         engine.arg(self.path("game/recipe.toml"));
         Unit::start(engine, &self.path(format!("unit-{}", self.units)))

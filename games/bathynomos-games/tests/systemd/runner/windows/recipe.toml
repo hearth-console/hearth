@@ -1,0 +1,24 @@
+format = 1
+id = "test-windows-game"
+revision = 1
+type = "game"
+title = "Test Windows game"
+version = "1.0"
+licence = "GPL-3.0-or-later"
+sources = "https://example.org/test-windows-game"
+build = "official"
+processors = ["x86_64"]
+platform = "windows"
+
+exec = ["{program}/game/game.exe"]
+
+[companion]
+exec = ["{program}/companion"]
+
+[[download]]
+url = "https://example.org/game.exe"
+size = 1
+sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+kind = "file"
+name = "game.exe"
+into = "game"

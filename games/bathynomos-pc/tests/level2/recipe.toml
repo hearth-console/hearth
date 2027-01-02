@@ -1,0 +1,26 @@
+format = 1
+id = "example-quest"
+revision = 1
+type = "game"
+title = "Example Quest"
+version = "1.0"
+licence = "GPL-2.0-only"
+sources = "https://example.org/quest"
+build = "official"
+processors = ["x86_64"]
+platform = "windows"
+
+exec = ["{program}/bin/quest.exe", "--world={home}/world", "--language={language}"]
+
+[companion]
+exec = ["{program}/server", "--name={player}"]
+
+[environment]
+QUEST_SIZE = "{interface_size}"
+
+[[download]]
+url = "https://example.org/quest-1.0.tar.xz"
+size = 1
+sha256 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+kind = "tar"
+unpacked = 1

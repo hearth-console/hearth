@@ -12,7 +12,8 @@ use crate::command::{Part, Setting, Template};
 use crate::text::line_fault;
 use crate::{
     Action, ArchiveFormat, Build, Content, Download, EngineRecipe, Kind, Layer, LayerPath, Licence,
-    Marks, Offered, Place, PlayerFile, Processor, Publisher, RECIPE, Recipe, Shared, Text, Words,
+    Marks, Offered, Place, Platform, PlayerFile, Processor, Publisher, RECIPE, Recipe, Shared,
+    Text, Words,
 };
 
 /// The newest format of a recipe this version reads, with every one before it.
@@ -79,7 +80,10 @@ struct Raw {
     build: RawBuild,
     builder: Option<String>,
     processors: Vec<Processor>,
+    #[serde(default)]
+    platform: Platform,
     exec: Vec<String>,
+    companion: Option<RawCompanion>,
     download: Vec<RawDownload>,
     #[serde(default)]
     file: Vec<RawFile>,
@@ -185,6 +189,12 @@ struct RawFile {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct RawCompanion {
+    exec: Vec<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct RawPrepare {
     exec: Vec<String>,
     space: NonZeroU64,
@@ -268,6 +278,17 @@ impl Raw {
             !is_app || (self.marks.is_none() && self.action.is_empty()),
             || "marks and actions are for games".into(),
         )?;
+        let is_windows = self.platform == Platform::Windows;
+        need(!is_windows || !is_app, || {
+            "a program for Windows is a game".into()
+        })?;
+        need(
+            !is_windows || self.processors == [Processor::X86_64],
+            || "a program for Windows is for x86_64 alone".into(),
+        )?;
+        need(is_windows || self.companion.is_none(), || {
+            "a companion goes with a program for Windows".into()
+        })?;
         let downloads = downloads(self.download, &self.processors)?;
         let files = numbered("file", self.file, RawFile::check)?;
         need(files.len() <= PARTS_LIMIT, || {
@@ -289,6 +310,10 @@ impl Raw {
             drives: self.drives,
         };
         let exec = scope.exec("exec", self.exec, true)?;
+        let companion = self
+            .companion
+            .map(|companion| scope.exec("companion.exec", companion.exec, true))
+            .transpose()?;
         let (prepare, preparation_space) = match self.prepare {
             Some(RawPrepare { exec, space }) => (
                 Some(scope.exec("prepare.exec", exec, false)?),
@@ -332,6 +357,7 @@ impl Raw {
             sources: https("sources", self.sources)?,
             build: build(self.build, self.builder)?,
             processors: self.processors,
+            platform: self.platform,
             downloads,
             files,
             preparation_space,
@@ -340,6 +366,7 @@ impl Raw {
             shared,
             local,
             exec,
+            companion,
             prepare,
             environment,
             words: words(self.settings, is_app)?,
@@ -894,12 +921,24 @@ fn is_reserved(name: &str, has_app_image: bool) -> bool {
         "MEMORY_PRESSURE_WRITE",
         "NOTIFY_SOCKET",
         "PIDFILE",
+        "PROTON_ENABLE_WAYLAND",
+        "PROTON_USE_WINED3D",
         "RUNTIME_DIRECTORY",
         "SDL_JOYSTICK_DISABLE_UDEV",
         "STATE_DIRECTORY",
+        "UMU_ID",
         "WAYLAND_DISPLAY",
+        "WINEDEBUG",
+        "WINEPREFIX",
     ];
-    const PREFIXES: &[&str] = &["BATHYNOMOS_", "LISTEN_", "SYSTEMD_", "WATCHDOG_", "XDG_"];
+    const PREFIXES: &[&str] = &[
+        "BATHYNOMOS_",
+        "LISTEN_",
+        "STEAM_COMPAT_",
+        "SYSTEMD_",
+        "WATCHDOG_",
+        "XDG_",
+    ];
     NAMES.contains(&name)
         || PREFIXES.iter().any(|prefix| name.starts_with(prefix))
         || (has_app_image && name == "APPDIR")

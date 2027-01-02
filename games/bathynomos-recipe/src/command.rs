@@ -175,8 +175,10 @@ pub struct Command {
 impl Recipe {
     /// Whether the program receives the name of the player's profile.
     pub fn receives_player_name(&self) -> bool {
-        let templates = self.exec.iter().chain(self.environment.values());
+        let companion = self.companion.iter().flatten();
+        let templates = self.exec.iter().chain(companion);
         templates
+            .chain(self.environment.values())
             .flat_map(Template::parts)
             .any(|part| *part == Part::Setting(Setting::Player))
     }
@@ -189,6 +191,16 @@ impl Recipe {
         settings: &SettingValues,
     ) -> Command {
         self.command(&self.exec, files, Some(settings))
+    }
+
+    /// What runs beside the program, from before its start until after its end, for a recipe with
+    /// a companion.
+    pub fn companion(
+        &self,
+        files: &BTreeMap<String, Option<String>>,
+        settings: &SettingValues,
+    ) -> Option<Command> {
+        Some(self.command(self.companion.as_ref()?, files, Some(settings)))
     }
 
     /// What prepares the player's files, for a recipe with a preparation. It is the same for

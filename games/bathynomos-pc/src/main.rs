@@ -7,6 +7,7 @@
 //! and the controllers are the game's own.
 
 mod app;
+mod companion;
 mod compositor;
 mod crash;
 mod display;
@@ -17,16 +18,15 @@ mod layers;
 mod progress;
 mod proton;
 mod registry;
+mod title;
 
-use std::fs::File;
-use std::io::Read as _;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::ExitCode;
 
-use anyhow::{Context as _, ensure};
 use bathynomos_engine::levels::GpuPower;
 use bathynomos_engine::unit::init_logging;
 use bathynomos_program::{Exit, StatusContext as _, exit_code};
+use bathynomos_recipe_run::Settings;
 use clap::{ArgAction, Args, Parser, Subcommand, ValueEnum};
 
 use crate::installation::InstallerKind;
@@ -82,9 +82,8 @@ pub struct Run {
     #[arg(long, action = ArgAction::Set, default_value_t = false, value_name = "BOOL")]
     installed: bool,
 
-    /// Let the game make controllers vibrate.
-    #[arg(long, action = ArgAction::Set, default_value_t = true, value_name = "BOOL")]
-    vibration: bool,
+    #[command(flatten)]
+    settings: Settings,
 
     /// What the GPU and its driver call themselves, or `unknown`.
     #[arg(long)]
@@ -102,7 +101,8 @@ pub struct Run {
     #[arg(long, value_enum)]
     vulkan: Vulkan,
 
-    /// The Windows program to start, or a shortcut to one, in the directory of the game's files.
+    /// The Windows program to start, or a shortcut to one, in the directory of the game's files;
+    /// or the recipe that installed them there.
     content: PathBuf,
 }
 
@@ -134,44 +134,8 @@ pub struct Install {
 fn main() -> ExitCode {
     init_logging();
     exit_code(match Cli::parse().command {
-        Command::Run(run) => check_program(&run)
-            .status(Exit::CONTENT)
-            .and_then(|()| app::run(&run))
-            .map(Exit::status),
+        Command::Run(run) => app::run(&run).map(Exit::status),
         Command::Install(install) => installation::run(&install),
         Command::ReportCrash { .. } => crash::report().status(Exit::FAILURE).map(|()| 0),
     })
-}
-
-/// The header of a DOS program, which every Windows one starts with.
-const PROGRAM: &[u8] = b"MZ";
-
-/// The size and the class that start every shortcut of Windows.
-const SHORTCUT: &[u8] = &[
-    0x4c, 0, 0, 0, 0x01, 0x14, 0x02, 0, 0, 0, 0, 0, 0xc0, 0, 0, 0, 0, 0, 0, 0x46,
-];
-
-/// What is started is a Windows program, or a shortcut to one.
-fn check_program(run: &Run) -> anyhow::Result<()> {
-    ensure!(
-        run.content.starts_with(&run.content_dir),
-        "{} is not in {}",
-        run.content.display(),
-        run.content_dir.display()
-    );
-    let read = |path: &Path| {
-        let mut start = Vec::new();
-        File::open(path)?
-            .take(SHORTCUT.len() as u64)
-            .read_to_end(&mut start)?;
-        std::io::Result::Ok(start)
-    };
-    let start =
-        read(&run.content).with_context(|| format!("cannot read {}", run.content.display()))?;
-    ensure!(
-        start.starts_with(PROGRAM) || start == SHORTCUT,
-        "{} is neither a Windows program nor a shortcut",
-        run.content.display()
-    );
-    Ok(())
 }

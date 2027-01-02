@@ -1,13 +1,14 @@
 //! Windows games, run by the engine of the image: `tests/windows/` says what the test game
 //! writes.
 
-use std::fs;
+use std::fs::{self, Permissions};
+use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use bathynomos_games::{
-    Engine, Engines, Exit, Game, GameId, GameState, Launch, PausedSave, PictureSettings, SystemId,
-    Termination,
+    Engine, Engines, Exit, Game, GameId, GameState, Launch, PausedSave, PictureSettings,
+    ProgramSettings, SystemId, Termination,
 };
 
 use super::{Outcome, Run, WindowsPrograms, fail, program_settings, within};
@@ -121,6 +122,49 @@ impl Run {
         .await;
         self.record("windows-menus", menus);
         self.clean_up();
+
+        let accompanied = self.accompanied(engine, &programs.game).await;
+        self.record("windows-recipe", accompanied);
+        self.clean_up();
+    }
+
+    /// A recipe's game plays beside its companion, which writes what it keeps once the game has
+    /// ended.
+    async fn accompanied(&self, engine: &Engine, program: &Path) -> Outcome {
+        let content_dir = self.root.join("windows-recipe");
+        let save_dir = self.root.join("windows-recipe-save");
+        let recipe = content_dir.join("recipe.toml");
+        let programs = content_dir.join("content/program");
+        let install = || -> std::io::Result<()> {
+            for directory in [&programs.join("game"), &content_dir.join("content/home")] {
+                fs::create_dir_all(directory)?;
+            }
+            fs::create_dir(&save_dir)?;
+            fs::write(&recipe, include_str!("windows/recipe.toml"))?;
+            fs::copy(program, programs.join("game/game.exe"))?;
+            let companion = programs.join("companion");
+            fs::write(&companion, include_str!("windows/companion.sh"))?;
+            fs::set_permissions(companion, Permissions::from_mode(0o755))
+        };
+        install().map_err(fail)?;
+        let settings = program_settings();
+        let launch = self.launch(engine, &recipe, &content_dir, &save_dir, &settings)?;
+        let start = self.games.start(launch, std::future::pending());
+        let game = within(START_LIMIT, start).await?.map_err(fail)?;
+        let played = bathynomos_test_save::windows_data(&save_dir, "played");
+        wait_for(&save_dir.join("program/game/picture")).await?;
+        wait_for(&played).await?;
+        self.freeze_and_resume(&game, &played, PausedSave::Written)
+            .await?;
+        let kept = save_dir.join("home/kept");
+        if kept.exists() {
+            return Err("the companion was told to end before the game".to_owned());
+        }
+        self.stop_saved(&game).await?;
+        match fs::read_to_string(kept).map_err(fail)?.as_str() {
+            "kept\n" => Ok(()),
+            other => Err(format!("the companion kept {other:?}")),
+        }
     }
 
     /// Starts a copy of `program` called `name`, alone in its directory.
@@ -139,28 +183,47 @@ impl Run {
         }
         let content = files.content_dir.join(name);
         fs::copy(program, &content).map_err(fail)?;
-        let launch = Launch {
+        let settings = program_settings();
+        let launch = self.launch(
+            engine,
+            &content,
+            &files.content_dir,
+            &files.save_dir,
+            &settings,
+        )?;
+        let start = self.games.start(launch, std::future::pending());
+        let game = within(START_LIMIT, start).await?.map_err(fail)?;
+        Ok((game, files))
+    }
+
+    /// What starts `content` on `engine`.
+    fn launch<'a>(
+        &self,
+        engine: &'a Engine,
+        content: &'a Path,
+        content_dir: &'a Path,
+        save_dir: &'a Path,
+        program: &'a ProgramSettings,
+    ) -> Result<Launch<'a>, String> {
+        Ok(Launch {
             engine,
             system: SystemId::Pc,
-            game: GameId::of_file(&content).map_err(fail)?,
+            game: GameId::of_file(content).map_err(fail)?,
             profile: self.profile,
-            content: &content,
-            content_dir: Some(&files.content_dir),
+            content,
+            content_dir: Some(content_dir),
             installed: false,
-            save_dir: &files.save_dir,
+            save_dir,
             picture: PictureSettings::default(),
             vibration: true,
             gpu: None,
             gpu_power: None,
             vulkan: None,
-            program: &program_settings(),
+            program,
             achievements: None,
             network: false,
             app: None,
-        };
-        let start = self.games.start(launch, std::future::pending());
-        let game = within(START_LIMIT, start).await?.map_err(fail)?;
-        Ok((game, files))
+        })
     }
 
     /// The freeze is the pause of a program: it plays no further, then goes on. It writes to

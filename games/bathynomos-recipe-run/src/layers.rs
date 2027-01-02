@@ -33,7 +33,16 @@ pub const SETUP: &str = "setup";
 const GIVEN: &str = "files/given";
 
 /// Where the program sees its cache.
-pub const CACHE: &str = "/run/bathynomos/cache";
+pub(crate) const CACHE: &str = "/run/bathynomos/cache";
+
+/// The part of the engine's `cache` that is for this program and this player alone.
+pub fn own_cache(cache: &Path) -> anyhow::Result<PathBuf> {
+    let variable = |name| std::env::var(name).with_context(|| format!("{name} is not set"));
+    Ok(cache
+        .join("programs")
+        .join(variable("BATHYNOMOS_GAME")?)
+        .join(variable("BATHYNOMOS_PROFILE")?))
+}
 
 /// What an installation left in its directory.
 #[derive(Debug)]

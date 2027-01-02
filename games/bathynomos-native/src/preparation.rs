@@ -6,7 +6,7 @@
 
 use std::collections::VecDeque;
 use std::fs;
-use std::io::{BufRead as _, BufReader, PipeReader, Read as _};
+use std::io::PipeReader;
 use std::process::{ExitStatus, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -17,26 +17,26 @@ use bathynomos_program::child::signal_all;
 use bathynomos_program::layers::{Mounts, Saves, remove_tree};
 use bathynomos_program::{Exit, Failure, StatusContext as _, namespace};
 use bathynomos_recipe::Command;
+use bathynomos_recipe_run::{
+    Installed, PLAYER_LAYERS, SETUP, each_line, process, read_recipe, spawn,
+};
 use rustix::io::Errno;
 use rustix::process::{Signal, WaitOptions, waitpid};
 
-use crate::layers::{Installed, PLAYER_LAYERS, SETUP};
-use crate::{Prepare, program};
+use crate::Prepare;
 
 /// The program ended with another status than 0, or by a signal.
 const REFUSED: u8 = 3;
 
-/// Of its output, what is kept for the player: the last lines, and the bytes of
-/// one.
+/// The last lines of its output, kept for the player.
 const LINES_KEPT: usize = 20;
-const LINE_LIMIT: u64 = 400;
 
 /// The file in `setup/` that has these lines after a refusal.
 const OUTPUT: &str = "output";
 
 pub fn run(prepare: &Prepare) -> Result<u8, Failure> {
     namespace::enter().status(Exit::FAILURE)?;
-    let recipe = program::read_recipe(&prepare.recipe).status(Exit::CONTENT)?;
+    let recipe = read_recipe(&prepare.recipe).status(Exit::CONTENT)?;
     let installed = Installed::open(&prepare.content_dir, &["files"]).status(Exit::CONTENT)?;
     let command = recipe
         .preparation(installed.given())
@@ -75,16 +75,16 @@ pub fn run(prepare: &Prepare) -> Result<u8, Failure> {
 /// status and the last lines of its output.
 fn follow(command: &Command) -> Result<(ExitStatus, Vec<String>), Failure> {
     let (reader, writer) = std::io::pipe().status(Exit::FAILURE)?;
-    let mut process = program::process(command)
+    let mut program = process(command)
         .context("the preparation starts nothing")
         .status(Exit::CONTENT)?;
-    process
+    program
         .stdin(Stdio::null())
         .stdout(writer.try_clone().status(Exit::FAILURE)?)
         .stderr(writer);
-    let mut first = program::spawn(&mut process)?;
+    let mut first = spawn(&mut program)?;
     // It holds the end of the pipe that the program writes to.
-    drop(process);
+    drop(program);
     let output = thread::spawn(|| {
         let mut progress = Progress::default();
         last_lines(reader, |thousandths| progress.tell(thousandths))
@@ -121,34 +121,19 @@ impl Progress {
 /// Reads `output` to its end, and calls `progress` with how far the program
 /// says it is, in thousandths.
 fn last_lines(output: PipeReader, mut progress: impl FnMut(u32)) -> Vec<String> {
-    let mut output = BufReader::new(output);
     let mut lines = VecDeque::new();
-    let mut line = Vec::new();
-    while let Ok(1..) = output
-        .by_ref()
-        .take(LINE_LIMIT)
-        .read_until(b'\n', &mut line)
-    {
-        let text = shown(&String::from_utf8_lossy(&line));
-        line.clear();
-        if let Some(thousandths) = thousandths(&text) {
+    each_line(output, |line| {
+        if let Some(thousandths) = thousandths(&line) {
             progress(thousandths);
-        } else if !text.is_empty() {
-            tracing::info!("{text}");
-            lines.push_back(text);
-            if lines.len() > LINES_KEPT {
-                lines.pop_front();
-            }
+            return;
         }
-    }
+        tracing::info!("{line}");
+        lines.push_back(line);
+        if lines.len() > LINES_KEPT {
+            lines.pop_front();
+        }
+    });
     lines.into()
-}
-
-/// What a terminal would leave of a line.
-fn shown(line: &str) -> String {
-    let line = line.trim_end();
-    let last = line.rsplit('\r').next().unwrap_or(line);
-    last.chars().filter(|c| !c.is_control()).collect()
 }
 
 /// How far a line `progress <0 to 1>` says the program is.

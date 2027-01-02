@@ -478,6 +478,14 @@ cache or the unit's runtime directory: `bathynomos-native` covers them in the
 program's view with empty ones. So it cannot take the place of the control
 socket.
 
+When the recipe is for Windows, the shell starts the program as a game of `pc`,
+with the engine of BathynomOS, and the same `{content}` and `{content_dir}`
+([ADR 0114](../docs/adr/0114-windows-games-from-recipes.md)). `bathynomos-pc`
+tells it from a Windows program by the name `recipe.toml`, directly in
+`{content_dir}`. It stacks the same directories for the game and its companion,
+beside the Windows environment, and keeps for the player the layers `home`,
+`program` and `environment`. It hides what it hides from any Windows game.
+
 ## Games of a computer
 
 The `{content}` of a game of `remote` names it on a paired computer

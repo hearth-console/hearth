@@ -15,6 +15,28 @@ use zbus::proxy::CacheProperties;
 
 const TIMEOUT: Duration = Duration::from_secs(20);
 
+/// The command that gives the engine `program` what systemd does and it may not do
+/// without: a `/run` of its own, and to be the first process of its unit. `mount`
+/// needs the privileges of the namespace, which the engine then gives up with its
+/// own.
+pub fn sandboxed(program: &str) -> Command {
+    let mut command = Command::new("unshare");
+    command.args([
+        "--user",
+        "--map-current-user",
+        "--keep-caps",
+        "--mount",
+        "--pid",
+        "--fork",
+        "--kill-child",
+        "sh",
+        "-c",
+        r#"mount -t tmpfs tmpfs /run && exec "$0" "$@""#,
+        program,
+    ]);
+    command
+}
+
 #[proxy(
     interface = "org.bathynomos.Game1",
     default_service = "org.bathynomos.Game1",

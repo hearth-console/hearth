@@ -52,6 +52,7 @@ pub struct Recipe {
     pub build: Build,
     /// Those that its programs are for, each once.
     pub processors: Vec<Processor>,
+    pub platform: Platform,
     pub downloads: Vec<Download>,
     /// What the player supplies.
     pub files: Vec<PlayerFile>,
@@ -64,6 +65,7 @@ pub struct Recipe {
     /// What a program keeps for one console alone, among what it writes.
     pub local: Vec<LayerPath>,
     exec: Vec<Template>,
+    companion: Option<Vec<Template>>,
     prepare: Option<Vec<Template>>,
     environment: BTreeMap<String, Template>,
     words: BTreeMap<Setting, Words>,
@@ -184,6 +186,15 @@ impl Kind {
             Self::App => "app",
         }
     }
+}
+
+/// The system that the program was built for. What else a recipe runs is for Linux.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Platform {
+    #[default]
+    Linux,
+    Windows,
 }
 
 /// Who built the program, according to the recipe.
