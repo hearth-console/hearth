@@ -268,10 +268,14 @@ impl Adjustment {
         self.play.speed()
     }
 
-    /// The game comes back from a pause, which hides a change: returns the option to change
-    /// if its next start would be at a lighter level.
-    pub fn resumed(&mut self) -> Option<OptionOverride> {
+    /// The game goes on after it was stopped.
+    pub fn resumed(&mut self) {
         self.meter.resumed();
+    }
+
+    /// A pause hides a change: returns the option to change if the next start of the game would
+    /// be at a lighter level.
+    pub fn lighten_in_pause(&mut self) -> Option<OptionOverride> {
         self.play.is_late().then(|| self.go_down()).flatten()
     }
 
@@ -461,7 +465,8 @@ mod tests {
         let mut options = Vec::new();
         for frame in 0..40 * shown {
             if pause == Some(frame) {
-                options.extend(adjustment.resumed());
+                options.extend(adjustment.lighten_in_pause());
+                adjustment.resumed();
             }
             adjustment.drew(Duration::from_millis(drawn));
             let now = start + Duration::from_secs(1) * frame / shown;
@@ -554,8 +559,8 @@ mod tests {
             let lowered = adjustment.frames(1, 60.0, now);
             assert!(!matches!(lowered, Some(Measured::Lower(_))));
         }
-        assert_eq!(adjustment.resumed(), Some("size=2".parse()?));
-        assert_eq!(adjustment.resumed(), None);
+        assert_eq!(adjustment.lighten_in_pause(), Some("size=2".parse()?));
+        assert_eq!(adjustment.lighten_in_pause(), None);
         Ok(())
     }
 

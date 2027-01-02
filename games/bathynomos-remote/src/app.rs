@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::Context as _;
 use bathynomos_decoder::Gpu;
-use bathynomos_engine::control::{Command as Order, Control, Request, State, Status};
+use bathynomos_engine::control::{Command as Order, Control, LinkState, Request, State, Status};
 use bathynomos_engine::unit::{
     cache_directory, control_socket_path, notify_alive, notify_ready, notify_stopping,
     notify_watchdog,
@@ -360,6 +360,7 @@ impl App {
             discs: DiscStatus::default(),
             speed: None,
             console_busy: self.console_busy,
+            link: LinkState::None,
         }
     }
 
@@ -386,7 +387,7 @@ impl App {
             Order::FillScreen(fill_screen) => self.settings.fill_screen = fill_screen,
             Order::ButtonLabels(labels) => self.hints.button_labels = labels,
             Order::ConfirmButton(button) => self.hints.confirm_button = button,
-            Order::Disc(_) => {}
+            Order::Disc(_) | Order::Link(_) => {}
             Order::ConsoleBusy(busy) => self.console_busy = busy,
         }
         if !self.exiting() {
@@ -464,7 +465,7 @@ impl App {
             if closed {
                 request.reply(status);
             } else {
-                request.reply_still_open(status);
+                request.reply_not_done(status);
             }
         }
     }

@@ -1,6 +1,6 @@
 # 0029: Player profiles: saves in a directory per profile, play history in the library database
 
-Status: accepted (2026-12-22), amended by [0041](0041-recipes.md) (data that several games share) and [0046](0046-saves-and-profiles-across-consoles.md) (the same player on several consoles), by [0073](0073-what-a-player-engine-may-declare.md) (a directory beside it for each player engine), [0087](0087-a-theme-for-each-profile.md) (a theme for each profile) and [0105](0105-who-plays-as-the-console-starts.md) (when the console asks who plays)
+Status: accepted (2026-12-22), amended by [0041](0041-recipes.md) (data that several games share) and [0046](0046-saves-and-profiles-across-consoles.md) (the same player on several consoles), by [0073](0073-what-a-player-engine-may-declare.md) (a directory beside it for each player engine), [0087](0087-a-theme-for-each-profile.md) (a theme for each profile) and [0105](0105-who-plays-as-the-console-starts.md) (when the console asks who plays). Amended by [0088](0088-play-together.md): two profiles can play at once, each with a game, once two games run on one console.
 
 ## Context
 Several people share a console. Each expects their own saves, and a home that shows what they play. On the Switch a console holds up to eight users, most games keep one save per user, and starting a game asks who plays ([Nintendo Support](https://www.nintendo.com/sg/support/switch/user/index.html)).

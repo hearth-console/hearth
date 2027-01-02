@@ -1,12 +1,13 @@
 //! What only the Game Boy has: cartridges with a clock, which runs on while the
 //! console is off, and a boot ROM that shows a logo.
 
+use std::collections::VecDeque;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context as _, ensure};
 
 use crate::games::{self, GameBoy, GameBoyBoard};
-use crate::libretro::Memory;
+use crate::libretro::{Memory, Packet};
 use crate::machine::Machine;
 use crate::{SAMEBOY, SAMEBOY_COLOR, SERIAL};
 
@@ -245,4 +246,175 @@ fn repeat(program: &[u8], board: GameBoyBoard) -> Vec<u8> {
     ]
     .concat();
     games::game_boy_rom(&program, GameBoy::Original, board)
+}
+
+/// What the battery RAM holds where a linked game has written nothing.
+const UNTOUCHED: u8 = 0xEE;
+
+/// What a console reads when nothing is at the other end of its cable.
+const NOTHING: u8 = 0xFF;
+
+/// A game that exchanges a byte with another console again and again, counts on from `first` in
+/// those it sends, and writes those it receives one after the other in its battery RAM. The one
+/// that gives the `clock` rests `rest` turns of a loop after each, for the other to be ready.
+fn exchanging_rom(clock: bool, first: u8, rest: u16) -> Vec<u8> {
+    let control = if clock { 0x81 } else { 0x80 };
+    let [rest_lo, rest_hi] = rest.to_le_bytes();
+    #[rustfmt::skip]
+    let program = [
+        &[0xF3][..],                 // 150 di
+        &[0x3E, 0x0A],               // 151 ld a, $0a
+        &[0xEA, 0x00, 0x00],         // 153 ld [$0000], a  ; the battery RAM on
+        &[0x21, 0x00, 0xA0],         // 156 ld hl, $a000
+        &[0x06, first],              // 159 ld b, first
+        &[0x78],                     // 15b next: ld a, b
+        &[0xE0, 0x01],               // 15c ldh [$ff01], a
+        &[0x3E, control],            // 15e ld a, control
+        &[0xE0, 0x02],               // 160 ldh [$ff02], a ; ready, or sends
+        &[0xF0, 0x02],               // 162 wait: ldh a, [$ff02]
+        &[0x07],                     // 164 rlca
+        &[0x38, 0xFB],               // 165 jr c, wait
+        &[0xF0, 0x01],               // 167 ldh a, [$ff01]
+        &[0x22],                     // 169 ld [hl+], a
+        &[0x04],                     // 16a inc b
+        &[0x11, rest_lo, rest_hi],   // 16b ld de, rest
+        &[0x1B],                     // 16e hold: dec de
+        &[0x7A],                     // 16f ld a, d
+        &[0xB3],                     // 170 or e
+        &[0x20, 0xFB],               // 171 jr nz, hold
+        &[0x18, 0xE6],               // 173 jr next
+    ]
+    .concat();
+    games::game_boy_rom(&program, GameBoy::Original, GameBoyBoard::Mbc5)
+}
+
+/// Two consoles and the cable between them, whose packets take `delay` frames.
+struct Linked {
+    consoles: [Machine; 2],
+    delay: usize,
+    /// What is under way to each console, with the frame at which it arrives.
+    under_way: [VecDeque<(usize, Vec<u8>)>; 2],
+    frames: usize,
+}
+
+impl Linked {
+    /// The console 0 gives the clock.
+    fn start(delay: usize) -> anyhow::Result<Linked> {
+        let console = |number, rom| -> anyhow::Result<Machine> {
+            let mut console = Machine::load_linked(SAMEBOY.name, "game.gb", rom, number)?;
+            console
+                .core
+                .memory_mut(Memory::SaveRam)
+                .context("the game has no battery RAM")?
+                .fill(UNTOUCHED);
+            Ok(console)
+        };
+        Ok(Linked {
+            consoles: [
+                console(0, exchanging_rom(true, 0x00, 0x0400))?,
+                console(1, exchanging_rom(false, 0x80, 0x0001))?,
+            ],
+            delay,
+            under_way: Default::default(),
+            frames: 0,
+        })
+    }
+
+    /// Carries what the consoles sent and what has arrived, until nothing more does.
+    fn carry(&mut self) -> anyhow::Result<()> {
+        loop {
+            for (from, to) in [(0, 1), (1, 0)] {
+                let arrival = self.frames + self.delay;
+                let sent = self.consoles[from].player.sent.drain(..);
+                self.under_way[to].extend(sent.map(|data| (arrival, data)));
+            }
+            let mut arrived = false;
+            for (from, to) in [(0, 1), (1, 0)] {
+                let (console, under_way) = (&mut self.consoles[to], &mut self.under_way[to]);
+                while let Some((_, data)) =
+                    under_way.pop_front_if(|(arrival, _)| *arrival <= self.frames)
+                {
+                    console.player.received.push_back(Packet { from, data });
+                    arrived = true;
+                }
+                console.core.receive_packets(&mut console.player)?;
+            }
+            if !arrived {
+                return Ok(());
+            }
+        }
+    }
+
+    fn run(&mut self, frames: usize) -> anyhow::Result<()> {
+        for _ in 0..frames {
+            for console in &mut self.consoles {
+                console.run(1)?;
+            }
+            self.carry()?;
+            self.frames += 1;
+        }
+        Ok(())
+    }
+
+    /// The bytes that the game of each console received.
+    fn received(&self) -> anyhow::Result<[Vec<u8>; 2]> {
+        let received = |console: &Machine| {
+            let ram = console.core.memory(Memory::SaveRam)?;
+            let len = ram.iter().rposition(|&byte| byte != UNTOUCHED)? + 1;
+            Some(ram[..len].to_vec())
+        };
+        let [clock, other] = &self.consoles;
+        Ok([
+            received(clock).context("the console with the clock received nothing")?,
+            received(other).context("the other console received nothing")?,
+        ])
+    }
+}
+
+/// Checks that `received` is the bytes of a console that counts on from `first`, at least `least`.
+fn check_count(received: &[u8], first: u8, least: usize) -> anyhow::Result<()> {
+    ensure!(received.len() >= least, "{} bytes only", received.len());
+    for (index, &byte) in received.iter().enumerate() {
+        ensure!(
+            byte == first.wrapping_add(index as u8),
+            "byte {index} is {byte:#04x}: {received:02x?}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn two_linked_consoles_lose_no_byte_whatever_the_delay() -> anyhow::Result<()> {
+    let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    for (delay, least) in [(0, 300), (1, 50), (3, 20)] {
+        let mut linked = Linked::start(delay)?;
+        linked.run(START_FRAMES + 240)?;
+        let [clock, other] = linked.received()?;
+        check_count(&clock, 0x80, least).with_context(|| format!("a delay of {delay}"))?;
+        check_count(&other, 0x00, least).with_context(|| format!("a delay of {delay}"))?;
+    }
+    Ok(())
+}
+
+#[test]
+fn a_console_goes_on_alone_when_the_cable_is_pulled_out() -> anyhow::Result<()> {
+    let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    // With a delay, the console with the clock waits for an answer most of the time.
+    let mut linked = Linked::start(3)?;
+    linked.run(START_FRAMES + 120)?;
+    let before = linked.received()?[0].len();
+    for console in &mut linked.consoles {
+        console.core.unlink(&mut console.player);
+    }
+    linked.under_way = Default::default();
+    linked.run(60)?;
+    let [clock, _] = linked.received()?;
+    let (exchanged, alone) = clock.split_at(before);
+    check_count(exchanged, 0x80, 10)?;
+    ensure!(alone.len() > 30, "the game stopped with the link");
+    ensure!(
+        alone[1..].iter().all(|&byte| byte == NOTHING),
+        "{alone:02x?}"
+    );
+    Ok(())
 }

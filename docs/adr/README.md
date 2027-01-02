@@ -11,7 +11,7 @@ Each record is short: context, decision, alternatives rejected, consequences, wh
 | [0008](0008-no-in-house-privileged-code.md) | No in-house privileged code | accepted, amended by 0015, 0028, 0045 and 0047 |
 | [0009](0009-inputplumber-and-standard-hardware-knowledge.md) | InputPlumber owns controllers; hardware knowledge in standard places | accepted, amended by 0011 |
 | [0010](0010-ui-toolkit-by-prototype.md) | UI toolkit decided by prototype: Qt Quick | accepted, amended by 0016 |
-| [0011](0011-input-focus-in-the-compositor.md) | Input focus policy lives in the compositor | accepted, amended, also by 0038 and 0041, extended by 0023, 0035 and 0058 |
+| [0011](0011-input-focus-in-the-compositor.md) | Input focus policy lives in the compositor | accepted, amended, also by 0038, 0041 and 0088, extended by 0023, 0035 and 0058 |
 | [0012](0012-shell-protocol-input-and-outputs.md) | Controller labels, primary output, idleness and HOME keys in the shell protocol | accepted, amended, also by 0026, extended by 0038, 0041, 0044 and 0058 |
 | [0013](0013-game-saves.md) | Game saves: one atomic container per game, committed shortly after each change | accepted, amended, also by 0029 |
 | [0014](0014-no-splash-before-the-compositor.md) | Nothing draws between the firmware and the compositor | accepted, with an exception in 0061, amended by 0080 |
@@ -22,14 +22,14 @@ Each record is short: context, decision, alternatives rejected, consequences, wh
 | [0019](0019-usr-image-and-state-partition.md) | The image carries /usr; state lives on a root partition created at first boot | accepted, amended, also by 0027 |
 | [0020](0020-offline-first-and-player-engines.md) | Offline first, online as a bonus; player engines in developer mode | accepted, amended by 0041, 0047, 0051, 0053, 0056, 0070, 0073 and 0083 |
 | [0021](0021-game-visuals.md) | Game visuals: the package's cover, then an image beside the game, then a plain tile | accepted |
-| [0022](0022-libretro-cores.md) | One libretro core per system, built by BathynomOS from pinned sources | accepted, amended, also by 0039 and 0048 |
+| [0022](0022-libretro-cores.md) | One libretro core per system, built by BathynomOS from pinned sources | accepted, amended, also by 0039, 0048 and 0088 |
 | [0023](0023-controllers-in-the-shell-protocol.md) | Controllers, player order and raw input in the shell protocol | accepted, amended by 0047, extended by 0058 |
 | [0024](0024-original-screen.md) | "Original screen": the game host renders the screen each system was made for | accepted, amended |
 | [0025](0025-navigation-graph-tooling.md) | Navigation graph tooling: Python for the generator and the static checker | accepted |
 | [0026](0026-display-switching-without-dialogs.md) | Display switching without dialogs | accepted, amended by 0047 |
 | [0027](0027-verified-system-in-two-slots.md) | The system is a verified image in one of two fixed slots | accepted |
 | [0028](0028-updates-and-installation-by-systemd.md) | systemd-sysupdate and systemd-repart write the disk, the shell drives them | accepted, extended by 0049, 0060 and 0061, amended by 0057, completed by 0100 |
-| [0029](0029-player-profiles.md) | Player profiles: saves in a directory per profile, play history in the library database | accepted, amended by 0041, 0046, 0073 and 0087 |
+| [0029](0029-player-profiles.md) | Player profiles: saves in a directory per profile, play history in the library database | accepted, amended by 0041, 0046, 0073, 0087 and 0088 |
 | [0030](0030-interface-translations.md) | Interface translations with Qt Linguist, following the system locale | accepted |
 | [0031](0031-games-of-several-files.md) | Games of several files: a directory per game, one id over its data, copies that resume | accepted, amended by 0041, 0051, 0054 and 0055 |
 | [0032](0032-windows-games-through-proton.md) | Windows games run in Proton, drawn straight on the compositor | accepted, amended by 0048 and 0056 |
@@ -81,6 +81,7 @@ Each record is short: context, decision, alternatives rejected, consequences, wh
 | [0083](0083-the-network-of-a-program.md) | The network of a program is its own, joined to the console's by pasta | accepted, amended |
 | [0085](0085-the-home-service.md) | The home service: one static program that keeps saves and games as files | accepted, amended by 0106 |
 | [0087](0087-a-theme-for-each-profile.md) | A theme for each profile: light, or a picture behind Home | accepted |
+| [0088](0088-play-together.md) | Play together: two games linked through a socket that the shell gives | accepted, built in part |
 | [0090](0090-achievements.md) | Achievements: a record of BathynomOS's own, filled by RetroAchievements in its casual mode | accepted |
 | [0091](0091-the-preparation-tool.md) | The preparation tool: packages made on a computer, with the console's own readers | accepted, amended by 0106; sending waits for 0070 |
 | [0093](0093-the-protocol-between-devices.md) | The devices of a home speak QUIC with raw keys, and meet by six digits | accepted |

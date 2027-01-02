@@ -1,0 +1,260 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: BathynomOS contributors <noreply@anthropic.com>
+Date: Sat, 2 Jan 2027 08:40:35 +0000
+Subject: [PATCH] Libretro: link two consoles over the packet interface
+
+Two Game Boys each in a frontend of their own exchange what the serial port
+sends. The console that gives the clock waits for the byte of the other, as
+the transfer allows, without holding the frontend: its frame goes on when the
+answer comes. The one that receives a byte before its game is ready runs for
+the time that the other did, so the distance between them is not seen as a
+cable pulled out. Infrared is not carried.
+---
+ libretro/libretro.c | 203 +++++++++++++++++++++++++++++++++++++++++++-
+ 1 file changed, 202 insertions(+), 1 deletion(-)
+
+diff --git a/libretro/libretro.c b/libretro/libretro.c
+index 8aa53767..fb147b71 100644
+--- a/libretro/libretro.c
++++ b/libretro/libretro.c
+@@ -366,6 +366,195 @@ static bool serial_end2(GB_gameboy_t *gb)
+     return ret;
+ }
+ 
++/* A link cable to the console of another frontend, over the packet interface. The console that gives
++   the clock sends each byte as its transfer starts, and stops there until the other one answers with
++   its own. Neither blocks: retro_run returns without a new frame if the answer has not come, and the
++   frame goes on as soon as it does, between two calls of retro_run too. */
++
++enum {
++    CABLE_BYTE,   /* The byte, then the time since the one before, in 32 bits from the lowest. */
++    CABLE_ANSWER, /* The byte. */
++};
++
++/* In the unit of GB_run, half a cycle of the Game Boy. */
++#define CABLE_MAX_PATIENCE (LCDC_PERIOD * 2 * 4) /* Four frames */
++#define CABLE_POLL_PERIOD 1024
++
++static struct {
++    retro_netpacket_send_t send;
++    retro_netpacket_poll_receive_t poll_receive;
++    uint16_t peer;
++    bool plugged;
++    /* Time since the last byte, and since packets were last looked for. */
++    uint32_t since_byte;
++    uint32_t since_poll;
++    /* This console gives the clock, and has no answer yet. */
++    bool waiting;
++    /* What is left of the answer, from the highest bit. */
++    uint8_t answer;
++    /* The other console gives the clock, and waits for this one. */
++    bool asked;
++    uint8_t received;
++    /* Time left for the game to get ready for the byte received. */
++    uint32_t patience;
++} cable;
++
++/* The frames that the frontend asked for and that are not over: -1 when the next one already is. */
++static signed frames_due = 0;
++static bool running_linked = false;
++static bool linked_frame_ready = false;
++static uint32_t linked_frame[MAX_VIDEO_PIXELS];
++
++static void cable_bit_start(GB_gameboy_t *gb, bool bit)
++{
++    if (gb->serial_count) return;
++
++    uint32_t time = cable.since_byte;
++    uint8_t packet[] = {CABLE_BYTE, gb->io_registers[GB_IO_SB], time, time >> 8, time >> 16, time >> 24};
++    cable.since_byte = 0;
++    cable.waiting = true;
++    cable.send(RETRO_NETPACKET_RELIABLE | RETRO_NETPACKET_FLUSH_HINT, packet, sizeof(packet), cable.peer);
++}
++
++static bool cable_bit_end(GB_gameboy_t *gb)
++{
++    bool bit = cable.answer & 0x80;
++    cable.answer <<= 1;
++    return bit;
++}
++
++/* The time of the two consoles only meets at each byte. A game that is not ready for one gets the time
++   that the other console ran since the one before, as it would have with a real cable. */
++static void cable_answer(void)
++{
++    if (!cable.asked) return;
++
++    GB_gameboy_t *gb = &gameboy[0];
++    uint8_t control = gb->io_registers[GB_IO_SC];
++    uint8_t packet[] = {CABLE_ANSWER, 0};
++    if ((control & 0x81) == 0x81) {
++        packet[1] = 0xFF;
++    }
++    else if (control & 0x80) {
++        packet[1] = gb->io_registers[GB_IO_SB];
++        for (unsigned bit = 0x80; bit; bit >>= 1) {
++            GB_serial_set_data_bit(gb, cable.received & bit);
++        }
++    }
++    else if (cable.patience) {
++        return;
++    }
++    cable.asked = false;
++    cable.since_byte = 0;
++    cable.send(RETRO_NETPACKET_RELIABLE | RETRO_NETPACKET_FLUSH_HINT, packet, sizeof(packet), cable.peer);
++}
++
++/* Runs the console for the frames due, and up to one more for a byte that its game is not ready for. */
++static void run_linked(void)
++{
++    running_linked = true;
++    while (!cable.waiting && (frames_due > 0 || (frames_due == 0 && cable.asked))) {
++        unsigned cycles = GB_run(&gameboy[0]);
++        if (gameboy[0].vblank_just_occured) {
++            frames_due--;
++            linked_frame_ready = true;
++            memcpy(linked_frame,
++                   frame_buf,
++                   GB_get_screen_width(&gameboy[0]) * GB_get_screen_height(&gameboy[0]) * sizeof(uint32_t));
++        }
++        if (!cable.plugged) continue;
++
++        cable.since_byte += cycles;
++        cable.patience -= MIN(cable.patience, cycles);
++        cable_answer();
++        cable.since_poll += cycles;
++        if (cable.since_poll >= CABLE_POLL_PERIOD) {
++            cable.since_poll = 0;
++            cable.poll_receive();
++        }
++    }
++    running_linked = false;
++}
++
++static void plug_cable(void)
++{
++    cable.plugged = true;
++    cable.since_byte = cable.since_poll = 0;
++    cable.waiting = cable.asked = false;
++    cable.answer = 0xFF;
++    GB_set_serial_transfer_bit_start_callback(&gameboy[0], cable_bit_start);
++    GB_set_serial_transfer_bit_end_callback(&gameboy[0], cable_bit_end);
++}
++
++/* A transfer under way ends as without a cable. */
++static void unplug_cable(void)
++{
++    cable.plugged = cable.waiting = cable.asked = false;
++    GB_set_serial_transfer_bit_start_callback(&gameboy[0], NULL);
++    GB_set_serial_transfer_bit_end_callback(&gameboy[0], NULL);
++}
++
++static void RETRO_CALLCONV netpacket_start(uint16_t client_id, retro_netpacket_send_t send, retro_netpacket_poll_receive_t poll_receive)
++{
++    cable.send = send;
++    cable.poll_receive = poll_receive;
++    cable.peer = client_id? 0 : 1;
++    if (client_id) {
++        plug_cable();
++    }
++}
++
++static void RETRO_CALLCONV netpacket_stop(void)
++{
++    unplug_cable();
++}
++
++static bool RETRO_CALLCONV netpacket_connected(uint16_t client_id)
++{
++    if (client_id != cable.peer) return false;
++    plug_cable();
++    return true;
++}
++
++static void RETRO_CALLCONV netpacket_disconnected(uint16_t client_id)
++{
++    if (client_id == cable.peer) {
++        unplug_cable();
++    }
++}
++
++static void RETRO_CALLCONV netpacket_receive(const void *data, size_t size, uint16_t client_id)
++{
++    const uint8_t *packet = data;
++    if (!cable.plugged || client_id != cable.peer) return;
++
++    if (size == 6 && packet[0] == CABLE_BYTE) {
++        uint32_t time = packet[2] | packet[3] << 8 | packet[4] << 16 | (uint32_t)packet[5] << 24;
++        cable.asked = true;
++        cable.received = packet[1];
++        /* Two consoles that have exchanged nothing for long are not at the same time. */
++        cable.patience = time > cable.since_byte? MIN(time - cable.since_byte, CABLE_MAX_PATIENCE) : 0;
++        cable_answer();
++    }
++    else if (size == 2 && packet[0] == CABLE_ANSWER && cable.waiting) {
++        cable.answer = packet[1];
++        cable.waiting = false;
++    }
++
++    if (initialized && !running_linked) {
++        run_linked();
++    }
++}
++
++static const struct retro_netpacket_callback netpacket_interface = {
++    .start = netpacket_start,
++    .receive = netpacket_receive,
++    .stop = netpacket_stop,
++    .connected = netpacket_connected,
++    .disconnected = netpacket_disconnected,
++    .protocol_version = "sameboy-serial-1",
++};
++
+ static void infrared_callback1(GB_gameboy_t *gb, bool output)
+ {
+     GB_set_infrared_input(&gameboy[1], output);
+@@ -1529,6 +1718,7 @@ void retro_run(void)
+ 
+     vblank1_occurred = vblank2_occurred = false;
+     signed delta = 0;
++    bool linked = cable.plugged || frames_due;
+     if (emulated_devices == 2) {
+         while (!vblank1_occurred || !vblank2_occurred) {
+             if (delta >= 0) {
+@@ -1539,6 +1729,10 @@ void retro_run(void)
+             }
+         }
+     }
++    else if (linked) {
++        frames_due = MIN(frames_due + 1, 1);
++        run_linked();
++    }
+     else {
+         GB_run_frame(&gameboy[0]);
+     }
+@@ -1565,7 +1759,12 @@ void retro_run(void)
+         }
+     }
+     else {
+-        video_cb(frame_buf,
++        const uint32_t *frame = frame_buf;
++        if (linked) {
++            frame = linked_frame_ready? linked_frame : NULL;
++            linked_frame_ready = false;
++        }
++        video_cb(frame,
+                  GB_get_screen_width(&gameboy[0]),
+                  GB_get_screen_height(&gameboy[0]),
+                  GB_get_screen_width(&gameboy[0]) * sizeof(uint32_t));
+@@ -1670,6 +1869,8 @@ bool retro_load_game(const struct retro_game_info *info)
+     init_battery();
+     skip_boot_logo();
+ 
++    environ_cb(RETRO_ENVIRONMENT_SET_NETPACKET_INTERFACE, (void *)&netpacket_interface);
++
+     retro_set_memory_maps();
+ 
+     return true;
+-- 
+2.43.0
+

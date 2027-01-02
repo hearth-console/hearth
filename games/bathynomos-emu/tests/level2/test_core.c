@@ -54,6 +54,11 @@
  * cannot be read. The core tells which one it starts with, when the lid opens and
  * on which disc it closes.
  *
+ * The core can be linked to another. It tells when a link starts, with the
+ * number of its console, and when it ends; it answers each packet with the
+ * same bytes in the opposite order, before the next frame too. When the content
+ * ends with SEEKER_SUFFIX it sends the number of each frame as well.
+ *
  * At frame SAVE_FRAME the core also writes CORE_FILE in the save directory
  * the frontend gives it, as cores that keep their own files do, and
  * UNLOAD_FILE, with the same bytes, as it unloads the game.
@@ -80,7 +85,9 @@
 #define RETRO_ENVIRONMENT_SET_GEOMETRY 37
 #define RETRO_ENVIRONMENT_GET_DISK_CONTROL_INTERFACE_VERSION 57
 #define RETRO_ENVIRONMENT_SET_DISK_CONTROL_EXT_INTERFACE 58
+#define RETRO_ENVIRONMENT_SET_NETPACKET_INTERFACE 78
 #define RETRO_PIXEL_FORMAT_RGB565 2
+#define RETRO_NETPACKET_RELIABLE 1
 #define RETRO_HW_CONTEXT_OPENGLES3 4
 #define RETRO_HW_FRAME_BUFFER_VALID ((const void *)-1)
 #define RETRO_MEMORY_SAVE_RAM 0
@@ -112,6 +119,9 @@
 #define HANG_FRAME 60
 #define DISCS_SUFFIX "DISCS"
 #define DISCS 3
+#define SEEKER_SUFFIX "SEEKER"
+#define PROTOCOL "bathynomos-test-1"
+#define PACKET_SIZE 256
 #define FPS 60.0
 #define SAMPLE_RATE 32768.0
 #define TONE_HZ 1000.0
@@ -180,6 +190,19 @@ struct retro_disk_control_ext_callback {
     bool (*set_initial_image)(unsigned index, const char *path);
     bool (*get_image_path)(unsigned index, char *path, size_t len);
     bool (*get_image_label)(unsigned index, char *label, size_t len);
+};
+
+typedef void (*retro_netpacket_send_t)(int flags, const void *data, size_t size, uint16_t client);
+typedef void (*retro_netpacket_poll_receive_t)(void);
+
+struct retro_netpacket_callback {
+    void (*start)(uint16_t client, retro_netpacket_send_t send, retro_netpacket_poll_receive_t poll);
+    void (*receive)(const void *data, size_t size, uint16_t client);
+    void (*stop)(void);
+    void (*poll)(void);
+    bool (*connected)(uint16_t client);
+    void (*disconnected)(uint16_t client);
+    const char *protocol_version;
 };
 
 struct retro_hw_render_callback {
@@ -260,6 +283,10 @@ static bool rumble_refused;
 static char core_file[4096];
 static char unload_file[4096];
 
+static bool seeks;
+static uint16_t linked_to;
+static retro_netpacket_send_t send_packet;
+
 static bool uses_gpu;
 static bool draws_too_large;
 static struct retro_hw_render_callback hardware;
@@ -336,6 +363,43 @@ static bool set_first_disc(unsigned index, const char *path)
 {
     fprintf(stderr, "starts with disc %u: %s\n", index + 1, strrchr(path, '/') + 1);
     disc = index;
+    return true;
+}
+
+static void link_start(uint16_t client, retro_netpacket_send_t send,
+                       retro_netpacket_poll_receive_t poll)
+{
+    (void)poll;
+    fprintf(stderr, "linked as %u\n", client);
+    linked_to = client ? 0 : 1;
+    send_packet = send;
+}
+
+static void link_receive(const void *data, size_t size, uint16_t client)
+{
+    uint8_t answer[PACKET_SIZE];
+    if (size > sizeof(answer))
+        return;
+    for (size_t i = 0; i < size; i++)
+        answer[i] = ((const uint8_t *)data)[size - 1 - i];
+    send_packet(RETRO_NETPACKET_RELIABLE, answer, size, client);
+}
+
+static void link_stop(void)
+{
+    fprintf(stderr, "link over\n");
+    send_packet = NULL;
+}
+
+static void link_poll(void)
+{
+    if (seeks)
+        send_packet(RETRO_NETPACKET_RELIABLE, &frames, sizeof(frames), linked_to);
+}
+
+static bool link_connected(uint16_t client)
+{
+    fprintf(stderr, "console %u joined\n", client);
     return true;
 }
 
@@ -470,6 +534,15 @@ void retro_init(void)
         .get_num_images = count_discs,
         .set_initial_image = set_first_disc,
     };
+    struct retro_netpacket_callback link = {
+        .start = link_start,
+        .receive = link_receive,
+        .stop = link_stop,
+        .poll = link_poll,
+        .connected = link_connected,
+        .protocol_version = PROTOCOL,
+    };
+    environment(RETRO_ENVIRONMENT_SET_NETPACKET_INTERFACE, &link);
     unsigned version = 0;
     if (environment(RETRO_ENVIRONMENT_GET_DISK_CONTROL_INTERFACE_VERSION, &version) && version >= 1)
         environment(RETRO_ENVIRONMENT_SET_DISK_CONTROL_EXT_INTERFACE, &drive);
@@ -506,6 +579,7 @@ bool retro_load_game(const struct retro_game_info *game)
     starts_blank = ends_with(game, BLANK_SUFFIX);
     turns_off = ends_with(game, OFF_SUFFIX);
     hangs = ends_with(game, HANG_SUFFIX);
+    seeks = ends_with(game, SEEKER_SUFFIX);
     if (ends_with(game, DISCS_SUFFIX)) {
         discs = DISCS;
         if (disc == DISCS - 1) {

@@ -7,6 +7,7 @@ mod environment;
 mod ffi;
 mod hardware;
 mod language;
+mod packets;
 
 use std::ffi::c_uint;
 
@@ -21,6 +22,7 @@ pub use self::ffi::{
 };
 pub use self::hardware::{HardwareContext, HardwareFrame};
 pub use self::language::Language;
+pub use self::packets::Packet;
 
 /// The sample rate the host plays, in Hz, and asks of the cores that can
 /// choose theirs: SameBoy otherwise gives two million samples a second.
@@ -41,6 +43,13 @@ pub trait Frontend {
     fn set_rumble(&mut self, port: c_uint, effect: RumbleEffect, strength: u16) -> bool;
     /// The game turned its console off. The core is not run again.
     fn powered_off(&mut self);
+    /// Sends `packet` to the linked console of the number `to`, or to them all with 0xFFFF. One that
+    /// is not `reliable` may be lost.
+    fn send_packet(&mut self, _to: u16, _packet: &[u8], _reliable: bool) {}
+    /// The next packet of a linked console, if one has come.
+    fn next_packet(&mut self) -> Option<Packet> {
+        None
+    }
 }
 
 /// The disc drive a core emulates. Discs count from 1.

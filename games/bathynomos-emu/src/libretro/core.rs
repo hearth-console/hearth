@@ -9,7 +9,7 @@
 
 use std::cell::Cell;
 use std::collections::BTreeMap;
-use std::ffi::{CStr, CString, c_char, c_uint, c_void};
+use std::ffi::{CStr, CString, c_char, c_int, c_uint, c_void};
 use std::path::Path;
 use std::ptr;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -29,6 +29,10 @@ use super::{Frame, FrameFormat, Frontend, Geometry, Memory, RumbleEffect, Timing
 thread_local! {
     static ACTIVE: Cell<*mut Session<'static>> = const { Cell::new(ptr::null_mut()) };
 }
+
+/// The most packets that a core is given each time it looks for some, so that a console that sends
+/// without end does not hold the game.
+const PACKETS_AT_ONCE: usize = 64;
 
 /// The framebuffer of the core's rendering context, 0 without one. It is not
 /// in the session: a core may ask for it from a thread of its own, as PPSSPP
@@ -65,7 +69,7 @@ struct Api {
 /// A loaded core library, initialized and holding no game.
 pub struct CoreLibrary {
     api: Api,
-    environment: Box<Environment>,
+    pub(super) environment: Box<Environment>,
     /// The rendering context of a core that draws with the GPU.
     hardware: Option<Hardware>,
     /// Whether the core was asked for another disc than the first.
@@ -91,6 +95,8 @@ pub struct Core {
     pub(super) library: CoreLibrary,
     /// The console's memory, once [`Core::console_memory`] found it.
     console_memory: Option<bathynomos_rcheevos::Memory>,
+    /// The number of the console in its link to another one, while there is one.
+    pub(super) linked_as: Option<u16>,
     _path: CString,
 }
 
@@ -200,11 +206,12 @@ impl CoreLibrary {
         Ok(Core {
             library: self,
             console_memory: None,
+            linked_as: None,
             _path: c_path,
         })
     }
 
-    fn call<'s, R>(
+    pub(super) fn call<'s, R>(
         &'s mut self,
         frontend: Option<&'s mut (dyn Frontend + 's)>,
         f: impl FnOnce() -> R,
@@ -224,9 +231,24 @@ impl CoreLibrary {
         Some(self.call(None, || f(control)))
     }
 
+    /// Makes the context of a core that draws with the GPU current, before a call in which it
+    /// may draw.
+    pub(super) fn enter_hardware(&mut self) -> anyhow::Result<()> {
+        match &mut self.hardware {
+            Some(hardware) => hardware.context.enter(),
+            None => {
+                ensure!(
+                    self.environment.hardware.is_none(),
+                    "the core has not been given its rendering context"
+                );
+                Ok(())
+            }
+        }
+    }
+
     /// Makes the host's context current again after a call into the core, and
     /// returns what the core drew.
-    fn leave_hardware(&mut self) -> anyhow::Result<Option<HardwareFrame>> {
+    pub(super) fn leave_hardware(&mut self) -> anyhow::Result<Option<HardwareFrame>> {
         let (Some(hardware), Some(request)) = (&mut self.hardware, &self.environment.hardware)
         else {
             return Ok(None);
@@ -340,13 +362,8 @@ impl Core {
     /// new frame if the core drew one with the GPU. Fails when the core cannot
     /// draw: its rendering context fails, or its frame does not fit there.
     pub fn run(&mut self, frontend: &mut dyn Frontend) -> anyhow::Result<Option<HardwareFrame>> {
-        match &mut self.library.hardware {
-            Some(hardware) => hardware.context.enter()?,
-            None => ensure!(
-                self.library.environment.hardware.is_none(),
-                "the core has not been given its rendering context"
-            ),
-        }
+        self.library.enter_hardware()?;
+        self.poll_link(frontend);
         let run = self.library.api.run;
         // SAFETY: a game is loaded, every callback is set, and the rendering
         // context the core was given, if any, is current.
@@ -425,6 +442,7 @@ impl Core {
 
 impl Drop for Core {
     fn drop(&mut self) {
+        self.stop_link(None);
         if let Err(error) = self.library.stop_hardware() {
             tracing::error!("cannot release the core's rendering context: {error:#}");
         }
@@ -495,7 +513,8 @@ fn with_session<R>(f: impl FnOnce(&mut Session<'_>) -> R) -> Option<R> {
     }
     // SAFETY: `ACTIVE` is non-null only inside `CoreLibrary::call`, on this
     // thread, where it points to a live `Session` that nothing else borrows
-    // while the core runs. Callbacks do not nest.
+    // while the core runs. A callback that calls back into the core, as
+    // `poll_packets` does, holds no borrow of it meanwhile.
     Some(f(unsafe { &mut *session }))
 }
 
@@ -612,6 +631,44 @@ pub(super) unsafe extern "C" fn set_rumble_state(
         frontend.set_rumble(port, effect, strength)
     })
     .unwrap_or(false)
+}
+
+/// The `retro_netpacket_send_t` given to a linked core.
+pub(super) unsafe extern "C" fn send_packet(
+    flags: c_int,
+    data: *const c_void,
+    len: usize,
+    client: u16,
+) {
+    // Without data, it only asks to send what waits, and nothing does.
+    if data.is_null() || len == 0 {
+        return;
+    }
+    with_session(|session| {
+        if let Some(frontend) = session.frontend.as_deref_mut() {
+            // SAFETY: libretro guarantees `len` bytes at `data` for the duration of this callback.
+            let packet = unsafe { std::slice::from_raw_parts(data.cast::<u8>(), len) };
+            frontend.send_packet(client, packet, flags & ffi::NETPACKET_RELIABLE != 0);
+        }
+    });
+}
+
+/// The `retro_netpacket_poll_receive_t` given to a linked core. The core may send packets and
+/// look for others while it receives one.
+pub(super) unsafe extern "C" fn poll_packets() {
+    for _ in 0..PACKETS_AT_ONCE {
+        let next = with_session(|session| {
+            let receive = session.environment.packets.as_ref()?.receive;
+            let packet = session.frontend.as_deref_mut()?.next_packet()?;
+            Some((receive, packet))
+        });
+        let Some((receive, packet)) = next.flatten() else {
+            return;
+        };
+        // SAFETY: the core gave the function for as long as it is loaded, and runs on this thread;
+        // the packet outlives the call.
+        unsafe { receive(packet.data.as_ptr().cast(), packet.data.len(), packet.from) };
+    }
 }
 
 /// The `get_current_framebuffer` given to a core that draws with the GPU.

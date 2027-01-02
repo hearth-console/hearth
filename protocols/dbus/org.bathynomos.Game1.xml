@@ -97,6 +97,23 @@
     </method>
 
     <!--
+      Links the game to that of another console, as the cable or the wireless
+      of the real ones does (docs/adr/0088-play-together.md). The packets of
+      protocols/game-link.md cross the socket; number is that of this console in
+      the link, 0 or 1, and any other is refused with InvalidArgs. The shell
+      has compared the LinkProtocol of both games before. A link replaces the
+      one before. Returns whether the game is linked: false from an engine
+      whose LinkProtocol is "", and when the core refuses. The link ends when
+      the other end closes the socket. Both games pause together: what that
+      means is in protocols/game-link.md.
+    -->
+    <method name="Link">
+      <arg name="socket" type="h" direction="in"/>
+      <arg name="number" type="q" direction="in"/>
+      <arg name="linked" type="b" direction="out"/>
+    </method>
+
+    <!--
       "running" or "paused". Changes are announced with PropertiesChanged. An
       engine that stops the game itself is "paused" as soon as the game no
       longer runs, before Pause() returns: the save may still be on its way to
@@ -252,6 +269,24 @@
       before Resume().
     -->
     <property name="ConsoleBusy" type="b" access="readwrite"/>
+
+    <!--
+      What the game speaks to that of another console: two games can be linked
+      when theirs is the same and not "". Whether the games themselves have
+      anything to say to each other, as two versions of one game do, is for
+      them to tell the player. "" for an engine that links none. It is set once,
+      before the first frame, and announced with PropertiesChanged.
+    -->
+    <property name="LinkProtocol" type="s" access="read"/>
+
+    <!--
+      "" without a link, "linked", or "held" while the game waits for the
+      other one, which is paused: it then shows its last picture, without
+      sound, and State stays "running". Changes are announced with
+      PropertiesChanged, also during play.
+    -->
+    <property name="LinkState" type="s" access="read"/>
+
     <!--
       The achievements unlocked since the engine started, oldest first: the id
       that the file of protocols/achievements.md gives, and when, in seconds

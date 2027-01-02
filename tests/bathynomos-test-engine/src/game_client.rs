@@ -1,6 +1,7 @@
 //! Blocking client for `org.bathynomos.Game1`, as the shell uses it, to drive the
 //! real engine binary's control socket from a level 2 test.
 
+use std::os::fd::BorrowedFd;
 use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::sync::mpsc;
@@ -21,6 +22,11 @@ trait Game1 {
     fn pause(&self) -> zbus::Result<()>;
     fn resume(&self) -> zbus::Result<()>;
     fn quit(&self) -> zbus::Result<bool>;
+    fn link(&self, socket: zbus::Fd<'_>, number: u16) -> zbus::Result<bool>;
+    #[zbus(property)]
+    fn link_protocol(&self) -> zbus::Result<String>;
+    #[zbus(property)]
+    fn link_state(&self) -> zbus::Result<String>;
     #[zbus(property)]
     fn state(&self) -> zbus::Result<String>;
     #[zbus(property)]
@@ -92,6 +98,21 @@ impl GameClient {
     /// Calls `Quit()`; returns whether the game is closed for good.
     pub fn quit(&self) -> anyhow::Result<bool> {
         zbus::block_on(self.proxy.quit()).context("Quit() failed")
+    }
+
+    /// Calls `Link()`; returns whether the game is linked through `socket` as the console `number`.
+    pub fn link(&self, socket: BorrowedFd<'_>, number: u16) -> zbus::Result<bool> {
+        zbus::block_on(self.proxy.link(socket.into(), number))
+    }
+
+    /// Reads the `LinkProtocol` property; empty for a game that cannot be linked.
+    pub fn link_protocol(&self) -> anyhow::Result<String> {
+        zbus::block_on(self.proxy.link_protocol()).context("cannot read LinkProtocol")
+    }
+
+    /// Reads the `LinkState` property: `""`, `"linked"` or `"held"`.
+    pub fn link_state(&self) -> anyhow::Result<String> {
+        zbus::block_on(self.proxy.link_state()).context("cannot read LinkState")
     }
 
     /// Reads the `State` property: `"running"` or `"paused"`.

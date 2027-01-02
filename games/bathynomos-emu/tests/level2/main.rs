@@ -13,6 +13,7 @@
 mod durability;
 mod hardware;
 mod levels;
+mod link;
 #[path = "../support/mod.rs"]
 mod support;
 mod test_core;

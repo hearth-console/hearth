@@ -16,6 +16,7 @@ use super::core::{c_str, current_framebuffer, proc_address, set_rumble_state};
 use super::drive::DiskControl;
 use super::hardware::HardwareRequest;
 use super::language::Language;
+use super::packets::PacketInterface;
 use super::{Frontend, Geometry, PixelFormat, TARGET_SAMPLE_RATE, Timing, ffi};
 
 /// The name a console's own settings hold for its owner, for the cores whose
@@ -61,6 +62,8 @@ pub struct Environment {
     pub(super) framebuffer: Option<(u32, u32)>,
     /// The disc drive of the console, if the core lets the host change discs.
     pub(super) disk_control: Option<DiskControl>,
+    /// The link to other consoles, if the core offers one.
+    pub(super) packets: Option<PacketInterface>,
     /// The console's memory, as the core last described it with `SET_MEMORY_MAPS`.
     pub(super) memory_blocks: Vec<Block>,
     /// The core described it again since the host last looked.
@@ -96,6 +99,7 @@ impl Environment {
             loading: false,
             framebuffer: None,
             disk_control: None,
+            packets: None,
             memory_blocks: Vec::new(),
             memory_blocks_changed: false,
             save_directory,
@@ -298,6 +302,14 @@ impl Environment {
                 self.disk_control = callbacks
                     .and_then(|ext| DiskControl::from_raw(ext.base, ext.set_initial_image));
                 self.disk_control.is_some()
+            }
+            ffi::ENVIRONMENT_SET_NETPACKET_INTERFACE => {
+                // SAFETY: the command takes a `const struct retro_netpacket_callback *`.
+                let callbacks = unsafe { read(data.cast::<ffi::NetpacketCallback>()) };
+                // SAFETY: the version is a NUL-terminated string, or null.
+                self.packets =
+                    callbacks.and_then(|callbacks| unsafe { PacketInterface::from_raw(callbacks) });
+                self.packets.is_some()
             }
             // Only a running game ends the host: a core that cannot load one
             // says so from `retro_load_game`.

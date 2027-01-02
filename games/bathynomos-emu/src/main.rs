@@ -10,6 +10,7 @@ mod app;
 mod discs;
 mod levels;
 mod libretro;
+mod link;
 mod multitap;
 mod pacing;
 mod players;
@@ -25,7 +26,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use anyhow::{Context as _, ensure};
-use bathynomos_engine::control::{Control, State, Status};
+use bathynomos_engine::control::{Control, LinkState, State, Status};
 use bathynomos_engine::levels::{GpuPower, Machine, Memory as Levels};
 use bathynomos_engine::unit::{
     cache_directory, control_socket_path, init_logging, notify_alive, notify_ready,
@@ -426,16 +427,20 @@ fn run(cli: &Cli) -> Result<Exit, Failure> {
         discs: console.discs(),
         speed: start.speed(),
         console_busy: false,
+        link: LinkState::None,
     };
     let (control, publisher) =
         Control::listen(&socket, initial, requests).status(STATUS_FAILURE)?;
+    if let Some(protocol) = console.link_protocol() {
+        publisher.offer_link(protocol);
+    }
     let adjustment = start.follow(frame_period(timing.fps));
     let mut app = App::new(
         console,
         Host::new(screens, audio, gamepads, touch_screen),
         saves,
         wayland,
-        event_loop.get_signal(),
+        &event_loop,
         adjustment,
         publisher,
     );

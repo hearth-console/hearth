@@ -88,6 +88,26 @@ impl Speed {
     }
 }
 
+/// The link of the game to that of another console.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum LinkState {
+    #[default]
+    None,
+    Linked,
+    /// Linked, and stopped while the other game is paused.
+    Held,
+}
+
+impl LinkState {
+    fn as_str(self) -> &'static str {
+        match self {
+            LinkState::None => "",
+            LinkState::Linked => "linked",
+            LinkState::Held => "held",
+        }
+    }
+}
+
 /// What the engine reports to its clients.
 #[derive(Clone, Copy, Debug)]
 pub struct Status {
@@ -110,6 +130,8 @@ pub struct Status {
     pub speed: Option<Speed>,
     /// Whether the console does work of its own, which can hold the game back.
     pub console_busy: bool,
+    /// The link to the game of another console.
+    pub link: LinkState,
 }
 
 /// What a client asked the engine to do.
@@ -137,6 +159,9 @@ pub enum Command {
     Disc(u32),
     /// A write of `ConsoleBusy`.
     ConsoleBusy(bool),
+    /// `Link()`, with the number of this console in the link. [`Request::take_socket`] gives what
+    /// carries it. It only comes to an engine that offered a link.
+    Link(u16),
 }
 
 /// A method call or property write waiting for the main thread.
@@ -149,8 +174,9 @@ pub enum Command {
 #[derive(Debug)]
 pub struct Request {
     command: Command,
+    socket: Option<OwnedFd>,
     shared: Arc<Shared>,
-    /// Whether the command was carried out, which only `Quit()` tells its caller.
+    /// Whether the command was carried out, which only `Quit()` and `Link()` tell their caller.
     done: oneshot::Sender<bool>,
 }
 
@@ -160,14 +186,19 @@ impl Request {
         self.command
     }
 
+    /// The socket that came with the command, for the first caller.
+    pub fn take_socket(&mut self) -> Option<OwnedFd> {
+        self.socket.take()
+    }
+
     /// Completes the call with the engine's status after obeying it. The
     /// status is stored before the call returns, so the caller reads it.
     pub fn reply(self, status: Status) {
         self.answer(status, true);
     }
 
-    /// Completes a `Quit()` after which the game may still be open.
-    pub fn reply_still_open(self, status: Status) {
+    /// Completes a `Quit()` after which the game may still be open, or a `Link()` that links nothing.
+    pub fn reply_not_done(self, status: Status) {
         self.answer(status, false);
     }
 
@@ -215,6 +246,17 @@ impl Publisher {
         self.shared.update(|stored| stored.speed = speed);
     }
 
+    /// Stores that the game can be linked to one of another console whose engine speaks
+    /// `protocol` too, announced like the save error.
+    pub fn offer_link(&self, protocol: &str) {
+        self.shared.offer_link(protocol);
+    }
+
+    /// Stores what became of the link, announced like the save error.
+    pub fn publish_link(&self, link: LinkState) {
+        self.shared.update(|stored| stored.link = link);
+    }
+
     /// Adds an achievement that the game has just unlocked, announced like the
     /// save error. One that was added before changes nothing.
     pub fn publish_unlocked(&self, achievement: u32, at: SystemTime) {
@@ -246,12 +288,14 @@ struct Changes {
     disc_error: bool,
     speed: bool,
     console_busy: bool,
+    link: bool,
+    link_protocol: bool,
     unlocked: bool,
     progress: bool,
 }
 
 impl Changes {
-    /// The achievements are not part of a status.
+    /// The achievements and the protocol of the link are not part of a status.
     fn between(old: Status, new: Status) -> Changes {
         Changes {
             state: old.state != new.state,
@@ -267,6 +311,8 @@ impl Changes {
             disc_error: old.discs.error != new.discs.error,
             speed: old.speed != new.speed,
             console_busy: old.console_busy != new.console_busy,
+            link: old.link != new.link,
+            link_protocol: false,
             unlocked: false,
             progress: false,
         }
@@ -286,6 +332,8 @@ impl Changes {
             || self.disc_error
             || self.speed
             || self.console_busy
+            || self.link
+            || self.link_protocol
             || self.unlocked
             || self.progress
     }
@@ -309,6 +357,8 @@ struct Shared {
 #[derive(Debug)]
 struct Inner {
     status: Status,
+    /// Empty without a link to offer.
+    link_protocol: String,
     /// The achievements unlocked since the engine started, oldest first, each
     /// with its time in seconds since 1 January 1970.
     unlocked: Vec<(u32, u64)>,
@@ -354,6 +404,18 @@ impl Shared {
         change(&mut inner.status);
         let changes = Changes::between(old, inner.status);
         inner.announce(changes);
+    }
+
+    fn offer_link(&self, protocol: &str) {
+        let mut inner = lock(&self.inner);
+        if inner.link_protocol == protocol {
+            return;
+        }
+        protocol.clone_into(&mut inner.link_protocol);
+        inner.announce(Changes {
+            link_protocol: true,
+            ..Changes::default()
+        });
     }
 
     fn unlock(&self, achievement: u32, at: u64) {
@@ -461,6 +523,12 @@ async fn emit(connection: &Connection, changes: Changes) -> zbus::Result<()> {
     if changes.console_busy {
         property_changed(&iface, "ConsoleBusy", game.shared.status().console_busy).await?;
     }
+    if changes.link {
+        game.link_state_changed(iface.signal_emitter()).await?;
+    }
+    if changes.link_protocol {
+        game.link_protocol_changed(iface.signal_emitter()).await?;
+    }
     if changes.unlocked {
         game.unlocked_changed(iface.signal_emitter()).await?;
     }
@@ -498,9 +566,15 @@ struct Game {
 impl Game {
     /// Returns whether the engine carried out the command, once it answered.
     async fn forward(&self, command: Command) -> bool {
+        self.forward_with(command, None).await
+    }
+
+    /// The same for a command that comes with a socket.
+    async fn forward_with(&self, command: Command, socket: Option<OwnedFd>) -> bool {
         let (done, answer) = oneshot::channel();
         let request = Request {
             command,
+            socket,
             shared: Arc::clone(&self.shared),
             done,
         };
@@ -540,6 +614,29 @@ impl Game {
 
     async fn quit(&self) -> bool {
         self.forward(Command::Quit).await
+    }
+
+    async fn link(&self, socket: zbus::OwnedFd, number: u16) -> fdo::Result<bool> {
+        if number > 1 {
+            return Err(fdo::Error::InvalidArgs(format!(
+                "no console of a link has the number {number}"
+            )));
+        }
+        if self.link_protocol().await.is_empty() {
+            return Ok(false);
+        }
+        let command = Command::Link(number);
+        Ok(self.forward_with(command, Some(socket.into())).await)
+    }
+
+    #[zbus(property)]
+    async fn link_protocol(&self) -> String {
+        lock(&self.shared.inner).link_protocol.clone()
+    }
+
+    #[zbus(property)]
+    async fn link_state(&self) -> String {
+        self.shared.status().link.as_str().to_owned()
     }
 
     #[zbus(property)]
@@ -727,6 +824,7 @@ impl Control {
         let shared = Arc::new(Shared {
             inner: Mutex::new(Inner {
                 status: initial,
+                link_protocol: String::new(),
                 unlocked: Vec::new(),
                 progress: Vec::new(),
                 queues: Vec::new(),
@@ -843,6 +941,8 @@ async fn handshake(stream: UnixStream, game: Game) -> zbus::Result<Connection> {
 #[cfg(test)]
 mod tests {
     use std::future::Future;
+    use std::io::{Read as _, Write as _};
+    use std::os::fd::AsFd as _;
     use std::sync::mpsc;
 
     use calloop::EventLoop;
@@ -862,6 +962,7 @@ mod tests {
         fn pause(&self) -> zbus::Result<()>;
         fn resume(&self) -> zbus::Result<()>;
         fn quit(&self) -> zbus::Result<bool>;
+        fn link(&self, socket: zbus::Fd<'_>, number: u16) -> zbus::Result<bool>;
         #[zbus(property)]
         fn state(&self) -> zbus::Result<String>;
         #[zbus(property)]
@@ -905,6 +1006,10 @@ mod tests {
         #[zbus(property)]
         fn set_console_busy(&self, value: bool) -> zbus::Result<()>;
         #[zbus(property)]
+        fn link_protocol(&self) -> zbus::Result<String>;
+        #[zbus(property)]
+        fn link_state(&self) -> zbus::Result<String>;
+        #[zbus(property)]
         fn unlocked(&self) -> zbus::Result<Vec<(u32, u64)>>;
         #[zbus(property)]
         fn progress(&self) -> zbus::Result<Vec<(u32, u32, u32)>>;
@@ -943,7 +1048,7 @@ mod tests {
             let inserted = event_loop
                 .handle()
                 .insert_source(channel, move |event, (), closed| {
-                    let Event::Msg(request) = event else {
+                    let Event::Msg(mut request) = event else {
                         *closed = true;
                         return;
                     };
@@ -969,10 +1074,16 @@ mod tests {
                         }
                         Command::Disc(disc) => status.discs.disc = disc,
                         Command::ConsoleBusy(busy) => status.console_busy = busy,
+                        Command::Link(number) => {
+                            if let Some(socket) = request.take_socket() {
+                                let _ = UnixStream::from(socket).write_all(&[number as u8]);
+                                status.link = LinkState::Linked;
+                            }
+                        }
                     }
                     match behaviour {
                         Behaviour::Obey => request.reply(status),
-                        Behaviour::StillOpen => request.reply_still_open(status),
+                        Behaviour::StillOpen => request.reply_not_done(status),
                         Behaviour::Drop => drop(request),
                     }
                 })
@@ -997,6 +1108,7 @@ mod tests {
             },
             speed: None,
             console_busy: false,
+            link: LinkState::None,
         }
     }
 
@@ -1131,6 +1243,41 @@ mod tests {
             assert!(game.console_busy().await?);
             Ok(())
         });
+        Ok(())
+    }
+
+    #[test]
+    fn a_link_is_offered_made_and_announced() -> anyhow::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let (_control, publisher, path) = serve(dir.path(), Behaviour::Obey)?;
+        let (mut ours, theirs) = UnixStream::pair()?;
+        run(async move {
+            let game = client(&path).await?;
+            assert_eq!(game.link_protocol().await?, "");
+            assert!(!game.link(theirs.as_fd().into(), 0).await?);
+
+            publisher.offer_link("cable-1");
+            assert_eq!(client(&path).await?.link_protocol().await?, "cable-1");
+            let refused = game.link(theirs.as_fd().into(), 2).await;
+            assert!(
+                matches!(&refused, Err(zbus::Error::FDO(error))
+                    if matches!(**error, fdo::Error::InvalidArgs(_))),
+                "{refused:?}"
+            );
+
+            let mut heard = game.receive_link_state_changed().await;
+            heard.next().await;
+            assert!(game.link(theirs.as_fd().into(), 1).await?);
+            let change = heard.next().await.ok_or(zbus::Error::InvalidReply)?;
+            assert_eq!(change.get().await?, "linked");
+            publisher.publish_link(LinkState::Held);
+            let change = heard.next().await.ok_or(zbus::Error::InvalidReply)?;
+            assert_eq!(change.get().await?, "held");
+            Ok(())
+        });
+        let mut number = [0];
+        ours.read_exact(&mut number)?;
+        assert_eq!(number, [1]);
         Ok(())
     }
 

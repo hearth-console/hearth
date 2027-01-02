@@ -1,5 +1,6 @@
 //! A core run in the test process with the options of its engine manifest.
 
+use std::collections::VecDeque;
 use std::ffi::c_uint;
 use std::path::{Path, PathBuf};
 
@@ -11,7 +12,7 @@ use crate::libretro::{
     self, CoreLibrary, DEVICE_ANALOG, DEVICE_ID_ANALOG_X, DEVICE_ID_ANALOG_Y,
     DEVICE_ID_JOYPAD_MASK, DEVICE_INDEX_ANALOG_BUTTON, DEVICE_INDEX_ANALOG_LEFT,
     DEVICE_INDEX_ANALOG_RIGHT, DEVICE_JOYPAD, Environment, Frame, Frontend, Geometry,
-    HardwareFrame, Language, OptionOverride, RumbleEffect, Timing,
+    HardwareFrame, Language, OptionOverride, Packet, RumbleEffect, Timing,
 };
 use crate::players::Joining;
 use crate::{Played, built_directory, core_library, manifest_values};
@@ -34,6 +35,9 @@ pub struct Player {
     pub vibrates: bool,
     /// The rows of the last picture, in the core's pixel format.
     pub picture: Vec<u8>,
+    /// What the core sent to another console, and what another one sent to it.
+    pub sent: Vec<Vec<u8>>,
+    pub received: VecDeque<Packet>,
 }
 
 impl Player {
@@ -101,6 +105,14 @@ impl Frontend for Player {
     }
 
     fn powered_off(&mut self) {}
+
+    fn send_packet(&mut self, _: u16, packet: &[u8], _: bool) {
+        self.sent.push(packet.to_vec());
+    }
+
+    fn next_packet(&mut self) -> Option<Packet> {
+        self.received.pop_front()
+    }
 }
 
 /// What BathynomOS chooses for a game as it starts.
@@ -109,6 +121,9 @@ struct Choices<'a> {
     /// The option that sets the level of the picture.
     level: Option<&'a str>,
     language: Language,
+    /// The machine runs beside another one of the same core, of whose variables it must share
+    /// none.
+    beside_another: bool,
 }
 
 impl<'a> Choices<'a> {
@@ -184,6 +199,22 @@ impl Machine {
         Self::load_with(played.into(), file_name, rom, Vec::new(), choices)
     }
 
+    /// The same without a controller, for a machine that is linked to another of the same core.
+    pub fn load_linked<'a>(
+        played: impl Into<Played<'a>>,
+        file_name: &str,
+        rom: Vec<u8>,
+        number: u16,
+    ) -> anyhow::Result<Machine> {
+        let choices = Choices {
+            beside_another: true,
+            ..Choices::default()
+        };
+        let mut machine = Self::load_with(played.into(), file_name, rom, Vec::new(), choices)?;
+        ensure!(machine.core.link(number, &mut machine.player), "no link");
+        Ok(machine)
+    }
+
     /// Loads a game of several `discs`, files of the type `extension`, with the disc `first`,
     /// counted from 1, in the drive.
     pub fn load_set<'a>(
@@ -254,7 +285,14 @@ impl Machine {
         };
         let environment = Environment::new(c_path(directory.path())?, c_path(&system)?, options)
             .in_language(choices.language);
-        let mut library = CoreLibrary::open(&core_library(played.core)?, environment)?;
+        let mut path = core_library(played.core)?;
+        if choices.beside_another {
+            // The loader gives two files their own variables.
+            let copy = directory.path().join("core.so");
+            std::fs::copy(&path, &copy)?;
+            path = copy;
+        }
+        let mut library = CoreLibrary::open(&path, environment)?;
         if let Some((disc, path)) = disc {
             ensure!(library.start_with_disc(disc, &path), "the core refused");
         }
@@ -270,6 +308,8 @@ impl Machine {
             sound: Vec::new(),
             vibrates: false,
             picture: Vec::new(),
+            sent: Vec::new(),
+            received: VecDeque::new(),
         };
         Ok(Machine {
             graphics: Graphics::start(&mut core, &mut player)?,

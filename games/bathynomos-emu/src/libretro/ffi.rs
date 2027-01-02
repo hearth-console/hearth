@@ -1,6 +1,6 @@
 //! The subset of `libretro.h` (API version 1) that the host implements.
 
-use std::ffi::{c_char, c_uint, c_void};
+use std::ffi::{c_char, c_int, c_uint, c_void};
 use std::ptr;
 
 pub const API_VERSION: c_uint = 1;
@@ -55,6 +55,7 @@ pub const ENVIRONMENT_GET_DISK_CONTROL_INTERFACE_VERSION: c_uint = 57;
 pub const ENVIRONMENT_SET_DISK_CONTROL_EXT_INTERFACE: c_uint = 58;
 pub const ENVIRONMENT_GET_MESSAGE_INTERFACE_VERSION: c_uint = 59;
 pub const ENVIRONMENT_SET_MESSAGE_EXT: c_uint = 60;
+pub const ENVIRONMENT_SET_NETPACKET_INTERFACE: c_uint = 78;
 pub const ENVIRONMENT_GET_TARGET_SAMPLE_RATE: c_uint = 81;
 
 /// `enum retro_language`.
@@ -195,6 +196,29 @@ pub struct DiskControlExtCallback {
         Option<unsafe extern "C" fn(index: c_uint, path: *mut c_char, len: usize) -> bool>,
     pub get_image_label:
         Option<unsafe extern "C" fn(index: c_uint, label: *mut c_char, len: usize) -> bool>,
+}
+
+/// The packet must arrive, in the order of the others.
+pub const NETPACKET_RELIABLE: c_int = 1;
+
+pub type NetpacketSendFn =
+    unsafe extern "C" fn(flags: c_int, data: *const c_void, len: usize, client: u16);
+pub type NetpacketPollReceiveFn = unsafe extern "C" fn();
+pub type NetpacketStartFn =
+    unsafe extern "C" fn(client: u16, send: NetpacketSendFn, poll: NetpacketPollReceiveFn);
+pub type NetpacketReceiveFn = unsafe extern "C" fn(data: *const c_void, len: usize, client: u16);
+
+/// `struct retro_netpacket_callback`.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct NetpacketCallback {
+    pub start: Option<NetpacketStartFn>,
+    pub receive: Option<NetpacketReceiveFn>,
+    pub stop: Option<unsafe extern "C" fn()>,
+    pub poll: Option<unsafe extern "C" fn()>,
+    pub connected: Option<unsafe extern "C" fn(client: u16) -> bool>,
+    pub disconnected: Option<unsafe extern "C" fn(client: u16)>,
+    pub protocol_version: *const c_char,
 }
 
 pub type HwGetCurrentFramebufferFn = unsafe extern "C" fn() -> usize;

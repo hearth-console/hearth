@@ -16,6 +16,7 @@ tests on both sides keep provider and consumers in agreement.
 | [`recipe-index.md`](recipe-index.md) | publishers of recipes | `bathynomos-recipe` | `index.toml` files | Developer mode and polish |
 | [`controller-sheet.md`](controller-sheet.md) | image (`/usr/share/bathynomos/controllers/`) | `bathynomos-shell` | files | Library and import |
 | [`engine-input.md`](engine-input.md) | InputPlumber, configured by the image; `bathynomos-compositor` for touch | engines | evdev, Wayland (`wl_touch`) | One game |
+| [`game-link.md`](game-link.md) | engines | engines, what carries the packets between two consoles | private Unix socket, given by the shell | Play together |
 | [`sync-link.md`](sync-link.md) | `bathynomos-shell` | `bathynomos-sync` | private Unix socket, descriptors | Local sync |
 
 Standard interfaces used instead of private ones:

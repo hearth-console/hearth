@@ -2,7 +2,9 @@
 
 use std::time::{Duration, Instant};
 
-use bathynomos_engine::control::{Command, Control, Publisher, Request, Speed, State, Status};
+use bathynomos_engine::control::{
+    Command, Control, LinkState, Publisher, Request, Speed, State, Status,
+};
 use bathynomos_engine::unit::{control_socket_path, notify_ready};
 use bathynomos_engine::{ControllerHints, DiscStatus, PictureSettings, SaveError};
 use calloop::channel::Sender;
@@ -48,6 +50,7 @@ impl Session {
                 discs: DiscStatus::default(),
                 speed: None,
                 console_busy: false,
+                link: LinkState::None,
             },
             running_since: None,
             control: None,
@@ -118,8 +121,8 @@ impl Session {
             Command::ButtonLabels(labels) => self.status.controller.button_labels = labels,
             Command::ConfirmButton(button) => self.status.controller.confirm_button = button,
             Command::ConsoleBusy(busy) => self.status.console_busy = busy,
-            // Refused before it gets here: there is no disc to change.
-            Command::Disc(_) => {}
+            // Refused before it gets here: there is no disc to change, and no link.
+            Command::Disc(_) | Command::Link(_) => {}
         }
         request.reply(self.status);
     }

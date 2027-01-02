@@ -43,6 +43,12 @@ pub const HANGING_CONTENT: &[u8] = b"BATHYN-TEST content HANG";
 /// The list of a game of three discs, the last of which cannot be read.
 pub const DISCS_CONTENT: &[u8] = b"BATHYN-TEST 1\nBATHYN-TEST 2\nBATHYN-TEST DISCS";
 
+/// Contents of a game that sends the number of each frame to the console it is linked to.
+pub const SEEKER_CONTENT: &[u8] = b"BATHYN-TEST content SEEKER";
+
+/// What the test core speaks to another one.
+pub const PROTOCOL: &str = "bathynomos-test-1";
+
 /// Launches games with the test core, by default as a game of the Game Boy
 /// Advance.
 pub trait TestGames {
