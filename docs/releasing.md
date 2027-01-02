@@ -71,7 +71,7 @@ If another name is asked for, change it before the release.
 ## Each time
 
 1. **Rehearse.** Start the workflow `release` on `main` with the version, as `1.2.0`, and leave "rehearsal" ticked. It publishes nothing.
-2. **Build.** Start it again without "rehearsal". It builds the version for both processors, plays the scenarios and publishes the sources.
+2. **Build.** Start it again without "rehearsal". It builds the version for both processors, plays the scenarios and publishes the sources. Unless it is an alpha, the power is cut 100 times during updates to it, instead of 10.
 3. **Approve, twice.** The job "Sign the boot files" then waits, and GitHub notifies the project owner: "Review deployments", tick `release`, "Approve and deploy". A few minutes later, "Sign the list" waits in the same way: from this approval on, every console accepts the files. Approve only a run that you started yourself, and reject any other: it gets the keys. Before the first approval, have somebody read what changed in these jobs since the last release:
 
    ```sh

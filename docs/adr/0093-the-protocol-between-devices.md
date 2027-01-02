@@ -49,7 +49,7 @@ Status: accepted (2026-12-28). Carries out [0070](0070-one-home-of-paired-device
 - The version announced is 1. A change that older consoles cannot ignore takes another.
 
 ## How it is checked
-The crates test each part, with stolen, silent and slow devices among them. The scenario `my-devices` starts three consoles on one network that leads nowhere: nothing listens on any at first; they are added to one home with a gamepad each; the first sends its game to the others, whose players take it; one player then goes on from the save of each console on the next.
+The crates test each part, with stolen, silent and slow devices among them. The scenario `my-devices` starts three consoles on one network that leads nowhere: nothing listens on any at first; they are added to one home with a gamepad each; the first sends its game to the others, whose players take it; one player then goes on from the save of each console on the next. The scenario `devices-apart` goes on with the same consoles while their cables are unplugged and plugged in: a save passes through another console, a favourite reaches all of them, a damaged copy of a game is refused, and so are a console that was removed and a device of no home.
 
 ## What would change it
 A flaw found in QUIC or in its library; homes whose networks block both multicast and typed addresses.

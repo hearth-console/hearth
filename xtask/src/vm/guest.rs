@@ -180,6 +180,10 @@ const IMPORTED_COVER: &str = "import/bathynomos-test.png";
 const IMPORTED_PACKAGE: &str = "import/packaged.bathynomos";
 const DAMAGED_PACKAGE: &str = "import/damaged.bathynomos";
 
+/// The ROM again, with the games that fill home with it.
+const TEST_ROM_ON_A_SHELF: &str = "shelf/bathynomos-test.gba";
+const LAST_GAME_OF_THE_SHELF: &str = "shelf/Shelf 12.gba";
+
 const TWO_SCREEN_TEST_ROM: &str = "two-screens/bathynomos-test.nds";
 const FIRST_TEST_DISC: &str = "two-discs/bathynomos-test (Disc 1).chd";
 const SECOND_TEST_DISC: &str = "two-discs/bathynomos-test (Disc 2).chd";
@@ -225,11 +229,12 @@ const GAME_OF_ENGINE: &str = "player-engine/game.htst";
 const FILE_OF_ENGINE: &str = "player-engine/original.dat";
 pub const CATALOGUE_DOWNLOAD_NAME: &str = "bathynomos-test-program.tar.gz";
 
-/// Folders of the payload that hold the games to import, and those of the import, two
+/// Folders of the payload that hold the games to import, and those of the import, my devices, two
 /// screens, two discs, several consoles, machine fit, Windows game, native game, touch app,
 /// catalogue and player engine scenarios.
 const PAYLOAD_GAMES: &str = "games";
 const PAYLOAD_IMPORT: &str = "import";
+const PAYLOAD_SHELF: &str = "shelf";
 const PAYLOAD_TWO_SCREENS: &str = "two-screens";
 const PAYLOAD_TWO_DISCS: &str = "two-discs";
 const PAYLOAD_SEVERAL_CONSOLES: &str = "several-consoles";
@@ -267,7 +272,6 @@ pub fn payload_files(scenario: Scenario) -> &'static [&'static str] {
         Scenario::Update
         | Scenario::OnlineUpdate
         | Scenario::Rollback
-        | Scenario::PowerCuts
         | Scenario::Install
         | Scenario::FactoryReset
         | Scenario::ResetPowerCut
@@ -290,9 +294,16 @@ pub fn payload_files(scenario: Scenario) -> &'static [&'static str] {
         | Scenario::ShellKilled
         | Scenario::Profiles
         | Scenario::Achievements
-        | Scenario::MyDevices
+        | Scenario::PowerCuts
         | Scenario::InputPlumberKilled
         | Scenario::EmptyBattery => &[GAMEPAD_BINARY, PLAY_RECORDING, LIBRARY_BINARY, TEST_ROM],
+        Scenario::MyDevices => &[
+            GAMEPAD_BINARY,
+            PLAY_RECORDING,
+            LIBRARY_BINARY,
+            TEST_ROM_ON_A_SHELF,
+            LAST_GAME_OF_THE_SHELF,
+        ],
         Scenario::DevicesApart => &[GAMEPAD_BINARY, PLAY_RECORDING],
         Scenario::HomeService
         | Scenario::HomeServer
@@ -405,6 +416,7 @@ pub fn drive_folders(scenario: Scenario) -> Vec<&'static str> {
 /// The folder of the payload that holds the games `scenario` imports.
 pub fn games_folder(scenario: Scenario) -> &'static str {
     match scenario {
+        Scenario::MyDevices => PAYLOAD_SHELF,
         Scenario::TwoScreens => PAYLOAD_TWO_SCREENS,
         Scenario::TwoDiscs => PAYLOAD_TWO_DISCS,
         Scenario::SeveralConsoles => PAYLOAD_SEVERAL_CONSOLES,
@@ -523,16 +535,22 @@ const ROUTER: &str = "10.0.2.2";
 const NAME_SERVER: &str = "10.0.2.3";
 
 /// System unit that imports the payload's games into the player's library, as the
-/// player, before the session starts.
+/// player, before the session starts. In the power cuts scenario, only the first boot does: a
+/// later one would bring back a game that a cut lost.
 const LIBRARY_SERVICE: &str = "bathynomos-vm-library.service";
 
 fn library_unit(scenario: Scenario) -> String {
     let games = games_folder(scenario);
+    let condition = match scenario {
+        Scenario::PowerCuts => format!("ConditionPathExists=!{FIRST_BOOT_RECORD}\n"),
+        _ => String::new(),
+    };
     format!(
         "\
 [Unit]
 Description=Import the VM test payload's games into the library
 ConditionPathExists=!/etc/initrd-release
+{condition}\
 RequiresMountsFor=/run/payload /var/lib/bathynomos
 Before=bathynomos-session.service
 
@@ -622,7 +640,7 @@ fn gamepad_unit(scenario: Scenario, machine: Machine<'_>) -> String {
         Scenario::Update | Scenario::Rollback => "update --pictured".to_owned(),
         Scenario::OnlineUpdate => "update --online --pictured".to_owned(),
         // A picture would need the connection to QEMU that an armed cut holds.
-        Scenario::PowerCuts => "update".to_owned(),
+        Scenario::PowerCuts => format!("update-with-save /run/payload/{PLAY_RECORDING}"),
         Scenario::Install => "install".to_owned(),
         Scenario::FactoryReset => "factory-reset".to_owned(),
         Scenario::ResetPowerCut => "reset-again".to_owned(),
@@ -721,7 +739,7 @@ const HOME_SERVICE_UNIT: &str =
     include_str!("../../../home/bathynomos-home/dist/bathynomos-home.service");
 
 /// What makes this machine the `console` of its number on the network that `scenario` shares
-/// with others. In the my devices scenario, the first one alone starts with the game.
+/// with others. In the my devices scenario, the first one alone starts with games.
 pub fn console_credentials(scenario: Scenario, console: u32) -> Vec<Credential> {
     let mut credentials = vec![
         Credential::new("systemd.extra-unit.run-steps.mount", STEPS_MOUNT_UNIT),
@@ -1391,18 +1409,32 @@ pub fn credentials(scenario: Scenario, machine: Machine<'_>, journal_port: u32) 
             ),
             Credential::new(format!("systemd.extra-unit.{VERSION_UNIT}"), version_unit()),
         ]),
-        Scenario::PowerCuts | Scenario::ResetPowerCut => credentials.extend([
-            Credential::new("systemd.extra-unit.run-payload.mount", PAYLOAD_MOUNT_UNIT),
-            Credential::new(
-                format!("systemd.extra-unit.{GAMEPAD_UNIT}"),
-                gamepad_unit(scenario, machine),
-            ),
-            Credential::new(format!("systemd.extra-unit.{VERSION_UNIT}"), version_unit()),
-            Credential::new(
-                "tmpfiles.extra",
-                session_unit_tmpfiles(DATA_UNIT, &data_unit()),
-            ),
-        ]),
+        Scenario::PowerCuts | Scenario::ResetPowerCut => {
+            credentials.extend([
+                Credential::new("systemd.extra-unit.run-payload.mount", PAYLOAD_MOUNT_UNIT),
+                Credential::new(
+                    format!("systemd.extra-unit.{GAMEPAD_UNIT}"),
+                    gamepad_unit(scenario, machine),
+                ),
+                Credential::new(format!("systemd.extra-unit.{VERSION_UNIT}"), version_unit()),
+                Credential::new(
+                    "tmpfiles.extra",
+                    session_unit_tmpfiles(DATA_UNIT, &data_unit()),
+                ),
+            ]);
+            if scenario == Scenario::PowerCuts {
+                credentials.extend([
+                    Credential::new(
+                        format!("systemd.extra-unit.{LIBRARY_SERVICE}"),
+                        library_unit(scenario),
+                    ),
+                    Credential::new(
+                        format!("systemd.extra-unit.{SAVES_SERVICE}"),
+                        SAVES_SERVICE_UNIT,
+                    ),
+                ]);
+            }
+        }
         Scenario::FactoryReset => credentials.extend([
             Credential::new("systemd.extra-unit.run-payload.mount", PAYLOAD_MOUNT_UNIT),
             Credential::new(
@@ -1744,6 +1776,12 @@ pub fn kernel_cmdline(serial_port: &str, scenario: Scenario, machine: Machine<'_
                 cmdline,
                 " systemd.wants={VERSION_UNIT} systemd.wants={GAMEPAD_UNIT}"
             );
+            if scenario == Scenario::PowerCuts {
+                let _ = write!(
+                    cmdline,
+                    " systemd.wants={LIBRARY_SERVICE} systemd.wants={SAVES_SERVICE}"
+                );
+            }
         }
         Scenario::Rollback | Scenario::Recovery => {
             let _ = write!(
@@ -2143,6 +2181,8 @@ mod tests {
             (Scenario::SeveralConsoles, WII_DISC),
             (Scenario::MachineFit, HEAVY_GAME),
             (Scenario::MachineFit, REFUSED_GAME),
+            (Scenario::MyDevices, TEST_ROM_ON_A_SHELF),
+            (Scenario::MyDevices, LAST_GAME_OF_THE_SHELF),
             (Scenario::WindowsGame, WINDOWS_INSTALLER),
             (Scenario::WindowsGame, WINDOWS_PATCH),
             (Scenario::WindowsGame, ASKING_INSTALLER),
@@ -2177,6 +2217,11 @@ mod tests {
                 "ExecStart=/run/payload/{LIBRARY_BINARY} /run/payload/{}\n",
                 games_folder(scenario)
             )));
+        }
+        let only_first_boot = format!("\nConditionPathExists=!{FIRST_BOOT_RECORD}\nRequires");
+        for scenario in [Scenario::Play, Scenario::PowerCuts] {
+            let is_first_only = library_unit(scenario).contains(&only_first_boot);
+            assert_eq!(is_first_only, scenario == Scenario::PowerCuts);
         }
         assert!(RESULTS_MOUNT_UNIT.contains(&format!("What={RESULTS_MOUNT_TAG}\n")));
     }

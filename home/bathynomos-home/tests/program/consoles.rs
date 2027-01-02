@@ -4,7 +4,7 @@
 use std::fs;
 use std::io::{BufRead, BufReader, Write as _};
 use std::net::SocketAddr;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, ChildStdout, Stdio};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
@@ -18,6 +18,8 @@ use bathynomos_peer::{
     Answer, Device, DeviceKind, Event, GameList, Introduction, Node, NodeSettings, Part, PublicKey,
     Request, RequestError, Services, TransferState,
 };
+use bathynomos_save::{self as save, Contents};
+use bathynomos_test_save::kept;
 use tempfile::TempDir;
 use tokio::sync::mpsc::UnboundedReceiver;
 use tokio::time::{sleep, timeout};
@@ -210,14 +212,27 @@ impl Console {
         Ok(())
     }
 
+    fn save_dir(&self, game: &GameId) -> PathBuf {
+        let saves = self.dir.path().join("data/saves");
+        saves.join(self.player.to_string()).join(game.to_string())
+    }
+
     /// Whether the game, once it is here, goes on from `progress`.
     fn goes_on_from(&self, game: &GameId, progress: &[u8]) -> Outcome<bool> {
         self.library.waiting_saves(&self.player, game)?;
-        let saves = self.dir.path().join("data/saves");
-        let directory = saves.join(self.player.to_string()).join(game.to_string());
-        let newest = bathynomos_container::newest(&directory)?;
+        let newest = bathynomos_container::newest(&self.save_dir(game))?;
         Ok(newest.is_some_and(|(_, media)| media.get(Medium::SaveRam) == Some(progress)))
     }
+}
+
+/// What the engine wrote of a save, without what the library adds for itself.
+fn written(save_dir: &Path) -> std::io::Result<Contents> {
+    Contents::read(save_dir, |path| {
+        Ok(match path.starts_with('.') {
+            true => save::Part::None,
+            false => save::Part::Whole,
+        })
+    })
 }
 
 fn device(introduction: Introduction, transport: PublicKey) -> Outcome<Device> {
@@ -469,6 +484,64 @@ async fn two_consoles_never_on_together_share_all_through_the_service() -> Outco
 
     salon.join(service.address().await?).await?;
     until("the save came back", || salon.goes_on_from(&quest, b"two")).await
+}
+
+/// A game of one system stands for them all, as in the test of the library that sends these saves
+/// from one console to another. That each is then read by its game is for the tests of the engines.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_kept_save_of_each_system_comes_back_whole_from_the_service() -> Outcome {
+    let service = Service::start(tempfile::tempdir()?)?;
+    let (mut salon, mut bedroom) = home(&service).await?;
+    let mut saves = Vec::new();
+    for (number, system) in (0..).zip(SystemId::ALL) {
+        let content = [number; 4096];
+        let game = salon.import(&content)?;
+        assert_eq!(bedroom.import(&content)?, game);
+        let save_dir = salon.save_dir(&game);
+        fs::create_dir_all(&save_dir)?;
+        kept::restore(system.as_str(), &save_dir)?;
+        saves.push((system, game, written(&save_dir)?));
+    }
+    salon
+        .library
+        .answer_for_profile(&salon.player, ProfileAnswer::Add)?;
+    salon.node()?.changed();
+    let known = salon.library.device_list()?;
+    let attic = (known.devices()).find(|it| it.kind == DeviceKind::HomeService);
+    let attic = attic.ok_or("no service")?.key;
+    let all_are_there = async {
+        loop {
+            let answer = salon.asks(&attic, Request::Saves).await?;
+            if matches!(answer, Answer::Saves(there) if there.len() == saves.len()) {
+                return Ok::<_, Box<dyn std::error::Error>>(());
+            }
+            sleep(Duration::from_millis(20)).await;
+        }
+    };
+    timeout(LIMIT, all_are_there).await??;
+    salon.turn_off().await;
+
+    bedroom.join(service.address().await?).await?;
+    until("the players are known", || {
+        Ok(!bedroom.library.home_players()?.is_empty())
+    })
+    .await?;
+    let answer = ProfileAnswer::SameAs(salon.player);
+    assert!(
+        bedroom
+            .library
+            .answer_for_profile(&bedroom.player, answer)?
+    );
+    bedroom.node()?.changed();
+    for (system, game, expected) in saves {
+        until(&format!("the save of {system} is here"), || {
+            bedroom.library.waiting_saves(&bedroom.player, &game)?;
+            let save_dir = bedroom.save_dir(&game);
+            Ok(save_dir.exists() && written(&save_dir)? == expected)
+        })
+        .await?;
+    }
+    Ok(())
 }
 
 #[tokio::test(flavor = "multi_thread")]

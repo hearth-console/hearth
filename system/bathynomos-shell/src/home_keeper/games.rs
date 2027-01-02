@@ -477,6 +477,9 @@ impl<R: Fn(Report)> Keeper<R> {
                 coming.state = TransferState::Failed(TransferFailure::Failed);
             }
         } else {
+            if let TransferState::Failed(why) = state {
+                warn!(game = %key.game, ?why, "a game that was asked for did not come");
+            }
             coming.state = state;
         }
         self.tell_transfers();

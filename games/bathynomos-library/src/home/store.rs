@@ -7,12 +7,12 @@ use std::sync::Arc;
 use bathynomos_peer::{
     CoverSize, GameKey, Item, Layout, Marks, Offer, Overview, Player, PublicKey, Reception,
     SaveHead, SaveKey, SaveOffer, Statement, Statements, Store, StoreError, StoreResult,
+    digest_as_sent,
 };
 use bathynomos_save::Digest;
 use tracing::warn;
 
 use super::choices::is_lack_of_room;
-use super::digest_of;
 use super::incoming::Checked;
 use super::sources::Sources;
 use crate::library::{Error, Library, Result};
@@ -61,11 +61,11 @@ impl Library {
     fn overview(&self) -> Result<Overview> {
         Ok(Overview {
             devices: self.devices_digest()?,
-            players: digest_of(&self.players_known()?.all())?,
-            marks: digest_of(&self.marks()?)?,
-            layouts: digest_of(&self.shared_layouts()?)?,
-            saves: digest_of(&self.save_heads()?)?,
-            wanted: digest_of(&self.wanted_games()?)?,
+            players: digest_as_sent(&self.players_known()?.all())?,
+            marks: digest_as_sent(&self.marks()?)?,
+            layouts: digest_as_sent(&self.shared_layouts()?)?,
+            saves: digest_as_sent(&self.save_heads()?)?,
+            wanted: digest_as_sent(&self.wanted_games()?)?,
             games: self.game_revisions()?,
         })
     }

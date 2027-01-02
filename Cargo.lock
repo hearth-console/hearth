@@ -713,6 +713,7 @@ dependencies = [
  "bathynomos-engine",
  "bathynomos-id",
  "bathynomos-machine-report",
+ "bathynomos-test-compositor",
  "bathynomos-test-save",
  "bathynomos-toml",
  "blocking",
@@ -732,7 +733,6 @@ dependencies = [
  "uuid",
  "wayland-client",
  "wayland-protocols",
- "wayland-server",
  "zbus",
 ]
 
@@ -771,6 +771,7 @@ dependencies = [
  "bathynomos-library",
  "bathynomos-peer",
  "bathynomos-save",
+ "bathynomos-test-save",
  "clap",
  "rusqlite",
  "rustix 1.1.6",
@@ -1294,6 +1295,7 @@ dependencies = [
  "async-io",
  "bathynomos-achievements",
  "bathynomos-components",
+ "bathynomos-container",
  "bathynomos-design",
  "bathynomos-games",
  "bathynomos-library",
@@ -1306,10 +1308,12 @@ dependencies = [
  "bathynomos-sounds",
  "bathynomos-sync",
  "bathynomos-system",
+ "bathynomos-test-compositor",
  "bathynomos-test-inputplumber",
  "bathynomos-test-localed",
  "bathynomos-test-n3ds",
  "bathynomos-test-pipewire",
+ "bathynomos-test-systemd",
  "bathynomos-test-sysupdate",
  "bathynomos-test-timedated",
  "bathynomos-test-udisks",
@@ -1418,6 +1422,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "bathynomos-test-compositor"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "rustix 1.1.6",
+ "wayland-protocols",
+ "wayland-server",
+]
+
+[[package]]
 name = "bathynomos-test-dreamcast"
 version = "0.0.0"
 
@@ -1458,12 +1472,15 @@ name = "bathynomos-test-gamepad"
 version = "0.0.0"
 dependencies = [
  "anyhow",
+ "bathynomos-peer",
  "bathynomos-test-endurance",
  "bathynomos-test-save",
  "clap",
  "evdev",
  "rustix 1.1.6",
  "serde_json",
+ "tempfile",
+ "tokio",
 ]
 
 [[package]]
@@ -1572,6 +1589,14 @@ dependencies = [
  "rustix 1.1.6",
  "serde_json",
  "tempfile",
+]
+
+[[package]]
+name = "bathynomos-test-systemd"
+version = "0.0.0"
+dependencies = [
+ "async-io",
+ "zbus",
 ]
 
 [[package]]

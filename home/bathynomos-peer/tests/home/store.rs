@@ -10,10 +10,9 @@ use bathynomos_id::{GameId, ProfileId};
 use bathynomos_peer::{
     CoverSize, DeviceList, GameKey, GameList, GameOffer, Item, Layout, ListedGame, Marks,
     MissingFile, Offer, Overview, Player, PublicKey, Reception, SaveHead, SaveKey, SaveOffer,
-    SecretKey, Statement, Statements, Store, StoreError, StoreResult,
+    SecretKey, Statement, Statements, Store, StoreError, StoreResult, digest_as_sent,
 };
 use bathynomos_save::{Contents, Digest, Entry, Made, Record, SessionId};
-use serde::Serialize;
 use tempfile::TempDir;
 
 use super::Error;
@@ -51,6 +50,8 @@ struct Kept {
     games: BTreeMap<GameKey, GameOffer>,
     covers: BTreeMap<GameKey, Vec<u8>>,
     wanted: BTreeSet<GameKey>,
+    /// What takes the place of those wanted once another device asks for them.
+    wanted_next: Option<BTreeSet<GameKey>>,
     /// The games that each of the others asks for.
     wanted_by: BTreeMap<PublicKey, Vec<GameKey>>,
     arriving: BTreeMap<Item, Offer>,
@@ -80,6 +81,7 @@ impl MemoryStore {
                 games: BTreeMap::new(),
                 covers: BTreeMap::new(),
                 wanted: BTreeSet::new(),
+                wanted_next: None,
                 wanted_by: BTreeMap::new(),
                 arriving: BTreeMap::new(),
                 room: u64::MAX,
@@ -142,6 +144,12 @@ impl MemoryStore {
 
     pub fn set_wanted(&self, games: impl IntoIterator<Item = GameKey>) {
         self.kept().wanted = games.into_iter().collect();
+    }
+
+    /// Has the player ask for other games after another device read the overview, before it
+    /// reads what is asked for.
+    pub fn set_wanted_while_read(&self, games: impl IntoIterator<Item = GameKey>) {
+        self.kept().wanted_next = Some(games.into_iter().collect());
     }
 
     /// What the device `by` asks for, as it said last.
@@ -264,11 +272,6 @@ impl Kept {
     }
 }
 
-fn digest_of(value: &impl Serialize) -> StoreResult<Digest> {
-    let text = serde_json::to_vec(value).map_err(|error| StoreError::Other(error.to_string()))?;
-    Ok(Digest::of(&text))
-}
-
 fn contents_of(offer: &Offer) -> &Contents {
     match offer {
         Offer::Save(offer) => &offer.contents,
@@ -281,12 +284,12 @@ impl Store for MemoryStore {
         let saves = self.saves()?;
         let kept = self.kept();
         Ok(Overview {
-            devices: digest_of(&kept.devices.statements())?,
-            players: digest_of(&kept.players)?,
-            marks: digest_of(&kept.marks)?,
-            layouts: digest_of(&kept.layouts)?,
-            saves: digest_of(&saves)?,
-            wanted: digest_of(&kept.wanted)?,
+            devices: digest_as_sent(&kept.devices.statements())?,
+            players: digest_as_sent(&kept.players)?,
+            marks: digest_as_sent(&kept.marks)?,
+            layouts: digest_as_sent(&kept.layouts)?,
+            saves: digest_as_sent(&saves)?,
+            wanted: digest_as_sent(&kept.wanted)?,
             games: kept
                 .lists
                 .iter()
@@ -413,7 +416,11 @@ impl Store for MemoryStore {
     }
 
     fn wanted(&self) -> StoreResult<Vec<GameKey>> {
-        Ok(self.kept().wanted.iter().cloned().collect())
+        let mut kept = self.kept();
+        if let Some(next) = kept.wanted_next.take() {
+            kept.wanted = next;
+        }
+        Ok(kept.wanted.iter().cloned().collect())
     }
 
     fn learn_wanted(&self, from: &PublicKey, games: Vec<GameKey>) -> StoreResult<()> {

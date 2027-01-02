@@ -18,7 +18,7 @@ use std::time::SystemTime;
 
 use bathynomos_peer::{
     Changes, Device, DeviceKind, DeviceList, GameList, Introduction, KeyError, ListError,
-    PublicKey, SecretKey, Statement, Statements, is_device_name,
+    PublicKey, SecretKey, Statement, Statements, digest_as_sent, is_device_name,
 };
 use bathynomos_save::Digest;
 use rusqlite::params;
@@ -26,7 +26,6 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use tracing::error;
 
-use super::digest_of;
 use crate::library::{
     Error, Library, Result, decoded, from_unix_seconds, lock, sync_dir, unix_seconds,
 };
@@ -632,7 +631,7 @@ impl Library {
     }
 
     pub(super) fn devices_digest(&self) -> Result<Digest> {
-        self.with_own(|own| digest_of(&own.stored.list))
+        self.with_own(|own| Ok(digest_as_sent(&own.stored.list)?))
     }
 }
 

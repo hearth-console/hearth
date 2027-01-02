@@ -21,7 +21,7 @@ use crate::key::PublicKey;
 use crate::message::{Answer, COVER_LIMIT, Request};
 use crate::node::{Event, Part, RequestError};
 use crate::shared::{CoverSize, GameKey, SaveKey};
-use crate::store::{Item, Overview, Store, StoreError, StoreResult};
+use crate::store::{Item, Overview, Store, StoreError, StoreResult, digest_as_sent};
 use crate::transfer::{self, Failure};
 use crate::transport::{Closing, Connection, TransportError};
 use crate::{serve, wire};
@@ -254,7 +254,9 @@ enum Pause {
     Refused,
 }
 
-/// What a device held when it was last looked at.
+/// What a device held when it was last looked at. A part may change between its digest in the
+/// overview and its content: the digest kept is that of the content. A device of a newer
+/// version may say more than this one reads: its parts then come again at each change there.
 #[derive(Default)]
 struct Seen {
     digests: BTreeMap<Part, Digest>,
@@ -334,10 +336,13 @@ async fn look(hub: &Arc<Hub>, session: &Session, seen: &mut Seen) -> Result<bool
                     _ => None,
                 });
                 if let Some(all) = got.await? {
+                    let digest = digest_as_sent(&all).map_err(StoreError::from)?;
                     is_new =
                         learn(hub, session, Part::$part, move |store| store.$learn(all)).await?;
+                    seen.digests.insert(Part::$part, digest);
+                } else {
+                    saw(&theirs, seen, Part::$part);
                 }
-                saw(&theirs, seen, Part::$part);
             }
             is_new
         }};
@@ -349,10 +354,7 @@ async fn look(hub: &Arc<Hub>, session: &Session, seen: &mut Seen) -> Result<bool
     // Before the rest, which must not hold them up if it cannot be read.
     let mut is_whole = true;
     if differs(&own, &theirs, seen, Part::Saves) {
-        is_whole = fetch_saves(hub, session).await?;
-        if is_whole {
-            saw(&theirs, seen, Part::Saves);
-        }
+        is_whole = fetch_saves(hub, session, &theirs, seen).await?;
     }
     exchange!(Marks, learn_marks);
     exchange!(Layouts, learn_layouts);
@@ -376,13 +378,16 @@ async fn fetch_wanted(
         Answer::Wanted(games) => Some(games),
         _ => None,
     });
-    if let Some(games) = wanted.await? {
-        let from = session.peer.key;
-        hub.store(move |store| store.learn_wanted(&from, games))
-            .await?;
-        hub.tell(Event::Learnt(Part::Wanted));
-    }
-    saw(theirs, seen, Part::Wanted);
+    let Some(games) = wanted.await? else {
+        saw(theirs, seen, Part::Wanted);
+        return Ok(());
+    };
+    let digest = digest_as_sent(&games).map_err(StoreError::from)?;
+    let from = session.peer.key;
+    hub.store(move |store| store.learn_wanted(&from, games))
+        .await?;
+    hub.tell(Event::Learnt(Part::Wanted));
+    seen.digests.insert(Part::Wanted, digest);
     Ok(())
 }
 
@@ -392,6 +397,7 @@ fn differs(own: &Overview, theirs: &Overview, seen: &Seen, part: Part) -> bool {
     digest != digest_of(own, part) && digest.as_ref() != seen.digests.get(&part)
 }
 
+/// Notes a part whose content did not come, or that only ever grows.
 fn saw(theirs: &Overview, seen: &mut Seen, part: Part) {
     if let Some(digest) = digest_of(theirs, part) {
         seen.digests.insert(part, digest);
@@ -399,14 +405,21 @@ fn saw(theirs: &Overview, seen: &mut Seen, part: Part) {
 }
 
 /// Fetches the saves that this device lacks. False when one is to be tried again.
-async fn fetch_saves(hub: &Arc<Hub>, session: &Session) -> Result<bool, Pause> {
+async fn fetch_saves(
+    hub: &Arc<Hub>,
+    session: &Session,
+    theirs: &Overview,
+    seen: &mut Seen,
+) -> Result<bool, Pause> {
     let heads = get(session, Request::Saves, |answer| match answer {
         Answer::Saves(heads) => Some(heads),
         _ => None,
     });
     let Some(heads) = heads.await? else {
+        saw(theirs, seen, Part::Saves);
         return Ok(true);
     };
+    let digest = digest_as_sent(&heads).map_err(StoreError::from)?;
     let from = session.connection.peer;
     let lacking = hub.store(move |store| store.lacking(&from, heads)).await?;
     let mut arriving = Arriving::new(hub, from, &lacking);
@@ -433,6 +446,9 @@ async fn fetch_saves(hub: &Arc<Hub>, session: &Session) -> Result<bool, Pause> {
         if let Item::Save(key) = &item {
             arriving.has_ended(key);
         }
+    }
+    if is_whole {
+        seen.digests.insert(Part::Saves, digest);
     }
     Ok(is_whole)
 }

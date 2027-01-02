@@ -1,6 +1,7 @@
 //! Drives the console with the gamepad alone, as a player would, waiting
 //! for what the shell and the game host log before each next press.
 
+use std::net::{IpAddr, Ipv4Addr, UdpSocket};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
@@ -11,6 +12,7 @@ use bathynomos_test_save::RomCounts;
 
 use crate::Machine;
 use crate::controller::{Controller, Press};
+use crate::damage::Damage;
 use crate::journal::{Event, Journal};
 use crate::recording::Recording;
 use crate::rest::{self, Service};
@@ -85,6 +87,10 @@ const DEVICE_AWAY: Event = shell("a device of the home no longer answers");
 const GAME_TAKEN: Event = shell("another console takes a game");
 const GAME_PROPOSED: Event = shell("a console sends a game");
 const GAME_ARRIVED: Event = shell("a game that was asked for is here");
+const GAME_CAME_DAMAGED: Event = Event {
+    fields: &[("WHY", "Damaged")],
+    ..shell("a game that was asked for did not come")
+};
 const ONE_GAME_WAITS: Event = Event {
     fields: &[("IMPORTED", "1"), ("UPDATED", "1"), ("FAILED", "0")],
     ..IMPORT_FINISHED
@@ -353,8 +359,15 @@ const FIRST_BOOT_RECORD: &str = "/var/lib/bathynomos/first-boot.toml";
 
 /// The saves of every profile.
 const SAVES: &str = "/var/lib/bathynomos/saves";
+/// The games of the library, each in a directory that has the name of its saves.
+const GAMES: &str = "/var/lib/bathynomos/library/games";
+/// The one file there of a game that was the file of its ROM.
+const GAME_FILE: &str = "game.gba";
 /// Where the library keeps what a transfer downloads.
 const TRANSFERS: &str = "/var/lib/bathynomos/library/transfers";
+
+/// The machine that gives the consoles of one network their addresses, as QEMU numbers it.
+const NETWORK_MACHINE: Ipv4Addr = Ipv4Addr::new(10, 0, 2, 2);
 
 /// The network cards, among them those of a cable.
 const NETWORK_CARDS: &str = "/sys/class/net";
@@ -1354,9 +1367,28 @@ impl Driver {
 
     /// Tells the drives of the other consoles that this one is at `step`.
     pub fn reach(step: &str) -> Result<()> {
-        println!("reached: {step}");
+        write_step(step, "")
+    }
+
+    /// As `reach`, with the address that this console has on the network.
+    pub fn reach_with_address(step: &str) -> Result<()> {
+        // Nothing is sent: the kernel says from which address it would be.
+        let socket = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).context("opening a socket")?;
+        socket
+            .connect((NETWORK_MACHINE, bathynomos_peer::PORT))
+            .context("finding the address of this console")?;
+        let address = socket.local_addr()?.ip();
+        println!("this console is at {address}");
+        write_step(step, &address.to_string())
+    }
+
+    /// The address that another console gave with `step`.
+    pub fn address_at(&self, step: &str) -> Result<IpAddr> {
+        self.wait_for_step(step)?;
         let path = Path::new(STEPS).join(step);
-        fs::write(&path, "").with_context(|| format!("writing {}", path.display()))
+        let address =
+            fs::read_to_string(&path).with_context(|| format!("reading {}", path.display()))?;
+        address.parse().context("parsing the address of a console")
     }
 
     /// Whether the drive of another console, or the harness, is at `step`.
@@ -1574,16 +1606,53 @@ impl Driver {
 
     /// From home, asks for the first of the games of the other consoles, which are away.
     pub fn ask_for_a_game_elsewhere(&mut self) -> Result<()> {
-        // Add is the first button under the recent row, and All my games the third row of its page.
-        self.controller.press(Press::Down)?;
-        self.press_all(&[Press::Left; LIST_END])?;
-        self.controller.press(Press::A)?;
-        self.press_all(&[Press::Up; LIST_END])?;
+        self.open_add()?;
+        // All my games is its third row.
         self.press_all(&[Press::Down, Press::Down, Press::A])?;
         self.capture("game-elsewhere")?;
         self.controller.press(Press::A)?;
         self.capture("game-asked-for")?;
         self.controller.press(Press::Home)
+    }
+
+    /// From home, makes the first game a favourite, which a console offers once it has more games
+    /// than its home shows.
+    pub fn mark_first_game(&mut self) -> Result<()> {
+        // Beside Play, which has the focus.
+        self.press_all(&[Press::Menu, Press::Right, Press::A])?;
+        self.capture("favourite")?;
+        self.controller.press(Press::B)
+    }
+
+    /// Damages the game that was played, as this console has it.
+    pub fn damage_the_game() -> Result<Damage> {
+        Damage::make(played_game()?.join(GAME_FILE))
+    }
+
+    /// Waits on home until the game that was asked for has come damaged, and checks that it is
+    /// not in the library.
+    pub fn wait_for_a_damaged_game(&mut self) -> Result<()> {
+        self.wait_for(OTHER_CONSOLE_TIMEOUT, GAME_CAME_DAMAGED)?;
+        ensure!(!played_game()?.exists(), "the library has the damaged game");
+        Ok(())
+    }
+
+    /// From home, asks again for the game that came damaged, from the page of the downloads.
+    pub fn ask_again_for_the_game(&mut self) -> Result<()> {
+        self.open_add()?;
+        // The downloads are its first row, and those that wait for the player their first entries.
+        self.controller.press(Press::A)?;
+        self.capture("game-damaged")?;
+        self.press_all(&[Press::A, Press::Home])
+    }
+
+    /// From home, opens the page of Add on its first row.
+    fn open_add(&mut self) -> Result<()> {
+        // The first button under the recent row.
+        self.controller.press(Press::Down)?;
+        self.press_all(&[Press::Left; LIST_END])?;
+        self.controller.press(Press::A)?;
+        self.press_all(&[Press::Up; LIST_END])
     }
 
     /// Waits until the game that was asked for is here.
@@ -2091,13 +2160,35 @@ pub fn systemctl(manager: &[&str], command: &[&str]) -> Result<()> {
 /// How many times the save of the test ROM on this console says that it was started. None
 /// without such a save, or while the library puts another one in its place.
 fn starts_saved() -> Result<Option<u32>> {
-    let mut starts = None;
+    let saves = saves_of_games()?;
+    let counts = saves.iter().filter_map(|save| RomCounts::read(save));
+    Ok(counts.map(|counts| counts.boots).max())
+}
+
+/// Where the library keeps the one game that has a save, if it has it.
+fn played_game() -> Result<PathBuf> {
+    let saves = saves_of_games()?;
+    let [save] = saves.as_slice() else {
+        bail!("{} games have saves, expected one", saves.len());
+    };
+    let game = save.file_name().context("a save without a name")?;
+    Ok(Path::new(GAMES).join(game))
+}
+
+/// The directory of the save of each player in each game.
+fn saves_of_games() -> Result<Vec<PathBuf>> {
+    let mut saves = Vec::new();
     for player in directories(Path::new(SAVES))? {
-        for game in directories(&player)? {
-            starts = starts.max(RomCounts::read(&game).map(|counts| counts.boots));
-        }
+        saves.extend(directories(&player)?);
     }
-    Ok(starts)
+    Ok(saves)
+}
+
+/// Writes `text` where the other consoles look for `step`.
+fn write_step(step: &str, text: &str) -> Result<()> {
+    println!("reached: {step}");
+    let path = Path::new(STEPS).join(step);
+    fs::write(&path, text).with_context(|| format!("writing {}", path.display()))
 }
 
 fn directories(of: &Path) -> Result<Vec<PathBuf>> {

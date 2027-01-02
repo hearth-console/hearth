@@ -31,10 +31,10 @@ use bathynomos_peer::{
     CoverSize, Device, DeviceKind, DeviceList, GameKey, GameList, GameOffer, Item, Layout,
     ListError, Marks, MissingFile, Offer, Overview, Player, PublicKey, Reception, SaveHead,
     SaveKey, SaveOffer, SecretKey, Statement, Statements, Store, StoreError, StoreResult,
+    digest_as_sent,
 };
 use bathynomos_save::Digest;
 use rusqlite::Connection;
-use serde::Serialize;
 use tracing::{error, info, warn};
 
 use self::covers::{Covers, SMALL};
@@ -401,7 +401,7 @@ impl HomeStore {
         let covers = lists::own_covers(&self.database.lock())?;
         let cover = |key: &GameKey| covers.get(key).copied().flatten();
         let games = games::list(&self.games, self.shelf.as_ref(), &cover)?;
-        let digest = digest_of(&games)?;
+        let digest = digest_as_sent(&games)?;
         let revision = lists::own_revision(&self.database.lock(), &digest)?;
         Ok(Some(GameList { revision, games }))
     }
@@ -419,11 +419,11 @@ impl HomeStore {
             return Ok(digests);
         }
         let digests = Digests {
-            players: digest_of(&self.players()?)?,
-            marks: digest_of(&self.marks()?)?,
-            layouts: digest_of(&self.layouts()?)?,
-            saves: digest_of(&self.saves()?)?,
-            wanted: digest_of(&self.wanted()?)?,
+            players: digest_as_sent(&self.players()?)?,
+            marks: digest_as_sent(&self.marks()?)?,
+            layouts: digest_as_sent(&self.layouts()?)?,
+            saves: digest_as_sent(&self.saves()?)?,
+            wanted: digest_as_sent(&self.wanted()?)?,
         };
         *lock(&self.digests) = Some((changes, digests));
         Ok(digests)
@@ -702,7 +702,7 @@ impl Store for HomeStore {
         let mut games = lists::revisions(&self.database.lock())?;
         games.extend(own.map(|list| (key, list.revision)));
         Ok(Overview {
-            devices: digest_of(&self.devices()?)?,
+            devices: digest_as_sent(&self.devices()?)?,
             players: digests.players,
             marks: digests.marks,
             layouts: digests.layouts,
@@ -1005,11 +1005,6 @@ impl Store for HomeStore {
         self.drop_covers()?;
         Ok(true)
     }
-}
-
-fn digest_of(value: &impl Serialize) -> StoreResult<Digest> {
-    let bytes = serde_json::to_vec(value).map_err(io::Error::from)?;
-    Ok(Digest::of(&bytes))
 }
 
 fn from_list(error: ListError) -> StoreError {

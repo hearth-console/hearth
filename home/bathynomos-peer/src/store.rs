@@ -14,8 +14,13 @@ use crate::shared::{
     CoverSize, GameKey, GameOffer, Layout, Marks, Player, SaveHead, SaveKey, SaveOffer,
 };
 
-/// A digest of each part of what a device holds: another device asks only for those that
-/// changed since it last did.
+/// The digest of a value as it is sent, which tells whether it changed.
+pub fn digest_as_sent(value: &(impl Serialize + ?Sized)) -> io::Result<Digest> {
+    Ok(Digest::of(&serde_json::to_vec(value)?))
+}
+
+/// The digest of each part of what a device holds, as [`digest_as_sent`] makes it: another
+/// device asks only for those that changed since it last did.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub struct Overview {
     pub devices: Digest,

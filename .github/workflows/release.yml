@@ -156,6 +156,7 @@ jobs:
     with:
       version: ${{ needs.prepare.outputs.version }}
       new-kernel: ${{ needs.prepare.outputs.rehearsal == 'false' }}
+      cuts: ${{ (inputs.alpha || needs.prepare.outputs.rehearsal == 'true') && 10 || 100 }}
 
   arm64:
     name: arm64

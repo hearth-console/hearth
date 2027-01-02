@@ -32,14 +32,13 @@ zbus = { version = "6.9", features = ["p2p"] }
 anyhow.workspace = true
 clap.workspace = true
 bathynomos-engine = { path = "../bathynomos-engine" }
+bathynomos-test-compositor = { path = "../../tests/bathynomos-test-compositor" }
 bathynomos-test-save = { path = "../../tests/bathynomos-test-save" }
 openssl = "0.10"
-rustix = { version = "1", features = ["event", "process"] }
+rustix = { version = "1", features = ["process"] }
 sd-notify = "0.5"
 signal-hook = "0.3"
 tempfile.workspace = true
-wayland-server = "0.31"
-wayland-protocols = { version = "0.32", features = ["server", "staging"] }
 
 # Needs a systemd user manager: see the file's documentation.
 [[test]]

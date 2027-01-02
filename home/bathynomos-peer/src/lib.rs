@@ -53,7 +53,7 @@ pub use shared::{
 };
 pub use store::{
     Item, MissingFile, Offer, Overview, Reception, SMALL_FILE, SMALL_FILES_BYTES,
-    SMALL_FILES_COUNT, Store, StoreError, StoreResult,
+    SMALL_FILES_COUNT, Store, StoreError, StoreResult, digest_as_sent,
 };
 pub use transport::{
     Access, Arrival, Closing, Connection, Guests, PORT, Standing, Transport, TransportError, Use,

@@ -49,12 +49,15 @@ bathynomos-qt-build = { path = "../../interface/bathynomos-qt-build" }
 pkg-config = "0.3"
 
 [dev-dependencies]
+bathynomos-container = { path = "../../games/bathynomos-container" }
 bathynomos-media-pages = { path = "../../interface/bathynomos-media-pages" }
+bathynomos-test-compositor = { path = "../../tests/bathynomos-test-compositor" }
 bathynomos-test-inputplumber = { path = "../../tests/bathynomos-test-inputplumber" }
 bathynomos-test-localed = { path = "../../tests/bathynomos-test-localed" }
 bathynomos-test-n3ds = { path = "../../tests/bathynomos-test-n3ds" }
 bathynomos-test-pipewire = { path = "../../tests/bathynomos-test-pipewire" }
 bathynomos-test-sysupdate = { path = "../../tests/bathynomos-test-sysupdate" }
+bathynomos-test-systemd = { path = "../../tests/bathynomos-test-systemd" }
 bathynomos-test-timedated = { path = "../../tests/bathynomos-test-timedated" }
 bathynomos-test-udisks = { path = "../../tests/bathynomos-test-udisks" }
 xkbcommon = "0.8"

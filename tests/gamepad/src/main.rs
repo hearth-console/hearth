@@ -8,6 +8,7 @@
 //! before each next step (see `drive.rs`).
 
 mod controller;
+mod damage;
 mod drive;
 mod endurance;
 mod gadget;
@@ -17,6 +18,7 @@ mod journal;
 mod listeners;
 mod recording;
 mod rest;
+mod stranger;
 mod usage;
 mod xpad;
 
@@ -150,6 +152,9 @@ enum Mode {
         #[arg(long)]
         pictured: bool,
     },
+    /// As `update`, from the USB drive, on a console that has a game: a new one plays and closes it
+    /// before.
+    UpdateWithSave { recording: PathBuf },
     /// Installs the system from the installation medium, then restarts the console.
     Install,
     /// Goes through the first boot, has the console erase everything from Settings while it
@@ -205,7 +210,9 @@ enum Mode {
     },
     /// After `my-devices`, on the same three consoles: goes on from the saves of each other while
     /// they are not all connected, chooses between two saves that both moved forward, brings back
-    /// a game of a console that was away, and takes the third console out of the home.
+    /// a game of a console that was away, whose copy is damaged at first, and takes the third
+    /// console out of the home. The favourite of the first is that of all, and a device that is
+    /// of no home is refused.
     DevicesApart {
         recording: PathBuf,
         /// The number of this console.
@@ -474,6 +481,17 @@ fn drive(machine: Machine, mode: Mode) -> Result<Controller> {
                 driver
             };
             driver.restart_updated(pictured)?;
+            driver
+        }
+        Mode::UpdateWithSave { recording } => {
+            let recording = read(&recording)?;
+            let is_new = !Driver::is_set_up();
+            let mut driver = Driver::start_with_update(machine)?;
+            if is_new {
+                play_once(&mut driver, &recording)?;
+            }
+            driver.apply_update()?;
+            driver.restart_updated(false)?;
             driver
         }
         Mode::Profiles { recording } => {
@@ -822,6 +840,8 @@ fn first_apart(driver: &mut Driver, recording: &Recording) -> Result<()> {
     })?;
     driver.plug_network(false)?;
     Driver::reach("first-is-apart")?;
+    // The others hear of it with the saves that follow.
+    driver.mark_first_game()?;
 
     // The save of the third, which the second carries.
     driver.wait_for_step("third-is-apart")?;
@@ -838,7 +858,11 @@ fn first_apart(driver: &mut Driver, recording: &Recording) -> Result<()> {
     driver.plug_network(false)?;
     Driver::reach("first-is-away")?;
     driver.wait_for_step("game-asked-for")?;
+    let damage = Driver::damage_the_game()?;
     driver.plug_network(true)?;
+    driver.wait_for_step("damage-refused")?;
+    damage.repair()?;
+    Driver::reach("game-repaired")?;
     driver.wait_for_save_of(7)?;
 
     driver.wait_for_step("third-is-away")?;
@@ -870,6 +894,10 @@ fn second_apart(driver: &mut Driver, recording: &Recording) -> Result<()> {
     driver.wait_until_alone(2)?;
     driver.ask_for_a_game_elsewhere()?;
     Driver::reach("game-asked-for")?;
+    driver.wait_for_a_damaged_game()?;
+    Driver::reach("damage-refused")?;
+    driver.wait_for_step("game-repaired")?;
+    driver.ask_again_for_the_game()?;
     driver.wait_for_the_game_asked_for()?;
     Driver::reach("game-back")?;
     driver.plug_network(false)?;
@@ -878,6 +906,7 @@ fn second_apart(driver: &mut Driver, recording: &Recording) -> Result<()> {
 
     driver.wait_at_home_until("the removal is known here", home_list::has_a_removal)?;
     Driver::reach("removal-on-second")?;
+    Driver::reach_with_address("second-is-at")?;
     driver.wait_for_step("third-is-out")
 }
 
@@ -927,6 +956,8 @@ fn third_apart(driver: &mut Driver, recording: &Recording) -> Result<()> {
         Ok(listeners::ensure_none().is_ok())
     })?;
     driver.capture("taken-out")?;
+    let second = driver.address_at("second-is-at")?;
+    stranger::ensure_refused(second)?;
     Driver::reach("third-is-out")
 }
 

@@ -28,6 +28,7 @@ tracing-subscriber.workspace = true
 [dev-dependencies]
 bathynomos-container = { path = "../../games/bathynomos-container" }
 bathynomos-library = { path = "../../games/bathynomos-library" }
+bathynomos-test-save = { path = "../../tests/bathynomos-test-save" }
 tempfile.workspace = true
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 

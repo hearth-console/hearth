@@ -9,7 +9,6 @@
 //! Each check logs `check=<name> result=pass|fail|blocked[ detail=<text>]`, then the run logs
 //! `done passed=<n> failed=<n> blocked=<n>`.
 
-mod compositor;
 mod engine;
 mod installer;
 mod runner;
@@ -18,6 +17,7 @@ mod server;
 use std::path::PathBuf;
 use std::process::{Command, ExitCode};
 
+use bathynomos_test_compositor as compositor;
 use clap::{Parser, Subcommand};
 
 #[derive(Parser)]

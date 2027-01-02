@@ -1,6 +1,6 @@
-//! A Wayland server offering only `wp_security_context_manager_v1`, for runs without the
-//! real compositor. It records every context; a game's own connection is not needed, since
-//! the probe engine only checks that the context socket accepts connections.
+//! Test support: a Wayland server offering only `wp_security_context_manager_v1`, for runs
+//! without the real compositor. It records every context, whose socket accepts connections
+//! that nothing answers.
 
 use std::os::fd::OwnedFd;
 use std::path::Path;

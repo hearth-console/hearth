@@ -1,0 +1,15 @@
+[package]
+name = "bathynomos-test-systemd"
+description = "Test support: a fake service manager that runs one game, and a fake logind"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+async-io = "2"
+zbus = { version = "6.9", features = ["p2p"] }
+
+[lints]
+workspace = true

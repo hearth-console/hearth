@@ -18,12 +18,11 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
-use bathynomos_peer::{Item, MissingFile, Offer, PublicKey, Reception};
+use bathynomos_peer::{Item, MissingFile, Offer, PublicKey, Reception, digest_as_sent};
 use bathynomos_save::{Contents, Digest};
 use tracing::warn;
 
 use super::choices::create_durably;
-use super::digest_of;
 use super::kept::{FILES_DIR, file_in, is_file, write_json};
 use super::sent::{FROM_FILE, sender};
 use crate::import::STORAGE_RESERVE;
@@ -466,7 +465,9 @@ impl Library {
     }
 
     fn incoming_dir_of(&self, item: &Item) -> Result<PathBuf> {
-        Ok(self.incoming_dir(item).join(digest_of(item)?.to_string()))
+        Ok(self
+            .incoming_dir(item)
+            .join(digest_as_sent(item)?.to_string()))
     }
 }
 

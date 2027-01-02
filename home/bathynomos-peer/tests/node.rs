@@ -1097,6 +1097,38 @@ async fn what_the_players_share_reaches_every_console() -> TestResult {
 }
 
 #[tokio::test]
+async fn a_request_that_changes_while_it_is_read_and_changes_back_is_learnt() -> TestResult {
+    let (one, mut other) = two_connected().await?;
+    let by = one.id();
+    let request = |name: &str| {
+        vec![GameKey {
+            game: game(name),
+            version: Digest::of(name.as_bytes()),
+        }]
+    };
+    one.store.set_wanted(request("before"));
+    one.node()?.changed();
+    other
+        .wait_until("an earlier request", |store| {
+            store.wanted_by(&by) == request("before")
+        })
+        .await?;
+    one.store.set_wanted(request("A"));
+    one.store.set_wanted_while_read(request("B"));
+    one.node()?.changed();
+    other
+        .wait_until("the request", |store| store.wanted_by(&by) == request("B"))
+        .await?;
+    one.store.set_wanted(request("A"));
+    one.node()?.changed();
+    other
+        .wait_until("the first request", |store| {
+            store.wanted_by(&by) == request("A")
+        })
+        .await
+}
+
+#[tokio::test]
 async fn a_game_removed_from_the_home_service_leaves_its_list() -> TestResult {
     let mut one = Member::console("One").await?;
     let mut service = Member::new("Service", DeviceKind::HomeService).await?;

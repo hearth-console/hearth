@@ -1,0 +1,17 @@
+[package]
+name = "bathynomos-test-compositor"
+description = "Test support: the part of a Wayland compositor that confines games"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+anyhow.workspace = true
+rustix = { version = "1", features = ["event"] }
+wayland-protocols = { version = "0.32", features = ["server", "staging"] }
+wayland-server = "0.31"
+
+[lints]
+workspace = true

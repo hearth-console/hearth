@@ -571,17 +571,20 @@ pub enum Scenario {
     PlayerEngine,
     /// Three consoles on one network, on which nothing of them listens at first. With a gamepad on
     /// each, the players add the second to the first, then the third, comparing the digits that
-    /// both show, and say that they are one player. The first console, which alone has a game,
-    /// sends it to each other, whose player takes it. The player then plays it for a while on
-    /// each console in turn, and each start must find the save of the one before.
+    /// both show, and say that they are one player. The first console, which alone has games,
+    /// sends the first of them to each other, whose player takes it. The player then plays it for a
+    /// while on each console in turn, and each start must find the save of the one before.
     MyDevices,
     /// The three consoles of `my-devices`, each on the disk that it left. The cables of their
     /// network are unplugged and plugged in between turns. A save goes from the third to the first
     /// through the second alone. The first and the third then both go on from it: the third, which
-    /// has both saves, asks which one to continue. The second removes the game, asks for it from
-    /// All my games while the others are away, gets it from the first once that one is back, and
-    /// plays it with its own cable unplugged. Last, the first removes the third, which is away:
-    /// the second alone is there when the third comes back, and refuses it.
+    /// has both saves, asks which one to continue. The second removes the game and asks for it
+    /// from All my games while the others are away. The first comes back with a wrong byte in its
+    /// copy, which the second refuses; once the byte is right again, the player asks again and
+    /// gets the game, and plays it with the cable of the second unplugged. Then the first removes
+    /// the third, which is away: the second alone is there when the third comes back, and refuses
+    /// it, as it refuses a device of no home. What the player made a favourite on the first, while
+    /// it was away, is one on each console in the end.
     DevicesApart,
     /// Two consoles and the home service, on one network. The service is paired with the first
     /// console, which then adds the second. Both power off. From then on they are never on
@@ -1477,7 +1480,8 @@ fn boot_and_unit(
 ///   does. Both fail if the update cannot be applied or on any other sequence of versions.
 /// - Power cuts passes once the installed version booted any number of times and the new
 ///   version once, ended its trial and passes as Boot does, with the player's data intact
-///   in every boot after the first. It fails as Update does.
+///   in every boot after the first. The game and its save are checked once it is over. It fails
+///   as Update does.
 /// - Install passes once the medium installed the system in the first boot, after it refused
 ///   to install it on itself, and the second passes as Boot does, in the language chosen in
 ///   the first, with the state that the first gave the installer. It fails on a third boot,

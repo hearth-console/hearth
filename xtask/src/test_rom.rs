@@ -18,6 +18,10 @@ use crate::{cover, repo_root, run_command};
 const SOURCE_DIR: &str = "tests/roms";
 const OUTPUT_DIR: &str = "out/roms";
 
+/// Games that are never played. With the test ROM, they are more than the home of the console
+/// shows, which from then on leads to the whole library and offers favourites.
+const GAMES_ON_THE_SHELF: u32 = 12;
+
 /// Options of every program: Thumb code that needs no C library.
 const PROGRAM: [&str; 8] = [
     "-mthumb",
@@ -52,6 +56,7 @@ pub fn run() -> Result<()> {
     write_gamecube_and_wii_games(&build_dir)?;
     write_games_for_a_machine(&build_dir)?;
     write_dreamcast_game(&build_dir)?;
+    write_shelf(&build_dir)?;
     let cover = build_dir.join("bathynomos-test.png");
     cover::write(&cover)?;
     println!("test cover: {}", cover.display());
@@ -152,6 +157,19 @@ fn write_dreamcast_game(build_dir: &Path) -> Result<()> {
     fs::write(&path, bathynomos_test_dreamcast::Game::new().disc())
         .with_context(|| format!("failed to write {}", path.display()))?;
     println!("test disc: {}", path.display());
+    Ok(())
+}
+
+/// Writes the games of the shelf, whose titles come after that of the test ROM.
+fn write_shelf(build_dir: &Path) -> Result<()> {
+    let shelf = build_dir.join("shelf");
+    fs::create_dir_all(&shelf).with_context(|| format!("failed to create {}", shelf.display()))?;
+    for number in 1..=GAMES_ON_THE_SHELF {
+        let path = shelf.join(format!("Shelf {number:02}.gba"));
+        fs::write(&path, format!("game {number} of the shelf"))
+            .with_context(|| format!("failed to write {}", path.display()))?;
+    }
+    println!("games never played: {}", shelf.display());
     Ok(())
 }
 

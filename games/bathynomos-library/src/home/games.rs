@@ -17,6 +17,7 @@ use std::time::{Duration, SystemTime};
 use bathynomos_games::{GameId, ProfileId, SystemId};
 use bathynomos_peer::{
     ANSWER_LIMIT, GameKey, GameList, GameOffer, Item, ListedGame, PublicKey, Statement,
+    digest_as_sent,
 };
 use bathynomos_save::{Contents, Digest, Entry, Part};
 use rusqlite::{OptionalExtension, params};
@@ -24,7 +25,6 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use tracing::{error, info, warn};
 
-use super::digest_of;
 use super::players::{read_json, to_json};
 use super::received::is_acceptable;
 use super::sent_games::shown_game;
@@ -271,7 +271,7 @@ impl Library {
         }
         games.sort_by(|a, b| a.key.cmp(&b.key));
         games.truncate(MAX_GAMES);
-        let listed = digest_of(&games)?;
+        let listed = digest_as_sent(&games)?;
         let revision = self.with_own(|own| own.games_revision(listed))?;
         Ok(GameList { revision, games })
     }

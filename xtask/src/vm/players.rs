@@ -5,9 +5,9 @@ use std::path::Path;
 use std::time::{Duration, SystemTime};
 
 use anyhow::{Context, Result, bail, ensure};
-use bathynomos_library::{DISC_READER, Library, ProfileName};
+use bathynomos_library::ProfileName;
 
-use super::save::{RECORDING_SECONDS, Save};
+use super::save::{RECORDING_SECONDS, Save, open_library};
 use super::scenario::Scenario;
 
 /// The players in the order of their profiles: the name that the gamepad or the finger typed,
@@ -28,9 +28,7 @@ const PLAY_TIME_MARGIN: Duration = Duration::from_secs(10);
 /// Checks the saves and the library that `scenario` left in `data`, a copy of the player's data,
 /// and returns the seconds the game ran.
 pub fn check(scenario: Scenario, data: &Path) -> Result<u32> {
-    // The catalog only names games on their way in.
-    let library = Library::open(data, &data.join("catalog"), Path::new(DISC_READER))
-        .context("failed to open the exported library")?;
+    let library = open_library(data)?;
     let games = library.games()?;
     let [game] = games.as_slice() else {
         bail!("the library has {} games, expected one", games.len());

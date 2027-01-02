@@ -33,13 +33,10 @@ mod sets;
 mod sources;
 mod store;
 
-use std::io;
 use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::SystemTime;
 
-use bathynomos_save::Digest;
-use serde::Serialize;
 use tracing::error;
 
 pub use carried::{MAX_CARRIED, MAX_CARRIED_SAVE};
@@ -160,10 +157,4 @@ impl Library {
         }
         Ok(())
     }
-}
-
-/// The digest of a value as it is sent, which tells whether it changed.
-fn digest_of(value: &(impl Serialize + ?Sized)) -> Result<Digest> {
-    let bytes = serde_json::to_vec(value).map_err(io::Error::from)?;
-    Ok(Digest::of(&bytes))
 }

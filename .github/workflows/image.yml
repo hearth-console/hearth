@@ -27,6 +27,10 @@ on:
         description: Build the kernel here, rather than take the one that another run built
         type: boolean
         required: true
+      cuts:
+        description: As for a run by hand
+        type: number
+        required: true
   # Only the runs of main save the caches that the others use.
   schedule:
     - cron: "17 3,15 * * *"
@@ -442,6 +446,7 @@ jobs:
           install -D --mode=0644 out/roms/bathynomos-test.gba out/payload/games/bathynomos-test.gba
           install -D --mode=0644 --target-directory=out/payload/import out/roms/bathynomos-test.gba out/roms/bathynomos-test.png out/roms/packaged.bathynomos out/roms/damaged.bathynomos
           install -D --mode=0644 out/roms/two-screens.nds out/payload/two-screens/bathynomos-test.nds
+          install -D --mode=0644 --target-directory=out/payload/shelf out/roms/bathynomos-test.gba out/roms/shelf/*.gba
           install -D --mode=0644 out/roms/dreamcast.chd out/payload/several-consoles/Dreamcast.chd
           install -D --mode=0644 out/roms/game-gear.gg "out/payload/several-consoles/Game Gear.gg"
           install -D --mode=0644 out/roms/gamecube.iso out/payload/several-consoles/GameCube.iso
@@ -646,7 +651,7 @@ jobs:
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: target/debug/xtask vm --twin steam-deck-lcd --scenario my-devices --label my-devices --payload out/payload --timeout 900
 
-      - name: The same consoles, not always connected, pass on a save through another one, ask which of two to continue, bring back a game of one that was away, and refuse one that was removed
+      - name: The same consoles, not always connected, pass on a save through another one, ask which of two to continue, share a favourite, bring back a game of one that was away but not its damaged copy, and refuse one that was removed and a stranger
         if: ${{ !cancelled() && steps.my-devices.outcome == 'success' }}
         run: target/debug/xtask vm --twin steam-deck-lcd --scenario devices-apart --after out/vm/my-devices --label devices-apart --payload out/payload --timeout 900
 
@@ -777,7 +782,7 @@ jobs:
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: target/debug/xtask vm --twin tv-1080p --scenario rollback --label rollback --update out/update --payload out/payload --timeout 600
 
-      - name: Power cuts during an update
+      - name: Power cuts during an update, on a console with a game that was played
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         env:
           CUTS: ${{ inputs.cuts || 10 }}
