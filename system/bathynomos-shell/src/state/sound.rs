@@ -4,6 +4,7 @@ use bathynomos_design::sounds::Sound;
 use bathynomos_design::text_entry::{self, Reply};
 
 use super::add::Add;
+use super::album::AlbumScene;
 use super::clock::Editor;
 use super::import::ImportAccept;
 use super::installer::Installer;
@@ -38,6 +39,7 @@ pub(super) struct Scene {
     elsewhere: Option<super::elsewhere::Scene>,
     import: ImportScene,
     profiles: ProfilesScene,
+    album: Option<AlbumScene>,
     menu_entry: Option<MenuEntry>,
     disc_menu: Option<usize>,
     power_menu: Option<PowerRow>,
@@ -85,6 +87,7 @@ impl Scene {
         ) || self.screen == Screen::HOME && self.home.sorting.is_some()
             || self.add.is_some_and(Add::options_open)
             || (self.elsewhere.as_ref()).is_some_and(|page| page.panel_open())
+            || self.album.is_some_and(|album| album.options.is_some())
     }
 
     fn launching(&self) -> bool {
@@ -133,6 +136,7 @@ impl Scene {
             || self.elsewhere != before.elsewhere
             || self.import != before.import
             || self.profiles != before.profiles
+            || self.album != before.album
             || self.menu_entry != before.menu_entry
             || self.disc_menu != before.disc_menu
             || self.power_menu != before.power_menu
@@ -184,6 +188,7 @@ impl Shell {
                 collection: self.profiles.collection(),
                 picture: self.profiles.picture(),
             },
+            album: self.album.scene(),
             menu_entry: self.menu_entry(),
             disc_menu: self.disc_menu,
             power_menu: self.power_menu(),

@@ -3,8 +3,8 @@ import BathynomOS.Design
 import BathynomOS.Shell
 
 // What the primary output shows: the recent row, the library, Settings, the
-// installer, the first boot, Add, Import, Profiles, the page of a game or one of
-// those it opens, and the panel and dialogs over them. A launch is over it, and
+// installer, the first boot, Add, Import, Profiles, the album, the page of a game or
+// one of those it opens, and the panel and dialogs over them. A launch is over it, and
 // leaves the place as it was.
 WindowContent {
     id: root
@@ -35,6 +35,8 @@ WindowContent {
             return `profiles, place ${shell.profilesPlace}`;
         if (shell.achievementsOpen)
             return "achievements";
+        if (shell.albumOpen)
+            return shell.pictureOpen ? "picture" : "album";
         if (!shell.settingsOpen)
             return shell.libraryOpen ? "library" : "recent";
         switch (shell.settingsPlace) {
@@ -52,8 +54,8 @@ WindowContent {
             return "settings";
         }
     }
-    readonly property bool takesFocus: [Shell.Home, Shell.SettingsScreen, Shell.InstallerScreen, Shell.FirstBoot, Shell.AddScreen, Shell.ImportScreen, Shell.ProfilesScreen, Shell.AchievementsScreen].includes(shell.screen) && showsFocus
-    readonly property bool recentOpen: !shell.libraryOpen && !shell.settingsOpen && !setupOpen && !shell.addOpen && !shell.importOpen && !shell.profilesOpen && !shell.achievementsOpen && !shell.optionsOpen && !itemShows
+    readonly property bool takesFocus: [Shell.Home, Shell.SettingsScreen, Shell.InstallerScreen, Shell.FirstBoot, Shell.AddScreen, Shell.ImportScreen, Shell.ProfilesScreen, Shell.AchievementsScreen, Shell.AlbumScreen].includes(shell.screen) && showsFocus
+    readonly property bool recentOpen: !shell.libraryOpen && !shell.settingsOpen && !setupOpen && !shell.addOpen && !shell.importOpen && !shell.profilesOpen && !shell.achievementsOpen && !shell.albumOpen && !shell.optionsOpen && !itemShows
     readonly property bool libraryOpen: shell.libraryOpen && !shell.optionsOpen && !itemShows
     // Whether the page of a game is open, without one of those over it.
     readonly property bool itemOpen: shell.optionsOpen && !shell.additionsOpen && !shell.buttonsOpen
@@ -72,12 +74,14 @@ WindowContent {
     readonly property bool stageOpen: resetOpen || updateOpen || pairingOpen || playerOrderOpen || addingDeviceOpen
     readonly property bool settingsOpen: shell.settingsOpen && !stageOpen
     readonly property bool setupOpen: shell.firstBootOpen || shell.installerOpen
+    readonly property int pickedPictures: shell.albumPicked.filter(picked => picked).length
+    readonly property bool gridOpen: shell.albumOpen && !shell.pictureOpen
     // Whether no layer is over home, so that it shows its focus. A launch is
     // not a layer: the chosen tile stays focused.
-    readonly property bool showsFocus: !layered && !shell.optionsOpen && shell.sortingFocus < 0 && !shell.transferOptionsOpen && !shell.textEntry.open
+    readonly property bool showsFocus: !layered && !shell.optionsOpen && shell.sortingFocus < 0 && shell.albumOptionFocus < 0 && !shell.transferOptionsOpen && !shell.textEntry.open
     readonly property bool portrait: height > width
     // Whether a dialog or quick access is over what the window shows.
-    readonly property bool layered: shell.screen === Shell.QuickAccess || shell.homeDialog !== Shell.NoDialog || shell.elsewhereVersionsOpen || shell.systemLayerOpen
+    readonly property bool layered: shell.screen === Shell.QuickAccess || shell.homeDialog !== Shell.NoDialog || shell.elsewhereVersionsOpen || shell.albumDriveFocus >= 0 || shell.systemLayerOpen
 
     // Once the width and the height are both in, as for `narrow`.
     onPortraitChanged: Qt.callLater(reportLayout)
@@ -343,6 +347,26 @@ WindowContent {
                 visible: root.shell.profilesOpen
             }
 
+            AlbumView {
+                id: album
+
+                anchors.fill: parent
+                shell: root.shell
+                metrics: metrics
+                hintsLeft: hintBar.x
+                active: root.takesFocus && root.gridOpen
+                showsFocus: root.showsFocus
+                visible: root.gridOpen
+            }
+
+            AlbumPlayer {
+                anchors.fill: parent
+                shell: root.shell
+                metrics: metrics
+                active: root.takesFocus && root.shell.pictureOpen
+                visible: root.shell.pictureOpen
+            }
+
             AllAchievements {
                 id: allAchievements
 
@@ -434,7 +458,7 @@ WindowContent {
                 UiText {
                     id: title
 
-                    visible: !(metrics.narrow && (profiles.inPictures && (root.shell.profilesOpen || firstBoot.picturesOpen) || root.libraryOpen && root.shell.libraryTabs.length > 1 || root.elsewhereOpen && elsewhere.hasGames)) && !(root.settingsOpen && !settings.titleShows) && !root.itemShows && !root.shell.additionsOpen && !root.recentOpen && !root.stageOpen && (!root.shell.addOpen || root.elsewhereOpen) && !root.shell.importOpen && (!root.setupOpen || firstBoot.picturesOpen)
+                    visible: !(metrics.narrow && (profiles.inPictures && (root.shell.profilesOpen || firstBoot.picturesOpen) || root.libraryOpen && root.shell.libraryTabs.length > 1 || root.elsewhereOpen && elsewhere.hasGames || root.gridOpen && album.empty)) && !(root.settingsOpen && !settings.titleShows) && !root.itemShows && !root.shell.additionsOpen && !root.recentOpen && !root.stageOpen && (!root.shell.addOpen || root.elsewhereOpen) && !root.shell.importOpen && !root.shell.pictureOpen && (!root.setupOpen || firstBoot.picturesOpen)
                     metrics: metrics
                     textStyle: UiText.Title
                     width: Math.min(implicitWidth, root.width - 2 * metrics.marginX)
@@ -447,6 +471,11 @@ WindowContent {
                         if (root.shell.buttonsOpen)
                             //: Where the buttons of a game are on the controller.
                             return qsTr("Buttons");
+                        if (root.shell.albumSelecting)
+                            //: The title of the album while the player chooses pictures.
+                            return qsTr("%Ln selected", "", root.pickedPictures);
+                        if (root.shell.albumOpen)
+                            return qsTr("Album");
                         if (root.shell.earlierSavesOpen)
                             return Strings.earlierSaves;
                         if (root.shell.achievementsOpen || root.shell.achievementListOpen)
@@ -480,6 +509,16 @@ WindowContent {
                         return Strings.gameCount(total);
                     }
                 }
+
+                UiText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: root.gridOpen && root.shell.albumPictures > 0 && !root.shell.albumSelecting
+                    metrics: metrics
+                    textStyle: UiText.Label
+                    color: Tokens.textTertiary
+                    //: What the album holds, and how much it weighs: "34 items · 412 MB".
+                    text: qsTr("%Ln items · %1", "", root.shell.albumPictures).arg(Strings.size(root.shell.albumBytes))
+                }
             }
 
             Row {
@@ -506,7 +545,7 @@ WindowContent {
             HintBar {
                 id: hintBar
 
-                visible: root.takesFocus || gamePage.active || additions.active || gameButtons.active
+                visible: root.takesFocus && !root.shell.pictureOpen || gamePage.active || additions.active || gameButtons.active
                          || earlierSaves.active || achievementList.active
                 anchors.right: parent.right
                 anchors.rightMargin: metrics.marginX
@@ -561,6 +600,8 @@ WindowContent {
                         return profiles.hints;
                     if (root.shell.achievementsOpen)
                         return allAchievements.hints;
+                    if (root.shell.albumOpen)
+                        return album.hints;
                     if (root.shell.libraryOpen) {
                         const game = root.shell.libraryGame;
                         return game < 0 ? [back] : metrics.narrow ? [options, root.playHint(game)] : [options, back, root.playHint(game)];
@@ -585,6 +626,13 @@ WindowContent {
                 shell: root.shell
                 metrics: metrics
                 open: root.shell.transferOptionsOpen
+                showsFocus: !root.layered
+            }
+
+            AlbumOptions {
+                anchors.fill: parent
+                shell: root.shell
+                metrics: metrics
                 showsFocus: !root.layered
             }
         }
@@ -762,6 +810,24 @@ WindowContent {
         shell: root.shell
         metrics: metrics
         active: root.shell.screen === Shell.ProfilesScreen && !root.shell.systemLayerOpen
+    }
+
+    CopyDriveDialog {
+        shell: root.shell
+        metrics: metrics
+        active: root.shell.screen === Shell.AlbumScreen && !root.shell.systemLayerOpen
+    }
+
+    DeletePicturesDialog {
+        shell: root.shell
+        metrics: metrics
+        active: root.shell.screen === Shell.AlbumScreen && !root.shell.systemLayerOpen
+    }
+
+    CopyPicturesDialog {
+        shell: root.shell
+        metrics: metrics
+        active: root.shell.screen === Shell.AlbumScreen && !root.shell.systemLayerOpen
     }
 
     ChooseButtonDialog {

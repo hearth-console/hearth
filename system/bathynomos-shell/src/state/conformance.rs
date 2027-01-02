@@ -21,7 +21,8 @@
 //! in any number: the combinations of a session, the order of the recent
 //! row and the focus have no practical bound. The displays, which change the
 //! rows of quick access, home's system row with the Settings screen it
-//! opens, the USB drives with the page "Add" and the Import screen, the list
+//! opens, the album with the drives its pictures are copied to, the USB drives with the page
+//! "Add" and the Import screen, the list
 //! of BathynomOS's own apps, the catalogues, the drives that hold an update with the System update
 //! stage, home's profile button with the Profiles screen, the options of a
 //! game, the versions of a Windows game, the first boot, the installer, a critical battery, the idle timers,
@@ -40,6 +41,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, SystemTime};
 
+use bathynomos_album::{Copied, Entry as Picture};
 use bathynomos_design::avatars::COLLECTIONS;
 use bathynomos_design::text_entry::{Key, Placed};
 use bathynomos_design::themes::THEMES;
@@ -64,6 +66,8 @@ use super::settings::{CLOCK_ROWS, physical_keyboards};
 use super::tests::{KEYBOARD, components, opening_for};
 use super::transfers::{Entry as TransferEntry, Order, Phase};
 use super::*;
+use crate::album::{Command as AlbumCommand, Contents, Report as AlbumReport};
+use crate::album_copy;
 use crate::catalogues::{self, NoCatalogue, NoRecipe};
 use crate::clock::{City, Region, time_zones};
 use crate::drives::{Drive, DriveId, GamesDrives, GamesPartition};
@@ -92,7 +96,14 @@ const GRAPH: &str = include_str!("../../../../docs/design/navigation.toml");
 const MAX_STATES: usize = 600_000;
 const COLUMNS: usize = 6;
 /// The nodes the walks reach.
-const IMPLEMENTED: [&str; 123] = [
+const IMPLEMENTED: [&str; 130] = [
+    ALBUM,
+    ALBUM_PICTURE,
+    ALBUM_OPTIONS,
+    CHOOSE_DRIVE,
+    DELETE_PICTURES,
+    COPYING_PICTURES,
+    PICTURES_COPIED,
     DEVELOPER_MODE,
     ENGINES,
     ADD_ENGINES,
@@ -329,6 +340,8 @@ struct Plan {
     /// Whether they are Windows games, the first with an update, and what the USB drives
     /// hold may go into them.
     additions: bool,
+    /// Whether the walk opens the album, which holds pictures.
+    album: bool,
 }
 
 const INSTALLER: Plan = Plan {
@@ -358,6 +371,7 @@ const INSTALLER: Plan = Plan {
     beyond: false,
     saves: false,
     games_drive: false,
+    album: false,
     programs: false,
     sorting: false,
     bathynomos_apps: false,
@@ -373,9 +387,23 @@ const INSTALLER: Plan = Plan {
     players: false,
 };
 
+const ALBUM_PLAN: Plan = Plan {
+    games: 2,
+    first_boot: None,
+    installer: None,
+    starts: &[AT_HOME],
+    displays: false,
+    can_sleep: true,
+    system_row: true,
+    drives: true,
+    options: true,
+    album: true,
+    ..INSTALLER
+};
+
 /// 2 games leave empty slots; one more than the slots brings the Library
 /// tile, and with it a library to launch, resume and switch games from.
-const PLANS: [Plan; 60] = [
+const PLANS: [Plan; 62] = [
     // Over the engine of a catalogue.
     Plan {
         games: 1,
@@ -447,6 +475,7 @@ const PLANS: [Plan; 60] = [
         installers: false,
         additions: false,
         games_drive: false,
+        album: false,
         bathynomos_apps: false,
         catalogues: false,
         programs: false,
@@ -665,6 +694,7 @@ const PLANS: [Plan; 60] = [
         beyond: false,
         saves: false,
         games_drive: false,
+        album: false,
         downloads: false,
         recipes: false,
         engines: false,
@@ -719,6 +749,7 @@ const PLANS: [Plan; 60] = [
         beyond: false,
         saves: false,
         games_drive: false,
+        album: false,
         downloads: false,
         recipes: false,
         engines: false,
@@ -763,6 +794,7 @@ const PLANS: [Plan; 60] = [
         beyond: false,
         saves: false,
         games_drive: false,
+        album: false,
         downloads: false,
         recipes: false,
         engines: false,
@@ -808,6 +840,7 @@ const PLANS: [Plan; 60] = [
         beyond: false,
         saves: false,
         games_drive: false,
+        album: false,
         downloads: false,
         recipes: false,
         engines: false,
@@ -853,6 +886,7 @@ const PLANS: [Plan; 60] = [
         beyond: false,
         saves: false,
         games_drive: false,
+        album: false,
         downloads: false,
         recipes: false,
         engines: false,
@@ -901,6 +935,7 @@ const PLANS: [Plan; 60] = [
         beyond: false,
         saves: false,
         games_drive: false,
+        album: false,
         downloads: false,
         recipes: false,
         engines: false,
@@ -942,6 +977,7 @@ const PLANS: [Plan; 60] = [
         beyond: false,
         saves: false,
         games_drive: false,
+        album: false,
         downloads: false,
         recipes: false,
         engines: false,
@@ -992,6 +1028,7 @@ const PLANS: [Plan; 60] = [
         beyond: false,
         saves: false,
         games_drive: false,
+        album: false,
         downloads: false,
         recipes: false,
         bathynomos_apps: false,
@@ -1040,6 +1077,7 @@ const PLANS: [Plan; 60] = [
         beyond: false,
         saves: false,
         games_drive: false,
+        album: false,
         downloads: false,
         recipes: false,
         bathynomos_apps: false,
@@ -1085,6 +1123,7 @@ const PLANS: [Plan; 60] = [
         beyond: false,
         saves: false,
         games_drive: false,
+        album: false,
         downloads: false,
         recipes: false,
         engines: false,
@@ -1148,6 +1187,7 @@ const PLANS: [Plan; 60] = [
         beyond: false,
         saves: false,
         games_drive: false,
+        album: false,
         downloads: false,
         recipes: false,
         engines: false,
@@ -1202,6 +1242,7 @@ const PLANS: [Plan; 60] = [
         beyond: false,
         saves: false,
         games_drive: false,
+        album: false,
         downloads: false,
         recipes: false,
         bathynomos_apps: false,
@@ -1257,6 +1298,7 @@ const PLANS: [Plan; 60] = [
         beyond: false,
         saves: false,
         games_drive: false,
+        album: false,
         downloads: false,
         recipes: false,
         bathynomos_apps: false,
@@ -1320,6 +1362,7 @@ const PLANS: [Plan; 60] = [
         beyond: false,
         saves: false,
         games_drive: false,
+        album: false,
         downloads: false,
         recipes: false,
         engines: false,
@@ -1358,6 +1401,7 @@ const PLANS: [Plan; 60] = [
         beyond: false,
         saves: false,
         games_drive: false,
+        album: false,
         downloads: false,
         recipes: false,
         engines: false,
@@ -1395,6 +1439,7 @@ const PLANS: [Plan; 60] = [
         beyond: false,
         saves: false,
         games_drive: false,
+        album: false,
         downloads: false,
         recipes: false,
         engines: false,
@@ -1433,6 +1478,7 @@ const PLANS: [Plan; 60] = [
         beyond: false,
         saves: false,
         games_drive: false,
+        album: false,
         downloads: false,
         recipes: false,
         engines: false,
@@ -1481,6 +1527,7 @@ const PLANS: [Plan; 60] = [
         beyond: false,
         saves: false,
         games_drive: false,
+        album: false,
         downloads: false,
         recipes: false,
         engines: false,
@@ -1522,6 +1569,7 @@ const PLANS: [Plan; 60] = [
         beyond: false,
         saves: false,
         games_drive: false,
+        album: false,
         downloads: false,
         recipes: false,
         engines: false,
@@ -1564,6 +1612,7 @@ const PLANS: [Plan; 60] = [
         beyond: false,
         saves: false,
         games_drive: false,
+        album: false,
         downloads: false,
         recipes: false,
         engines: false,
@@ -1606,6 +1655,7 @@ const PLANS: [Plan; 60] = [
         beyond: false,
         saves: false,
         games_drive: false,
+        album: false,
         downloads: false,
         recipes: false,
         engines: false,
@@ -1645,6 +1695,7 @@ const PLANS: [Plan; 60] = [
         beyond: false,
         saves: false,
         games_drive: false,
+        album: false,
         downloads: false,
         recipes: false,
         engines: false,
@@ -1682,6 +1733,7 @@ const PLANS: [Plan; 60] = [
         beyond: false,
         saves: false,
         games_drive: false,
+        album: false,
         downloads: false,
         recipes: false,
         engines: false,
@@ -1728,6 +1780,7 @@ const PLANS: [Plan; 60] = [
         beyond: false,
         saves: false,
         games_drive: false,
+        album: false,
         downloads: false,
         recipes: false,
         engines: false,
@@ -1772,6 +1825,7 @@ const PLANS: [Plan; 60] = [
         beyond: false,
         saves: false,
         games_drive: false,
+        album: false,
         downloads: false,
         recipes: false,
         engines: false,
@@ -1813,6 +1867,7 @@ const PLANS: [Plan; 60] = [
         beyond: false,
         saves: false,
         games_drive: false,
+        album: false,
         downloads: false,
         recipes: false,
         engines: false,
@@ -1854,6 +1909,7 @@ const PLANS: [Plan; 60] = [
         beyond: false,
         saves: false,
         games_drive: false,
+        album: false,
         downloads: false,
         recipes: false,
         engines: false,
@@ -1895,6 +1951,7 @@ const PLANS: [Plan; 60] = [
         beyond: false,
         saves: false,
         games_drive: false,
+        album: false,
         downloads: false,
         recipes: false,
         engines: false,
@@ -1933,6 +1990,7 @@ const PLANS: [Plan; 60] = [
         beyond: false,
         saves: false,
         games_drive: false,
+        album: false,
         downloads: false,
         recipes: false,
         bathynomos_apps: false,
@@ -1981,6 +2039,7 @@ const PLANS: [Plan; 60] = [
         beyond: false,
         saves: false,
         games_drive: false,
+        album: false,
         downloads: false,
         recipes: false,
         engines: false,
@@ -2018,6 +2077,7 @@ const PLANS: [Plan; 60] = [
         networks: false,
         network_time: false,
         games_drive: false,
+        album: false,
         bluetooth: false,
         discs: true,
         two_screens: false,
@@ -2060,6 +2120,7 @@ const PLANS: [Plan; 60] = [
         networks: false,
         network_time: false,
         games_drive: false,
+        album: false,
         bluetooth: false,
         discs: false,
         two_screens: true,
@@ -2116,6 +2177,7 @@ const PLANS: [Plan; 60] = [
         saves: false,
         beyond: false,
         games_drive: false,
+        album: false,
     },
     // Over the library, whose games are marked, sorted and filtered.
     Plan {
@@ -2164,6 +2226,7 @@ const PLANS: [Plan; 60] = [
         bathynomos_apps: false,
         catalogues: false,
         games_drive: false,
+        album: false,
         additions: false,
     },
     // On a console that lacks what its games need.
@@ -2201,6 +2264,7 @@ const PLANS: [Plan; 60] = [
         network_time: false,
         saves: false,
         games_drive: false,
+        album: false,
         downloads: false,
         recipes: false,
         engines: false,
@@ -2243,6 +2307,7 @@ const PLANS: [Plan; 60] = [
         beyond: false,
         saves: false,
         games_drive: false,
+        album: false,
         downloads: false,
         recipes: false,
         bathynomos_apps: false,
@@ -2293,6 +2358,7 @@ const PLANS: [Plan; 60] = [
         beyond: false,
         saves: false,
         games_drive: false,
+        album: false,
         downloads: false,
         recipes: false,
         bathynomos_apps: false,
@@ -2342,6 +2408,7 @@ const PLANS: [Plan; 60] = [
         beyond: false,
         saves: false,
         games_drive: false,
+        album: false,
         downloads: false,
         recipes: false,
         bathynomos_apps: false,
@@ -2383,6 +2450,7 @@ const PLANS: [Plan; 60] = [
         discs: false,
         two_screens: false,
         games_drive: false,
+        album: false,
         beyond: false,
         saves: false,
         downloads: false,
@@ -2425,6 +2493,7 @@ const PLANS: [Plan; 60] = [
         discs: false,
         two_screens: false,
         games_drive: false,
+        album: false,
         beyond: false,
         saves: false,
         downloads: false,
@@ -2466,6 +2535,7 @@ const PLANS: [Plan; 60] = [
         discs: false,
         two_screens: false,
         games_drive: false,
+        album: false,
         beyond: false,
         saves: false,
         downloads: false,
@@ -2510,6 +2580,7 @@ const PLANS: [Plan; 60] = [
         beyond: false,
         saves: false,
         games_drive: false,
+        album: false,
         downloads: false,
         recipes: false,
         engines: false,
@@ -2559,6 +2630,7 @@ const PLANS: [Plan; 60] = [
         saves: true,
         beyond: false,
         games_drive: false,
+        album: false,
         downloads: false,
         recipes: false,
         engines: false,
@@ -2609,6 +2681,7 @@ const PLANS: [Plan; 60] = [
         two_screens: false,
         saves: false,
         games_drive: true,
+        album: false,
         downloads: false,
         recipes: false,
         engines: false,
@@ -2653,6 +2726,7 @@ const PLANS: [Plan; 60] = [
         two_screens: false,
         saves: false,
         games_drive: true,
+        album: false,
         downloads: false,
         recipes: false,
         engines: false,
@@ -2709,6 +2783,7 @@ const PLANS: [Plan; 60] = [
         beyond: false,
         saves: false,
         games_drive: false,
+        album: false,
         downloads: false,
         recipes: false,
         bathynomos_apps: false,
@@ -2758,6 +2833,7 @@ const PLANS: [Plan; 60] = [
         beyond: false,
         saves: false,
         games_drive: false,
+        album: false,
         downloads: true,
         recipes: false,
         bathynomos_apps: false,
@@ -2770,6 +2846,33 @@ const PLANS: [Plan; 60] = [
         players: false,
         programs: false,
         sorting: false,
+    },
+    // The album, with drives that come and go: from its page, then during a copy, with a game
+    // open and without one.
+    Plan {
+        starts: &[Start {
+            path: &ALBUM_OPEN,
+            node: ALBUM,
+            game_open: false,
+        }],
+        depth: 5,
+        ..ALBUM_PLAN
+    },
+    Plan {
+        starts: &[
+            Start {
+                path: &ALBUM_COPIES,
+                node: COPYING_PICTURES,
+                game_open: false,
+            },
+            Start {
+                path: &ALBUM_COPIES_SUSPENDED,
+                node: COPYING_PICTURES,
+                game_open: true,
+            },
+        ],
+        depth: 3,
+        ..ALBUM_PLAN
     },
 ];
 
@@ -2853,8 +2956,19 @@ const LIBRARY_SUSPENDED: [Symbol; SUSPENDED.len() + LIBRARY.len()] = then(SUSPEN
 const SORTING_SUSPENDED: [Symbol; LIBRARY_SUSPENDED.len() + 1] =
     then(LIBRARY_SUSPENDED, [Symbol::Y]);
 /// Settings, opened from the system row.
-const SETTINGS_OPEN: [Symbol; 3] = [
+const ALBUM_OPEN: [Symbol; 3] = [
     Symbol::Move(Direction::Down),
+    Symbol::Move(Direction::Right),
+    Symbol::A,
+];
+/// The copy of a picture to the only drive.
+const ALBUM_COPIES: [Symbol; ALBUM_OPEN.len() + 3] =
+    then(ALBUM_OPEN, [Symbol::Plug, Symbol::Options, Symbol::A]);
+const ALBUM_COPIES_SUSPENDED: [Symbol; SUSPENDED_BY_ONE.len() + ALBUM_COPIES.len()] =
+    then(SUSPENDED_BY_ONE, ALBUM_COPIES);
+const SETTINGS_OPEN: [Symbol; 4] = [
+    Symbol::Move(Direction::Down),
+    Symbol::Move(Direction::Right),
     Symbol::Move(Direction::Right),
     Symbol::A,
 ];
@@ -3149,6 +3263,8 @@ const DRIVES: usize = 3;
 /// How many pictures of profiles the walk goes through: they lead to the same
 /// places.
 const PICTURES: usize = 2;
+/// Of the album.
+const PICTURES_TAKEN: u64 = 2;
 
 /// The options of the first game of the row, then of the second.
 const OPTIONS: [Symbol; 1] = [Symbol::Options];
@@ -3255,6 +3371,13 @@ const POWER_MENU: &str = "Power menu";
 const BATTERY_CRITICAL: &str = "Battery critical";
 const CONTROLLER_LOST: &str = "Controller lost";
 const BOOT: &str = "Boot";
+const ALBUM: &str = "Album";
+const ALBUM_PICTURE: &str = "Album picture";
+const ALBUM_OPTIONS: &str = "Album options";
+const CHOOSE_DRIVE: &str = "Choose a drive";
+const DELETE_PICTURES: &str = "Delete pictures";
+const COPYING_PICTURES: &str = "Copying pictures";
+const PICTURES_COPIED: &str = "Pictures copied";
 const SHUTTING_DOWN: &str = "Shutting down";
 const NO_CONTROLLER: &str = "No-controller state";
 const SETTINGS: &str = "Settings";
@@ -3989,6 +4112,11 @@ fn view(shell: &Shell) -> View {
             Confirm::StopEngine => (STOP_ENGINE, "Stop"),
             Confirm::StopFiles => (STOP_FILES, "Stop"),
             Confirm::RemoveEngine => (REMOVE_ENGINE, "Remove"),
+            Confirm::DeletePictures => (DELETE_PICTURES, "Delete"),
+            Confirm::CopyPictures if shell.album().copying().is_some() => {
+                (COPYING_PICTURES, "Stop")
+            }
+            Confirm::CopyPictures => (PICTURES_COPIED, "OK"),
         };
         let button = |button: &DialogButton| {
             let name = match button {
@@ -4002,6 +4130,7 @@ fn view(shell: &Shell) -> View {
                     return Element::listed(of, place, false);
                 }
                 DialogButton::GoOnHere => "Continue here",
+                DialogButton::Cancel if dialog.confirm == Confirm::CopyPictures => confirm,
                 DialogButton::Cancel if dialog.confirm == Confirm::JoinFailed => "Cancel",
                 DialogButton::Cancel if matches!(dialog.confirm, Confirm::TakeGame { .. }) => {
                     "Decline"
@@ -4096,6 +4225,9 @@ fn view(shell: &Shell) -> View {
         | Screen::Profiles {
             dialog: Some(shown),
         }
+        | Screen::Album {
+            dialog: Some(shown),
+        }
         | Screen::QuickAccess {
             dialog: Some(shown),
             ..
@@ -4131,6 +4263,7 @@ fn view(shell: &Shell) -> View {
         Screen::Import { dialog: None } => import_view(shell),
         Screen::Profiles { dialog: None } => profiles_view(shell),
         Screen::Achievements => achievements_view(shell),
+        Screen::Album { dialog: None } => album_view(shell),
         Screen::Launching(Launch { game, spinner, .. }) => {
             let (_, elements, focus) = home_elements(shell);
             View {
@@ -4162,6 +4295,7 @@ fn view(shell: &Shell) -> View {
                 MenuEntry::Layout => Element::named("row", "Layout"),
                 MenuEntry::SwapScreens => Element::named("entry", "Swap screens"),
                 MenuEntry::Keyboard => Element::named("entry", "Keyboard"),
+                MenuEntry::TakePicture => Element::named("entry", "Take a picture"),
                 MenuEntry::ChangeDisc => Element::named("entry", "Change disc"),
                 MenuEntry::CloseGame => Element::named("entry", "Close game"),
                 MenuEntry::Downloads => Element::named("entry", "Downloads"),
@@ -4175,6 +4309,57 @@ fn view(shell: &Shell) -> View {
             }
         }
     }
+}
+
+/// The pictures of the album, which are toggles while the player selects some.
+fn pictures(album: &Album) -> View {
+    let selecting = album.picked().is_some();
+    let entries = album.entries().iter();
+    let elements: Vec<_> = entries
+        .map(|entry| Element {
+            kind: if selecting { "row" } else { "tile" },
+            class: selecting.then_some("toggle"),
+            level: usize::from(selecting),
+            id: format!("picture:{entry}"),
+            ..Element::unnamed("tile", entry)
+        })
+        .collect();
+    View {
+        node: ALBUM,
+        focus: elements.get(album.focus()).cloned(),
+        elements,
+    }
+}
+
+fn album_view(shell: &Shell) -> View {
+    let album = shell.album();
+    if let Some(focus) = album.drive_choice() {
+        let drive = |id| Element::listed("drive", id, false);
+        return View {
+            node: CHOOSE_DRIVE,
+            elements: shell.copy_drives().map(|it| drive(it.id)).collect(),
+            focus: Some(drive(focus)),
+        };
+    }
+    if let Some(focus) = album.options() {
+        let entry = |option| match option {
+            AlbumOption::Copy => Element::named("entry", "Copy to a USB drive"),
+            AlbumOption::Delete => Element::named("entry", "Delete"),
+        };
+        return View {
+            node: ALBUM_OPTIONS,
+            elements: AlbumOption::ALL.map(entry).into(),
+            focus: Some(entry(focus)),
+        };
+    }
+    if album.player_open() {
+        return View {
+            node: ALBUM_PICTURE,
+            elements: Vec::new(),
+            focus: None,
+        };
+    }
+    pictures(album)
 }
 
 /// Text entry, whose keys are its elements. The graph names the one the focus
@@ -5232,6 +5417,7 @@ fn home_elements(shell: &Shell) -> (&'static str, Vec<Element>, usize) {
                     match button {
                         SystemButton::Profile => "Profile",
                         SystemButton::Add => "Add",
+                        SystemButton::Album => "Album",
                         SystemButton::Achievements => "Achievements",
                         SystemButton::Settings => "Settings",
                         SystemButton::Power => "Power",
@@ -5462,6 +5648,18 @@ struct Expect<'a> {
     networks: NetworkConditions,
     bluetooth: BluetoothConditions,
     controllers: ControllerConditions,
+    album: AlbumConditions,
+}
+
+/// What the graph asks of the album.
+#[derive(Clone, Copy)]
+struct AlbumConditions {
+    selecting: bool,
+    /// Whether no picture is picked.
+    none_picked: bool,
+    /// Whether it holds others than those that its options are about.
+    left: bool,
+    copying: bool,
 }
 
 /// What the graph asks of the page of the downloads.
@@ -5675,7 +5873,13 @@ impl Expect<'_> {
                     || self.installing
                     || self.downloads.reads_drive
                     || self.engines.under_way
+                    || self.album.copying
             }
+            "pictures-copying" => self.album.copying,
+            "selecting" => self.album.selecting,
+            // The walk's can always be read.
+            "album-unreadable" => false,
+            "pictures-left" => self.album.left,
             "copy-running" => self.copying,
             "bathynomos-apps-offered" => self.bathynomos_apps_offered,
             "transfers-listed" => self.copying || self.downloads.listed,
@@ -5733,6 +5937,7 @@ impl Expect<'_> {
             "read-drive" => self.read_drive,
             "read-network" => self.read_network,
             "read-drive-mounted" => self.read_drive_mounted,
+            "nothing-selected" if self.on_stack(ALBUM) => self.album.none_picked,
             "nothing-selected" => self.selection.0 == 0,
             "selection-fits" => self.selection.1,
             "orphan-saves" => self.orphan_saves,
@@ -5768,6 +5973,8 @@ impl Expect<'_> {
             "several-discs" => self.discs,
             "two-screens" => self.two_screens,
             "two-screens-one-output" => self.two_screens && self.screens_together,
+            // The walks open no app.
+            "gives-pictures" => !self.installer_open(),
             "takes-keyboard" => self.programs || self.for_windows || self.installer_open(),
             "asks-for-keyboard" => self.programs,
             "program-keyboard-open" => self.program_keyboard,
@@ -6492,6 +6699,12 @@ struct World {
     copying: Option<DriveId>,
     /// Whether a game was removed since Import asked for room.
     room_made: bool,
+    /// Whether the walk opens the album.
+    album: bool,
+    /// The pictures of the album, the newest first.
+    pictures: Vec<Picture>,
+    /// The drive that pictures are being copied to.
+    pictures_to: Option<DriveId>,
     /// Whether the walk presses ≡.
     options: bool,
     /// Whether the battery is critical; none on a console whose battery the
@@ -7094,6 +7307,7 @@ impl State {
     fn world_key(&self) -> World {
         let mut world = self.world.clone();
         world.copying = world.copying.and_then(|drive| self.place(drive));
+        world.pictures_to = world.pictures_to.and_then(|drive| self.place(drive));
         world.updating = world.updating.and_then(|origin| match origin {
             Origin::Drive(drive) => self.place(drive).map(Origin::Drive),
             Origin::Online => Some(origin),
@@ -7282,6 +7496,7 @@ impl State {
             // The same once read.
             components: _,
             text_ends,
+            album,
         } = &self.shell;
         let mut hasher = DefaultHasher::new();
         radios.hash(&mut hasher);
@@ -7486,6 +7701,18 @@ impl State {
         }
         import.destination().hash(&mut hasher);
         additions.as_ref().map(|(game, _)| game).hash(&mut hasher);
+        if self.shell.album_open() {
+            (album.entries(), album.focus()).hash(&mut hasher);
+            for entry in album.entries() {
+                let picked = album.picked().map(|picked| picked.contains(entry));
+                picked.hash(&mut hasher);
+            }
+            let drive = album.drive_choice().and_then(|drive| self.place(drive));
+            (album.options(), album.player_open(), drive).hash(&mut hasher);
+            album.shows_controls().hash(&mut hasher);
+        }
+        let copy = album.copy().map(|copy| (copy.stopping, copy.end.is_some()));
+        copy.hash(&mut hasher);
         displays.next_deadline_ms().is_some().hash(&mut hasher);
         displays.memory().hash(&mut hasher);
         (self.world_key(), &stack, self.behind_home, &self.asleep).hash(&mut hasher);
@@ -7516,6 +7743,7 @@ impl State {
             GamesPlace::Drive(id) => Some(id),
             GamesPlace::Console => None,
         };
+        let album = self.shell.album();
         let drive = match self.shell.settings_screen().place() {
             _ if self.shell.import_open() => to_drive,
             Place::GamesDrive { id, .. } => Some(id),
@@ -7680,6 +7908,12 @@ impl State {
                 several: self.world.players == Some(true),
                 connected: self.shell.focused_controller().is_some(),
                 paired: self.shell.focused_device().is_some(),
+            },
+            album: AlbumConditions {
+                selecting: album.picked().is_some(),
+                none_picked: album.picked().is_none_or(HashSet::is_empty),
+                left: album.targets().len() < album.entries().len(),
+                copying: self.world.pictures_to.is_some(),
             },
         }
     }
@@ -7902,6 +8136,11 @@ impl State {
     }
 
     fn toggled(&self) -> bool {
+        let album = self.shell.album();
+        if let Some(picked) = album.picked() {
+            let focused = album.entries().get(album.focus());
+            return focused.is_some_and(|entry| picked.contains(entry));
+        }
         if self.shell.menu_entry() == Some(MenuEntry::AirplaneMode) {
             return self.shell.airplane_mode();
         }
@@ -7988,6 +8227,10 @@ impl State {
                 }
             } else if let Effect::Storage(command) = effect {
                 self.storage_command(command.clone());
+            } else if let Effect::Album(command) = effect {
+                self.album_command(command);
+            } else if let Effect::AlbumCopy(album_copy::Command::Copy { drive, .. }) = effect {
+                self.world.pictures_to = Some(*drive);
             } else if let Effect::ChangeDisc(place) = effect {
                 self.handle(discs(*place));
             } else if let Effect::LookForUpdate { drive, .. } = effect
@@ -8136,6 +8379,32 @@ impl State {
             .with_installed(installed.cloned())
             .sharing(SystemId::Gba);
         self.handle(Input::Systems(systems));
+    }
+
+    fn album_command(&mut self, command: &AlbumCommand) {
+        if let AlbumCommand::Delete(entries) = command {
+            self.world.pictures.retain(|entry| !entries.contains(entry));
+            self.handle(Input::Album(AlbumReport::Deleted {
+                entries: entries.clone(),
+                whole: true,
+            }));
+        }
+        self.handle(Input::Album(AlbumReport::Read(Some(Contents {
+            entries: self.world.pictures.clone(),
+            ..Contents::default()
+        }))));
+    }
+
+    /// The copy of pictures under way ends as `result`; whether its dialog is in the graph's stack.
+    fn pictures_copied(&mut self, result: Result<Copied, album_copy::Failure>) -> bool {
+        self.world.pictures_to = None;
+        self.handle(Input::AlbumCopy(album_copy::Report::Finished(
+            album_copy::Finished {
+                result,
+                can_be_removed: true,
+            },
+        )));
+        self.on_stack(COPYING_PICTURES)
     }
 
     /// BlueZ carries `command` out. A pairing asks at once for a code, if it
@@ -9046,6 +9315,13 @@ impl State {
                 return None;
             }
             Symbol::Move(Direction::Right) if on_last_picture => return None,
+            Symbol::A
+                if node == HOME_RECENT
+                    && !self.world.album
+                    && self.shell.home().system_focus == Some(SystemButton::Album) =>
+            {
+                return None;
+            }
             Symbol::A => self.press(Action::Accept),
             Symbol::B => self.press(Action::Back),
             Symbol::Home => self.press(Action::Guide),
@@ -9150,6 +9426,7 @@ impl State {
                     || asleep
                     || self.shell.screen == Screen::ShuttingDown
                     || self.world.copying.is_some()
+                    || self.world.pictures_to.is_some()
                     || self.world.updating.is_some()
                     || self.shell.transfers().blocks_power()
                     || self.world.engines.is_some_and(Engines::at_work)
@@ -9276,6 +9553,12 @@ impl State {
                     .is_some_and(|it| it.supplying == Some(gone))
                 {
                     self.files_supplied(ImportEnd::Interrupted(Interruption::DriveRemoved));
+                }
+                if self.world.pictures_to == Some(gone) {
+                    let removed = Interruption::DriveRemoved;
+                    if self.pictures_copied(Err(album_copy::Failure::Interrupted(removed))) {
+                        return Some(Happening::Event(&["pictures-copied"]));
+                    }
                 }
                 if self.world.updating == Some(Origin::Drive(gone)) {
                     self.update_ends(updates::Report::Stopped(Failure::NotWritten));
@@ -9529,6 +9812,13 @@ impl State {
                 };
                 self.handle(Input::Installation(report));
                 return Some(Happening::Event(event));
+            }
+            Symbol::CopyDone if self.world.pictures_to.is_some() => {
+                return Some(if self.pictures_copied(Ok(Copied::default())) {
+                    Happening::Event(&["pictures-copied"])
+                } else {
+                    Happening::Unseen
+                });
             }
             Symbol::CopyDone | Symbol::StorageFull => {
                 self.world.copying?;
@@ -9882,6 +10172,14 @@ impl State {
 fn charge_limit(is_on: bool) -> ChargeLimit {
     let percent = Some(80);
     ChargeLimit { is_on, percent }
+}
+
+fn picture(seconds: u64) -> Picture {
+    Picture {
+        game: GameId::from_digest([0; 32]),
+        taken_at: SystemTime::UNIX_EPOCH + Duration::from_secs(seconds),
+        ordinal: 0,
+    }
 }
 
 /// The console's battery, critical or on its charger.
@@ -10368,6 +10666,12 @@ fn walk(
             system_row: plan.system_row,
             profile_button: plan.profile_button,
             drives: plan.drives.then(Vec::new),
+            album: plan.album,
+            pictures: if plan.album {
+                (0..PICTURES_TAKEN).rev().map(picture).collect()
+            } else {
+                Vec::new()
+            },
             options: plan.options,
             battery_critical: plan.battery.then_some(false),
             updates: plan.updates,
@@ -10832,6 +11136,12 @@ fn step(
             entry
                 .focus
                 .take_if(|focus| rows.iter().all(|row| row.id != focus.id));
+        }
+    }
+    if state.on_stack(ALBUM_PICTURE) {
+        // The album has the focus on the picture last seen.
+        for entry in stack.iter_mut().filter(|entry| entry.node == ALBUM) {
+            entry.focus = Focused::of(&pictures(next.shell.album()));
         }
     }
     if symbol == Symbol::GamesDrive {

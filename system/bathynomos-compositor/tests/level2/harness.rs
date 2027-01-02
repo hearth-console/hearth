@@ -21,6 +21,8 @@ const POLL: Duration = Duration::from_millis(10);
 
 /// Name of the Wayland socket the compositor creates in `XDG_RUNTIME_DIR`.
 pub const SOCKET_NAME: &str = "wayland-bathynomos";
+/// Name of the socket of the programs that capture the game.
+pub const CAPTURE_SOCKET_NAME: &str = "wayland-bathynomos-capture";
 
 /// A running headless compositor, killed when dropped.
 pub struct Compositor {
@@ -345,7 +347,7 @@ fn parse_size(size: &str) -> anyhow::Result<(u32, u32)> {
     Ok((w.parse()?, h.parse()?))
 }
 
-/// A captured framebuffer, 8-bit RGBA.
+/// A captured framebuffer or picture of the game, 8-bit RGBA.
 pub struct Frame {
     pub width: u32,
     pub height: u32,
@@ -353,6 +355,14 @@ pub struct Frame {
 }
 
 impl Frame {
+    pub fn new(width: u32, height: u32, pixels: Vec<u8>) -> Frame {
+        Frame {
+            width,
+            height,
+            pixels,
+        }
+    }
+
     pub fn read(path: &Path) -> anyhow::Result<Frame> {
         let decoder = png::Decoder::new(BufReader::new(File::open(path)?));
         let mut reader = decoder.read_info()?;

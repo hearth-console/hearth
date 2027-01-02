@@ -80,7 +80,7 @@ use crate::cover;
 use crate::shell_screens::engine::Engine;
 use crate::shell_screens::layout::{
     CLOSE_GAME, FILL_ROW, Frame, Home, POWER, REGION_SECTION, ROW_SLOTS, SCREEN_OFF_ROW,
-    SETTINGS_SECTIONS, STORAGE_SECTION, SUCCESS, WARNING,
+    SETTINGS_BUTTON, SETTINGS_SECTIONS, STORAGE_SECTION, SUCCESS, WARNING,
 };
 use crate::shell_screens::sink::SinkVolume;
 use crate::{recreate_dir, repo_root, run_command};
@@ -665,10 +665,17 @@ impl Session<'_> {
         )?;
         failures.extend(layout.check_title(&system, 0, tiles, false));
         press_on_a_late_shell(plumber, shell_id, "ui_right")?;
+        for _ in 1..SETTINGS_BUTTON {
+            press(plumber, "ui_right")?;
+        }
         capture(
             "home-system-settings",
             STILL,
-            &|frame| layout.check_system_row(frame, Some(1)).is_empty(),
+            &|frame| {
+                layout
+                    .check_system_row(frame, Some(SETTINGS_BUTTON))
+                    .is_empty()
+            },
             "the Settings button",
         )?;
         press(plumber, "ui_accept")?;
@@ -1569,7 +1576,7 @@ impl Session<'_> {
             press(plumber, "ui_back")?;
             press(plumber, "ui_back")?;
 
-            for button in ["ui_down", "ui_right", "ui_accept"] {
+            for button in ["ui_down", "ui_right", "ui_right", "ui_accept"] {
                 press(plumber, button)?;
             }
             for _ in 1..SETTINGS_SECTIONS {

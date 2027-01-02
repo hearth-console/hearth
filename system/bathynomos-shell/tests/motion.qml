@@ -123,7 +123,7 @@ Item {
 
     // A scroll that is not a number stays so, and its spring never settles.
     function checkUnsized() {
-        if (unsized.libraryColumns(0) !== 1 || !isFinite(unsized.libraryTileWidth(0))) {
+        if (unsized.libraryColumns(0, unsized.libraryTile) !== 1 || !isFinite(unsized.libraryTileWidth(0, unsized.libraryTile))) {
             console.error("failed: the grid of a window without a size yet");
             failures += 1;
         }

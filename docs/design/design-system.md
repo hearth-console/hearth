@@ -142,11 +142,13 @@ Every size in `Metrics`, in units of the 1080-line design space. Type sizes and 
 | `focusGap`, `focusRingWidth`, `focusFrameWidth` | 4, 5, 4 | Focus ring; frame inside the edge of a focused row |
 | `homeTile`, `homeTileGap` | 360, 28 | Home recent row; a focused tile grows into its gaps ([Motion](#motion)) and its slot keeps its size |
 | `homeRowGap`, `systemRowBottom` | 74, 146 | Home vertical rhythm, from the bottom: the recent row ends `homeRowGap` above the top of the system buttons, whose bottom is `systemRowBottom` from the bottom of the screen |
-| `libraryTile`, `libraryGap` | 228, 32 | Library grid, left-aligned at `marginX`; `libraryTile` is the minimum tile width: with n = floor((W − 2 × `marginX` + `libraryGap`) / (`libraryTile` + `libraryGap`)) columns, the tile is (W − 2 × `marginX` − (n − 1) × `libraryGap`) / n wide (`Metrics.libraryColumns(width)`, `Metrics.libraryTileWidth(width)`); the gap is the same between rows and between columns |
+| `libraryTile`, `libraryGap` | 228, 32 | Library grid, left-aligned at `marginX`; `libraryTile` is the minimum tile width: with n = floor((W − 2 × `marginX` + `libraryGap`) / (`libraryTile` + `libraryGap`)) columns, the tile is (W − 2 × `marginX` − (n − 1) × `libraryGap`) / n wide (`Metrics.libraryColumns(width, tile)`, `Metrics.libraryTileWidth(width, tile)`, with the least width of a tile); the gap is the same between rows and between columns |
 | `uprightTile`, `uprightCover` | 200, 300 | Width of the cover of a film or a book, in a row and on its own page; its height follows its shape |
 | `mediaTile`, `mediaTileMiddle`, `mediaTileLarge` | 170, 240, 340 | Height of the covers in the rows of multimedia, which keep their shape: on a home that lies, on an upright one and on other pages, and in the first row of an upright home |
 | `mediumTile`, `mediumTileWidth` | 140, 400 | Height of the way to the page of a medium, and its greatest width; on an upright screen, `mediaTile` high and two by two |
 | `playerStrip`, `playerStripFocus` | 180, 232 | Height of the pictures of other places over the bar of a player, and of the one that has the focus |
+| `captureTile` | 370 (narrow: 250) | Least width of a [CaptureTile](#components), or the greatest on a narrow screen, sized as the library's with `libraryGap` between; its height is 9/16 of its width |
+| `playerFade` | 420 (narrow: 260) | Height of the fade under the words and the hints of T12 Player |
 | `systemButton`, `systemButtonGap`, `systemButtonIcon` | 96, 40, 52 | System row; the icon in a button |
 | `profileButton` | 52 | Disc of Home's profile button, as high as the status bar (`statusBarHeight`): 38.5 px on a 1280x800 panel, 34.7 px at 1280x720, 52 px at 1080p |
 | `profileTile`, `profileTileGap` | 192, 16 | [ProfileTile](#components): widest column of a profile; gap between two columns |
@@ -163,7 +165,7 @@ Every size in `Metrics`, in units of the 1080-line design space. Type sizes and 
 | `iconRow`, `chevronSize`, `iconGap`, `chevronOffset`, `panelValueMaxWidth` | 44, 36, 20, 12, 230 | Leading icon of a Row; chevrons and the check of a Row; gap between that icon and the label; shift of a chevron to align its stroke with the right edge of values; widest value of a row in a panel |
 | `emptyStateIcon` | 96 | Icon above the title of an empty state; drawn so that its visible stroke, not its box, starts at `marginX` |
 | `buttonHeight`, `buttonMinWidth`, `buttonStackWidth`, `buttonPadding` | 80, 280, 440, 40 | Buttons: least height; minimum width; least width of buttons stacked with other buttons; horizontal padding |
-| `overlayPanelWidth`, `dialogWidth` | 640, 800 | The one panel width (quick access, sort and filter) and dialogs |
+| `overlayPanelWidth`, `dialogWidth` | 640, 800 | The one panel width (quick access, album options, sort and filter) and dialogs |
 | `choiceWidth` | 640 | A dialog that holds a list to choose from |
 | `printedWordSize`, `printedWordLine`, `printedWordHeight` | 20, 24, 30 | A word printed on a button of a machine ("SELECT"), extra bold in `bgBase` on a bar as high as said, with `space2` at each end of the word. It stands for a glyph, whose letters are as large, so it is not under the [smallest sizes](#smallest-sizes) of a text |
 | `calloutWidth`, `calloutHeight`, `calloutGap` | 400, 72, 96 | T9 Controller: greatest width of a callout, at most 28 % of the width between the margins, and its greatest height, less where the rows would pass `contentBottom` at the right, or the description at the left, but never less than their text and the focus frame: a side still too long scrolls; from a callout to the drawing |
@@ -251,6 +253,7 @@ Sizes are `Metrics` names; colours are `Tokens` names.
 | **EntryRow** | An episode, a song or a chapter in a list of multimedia: a Row with its cover first when it has one of its own, its name in body type, what is under it in caption type, `textSecondary`, and how long it is at the right. |
 | **SectionList** | What a page of multimedia holds, one section under the other, each with its heading in label type: tiles on one line, EntryRows, or tiles on as many lines as it takes. Only what is near the screen is made. The line with the focus shows whole, its heading with the first one, and the list moves no more than that asks; a finger moves it freely until the focus changes. |
 | **TileMark** | What is told about a tile, one mark at most in a corner so that they never collide: at the top left, its state ("Paused", on this device); at the top right, the rest (seen, how many are left to read, its device is off). `space3` from the edges, `playerDot` high, radius `radiusSmall`, `bgElevated`, with an icon at `chevronSize` or caption text in `textPrimary`; "Paused" alone is in `accent`. What is under way (a download, a film, a book) has a ProgressBar `sliderTrack` high at the bottom, `space3` from the edges. |
+| **CaptureTile** | A picture of the album, 16:9 whatever the shape of the picture, which is cut at its edges; radius `radiusMedium`, plain in `stroke` until it is read or when its small picture is lost. While pictures are being selected, a round mark at the top right, filled in `accent` with a `check` on one that is picked. Focused, it grows in its slot as a GameTile. |
 | **EmptySlot** | A slot of the home recent row with no game: `homeTile` square, radius `radiusLarge`, flat `bgRaised`, nothing drawn in it. Focusable, with the [FocusRing](#components) of a tile; nothing acts on it ([Home](experience.md#home)). |
 | **FocusRing** | Around tiles, empty slots, system buttons and avatars: `focusGap` in the colour of the surface (`bgBase`; `bgElevated` in a dialog), then `focusRingWidth` in `focusRing`. It grows with what it surrounds. No glow and no breathing: once settled, focus is a still ring. |
 | **SystemButton** | Circle `systemButton`, `systemButtonGap` apart, bottom at `systemRowBottom`, `bgElevated`, icon at `systemButtonIcon` in `textPrimary`. Focused: `focusFill` with a `textOnFocus` icon, focus ring, label beneath. Greyed ([Unavailable elements](navigation.md#within-a-screen)): its icon in `textDisabled`, and the fill stays `bgElevated` when focused. |
@@ -260,7 +263,7 @@ Sizes are `Metrics` names; colours are `Tokens` names.
 | **SectionHeader** | Caption type in `textTertiary`, sentence case, `space4` under the rows before it and `space2` above the first row it heads. It replaces a separator line: sections are told apart by their header, never by a rule. |
 | **Toggle** | `toggleWidth` x `toggleHeight` track; on: `accent` track, `textOnAccent` knob. |
 | **Slider** | Track `sliderTrack` high in `strokeStrong`, fill `accent`, knob `sliderKnob`. Steps of 5 %. |
-| **Level row** | A Row for Volume and Brightness: icon (`iconRow`), `iconGap`, a Slider track filling the remaining width, then the value, right-aligned in a column at least `sliderValueWidth` wide that also holds "Muted", tabular figures. The text label is not drawn and stays the row's accessible name. All tracks start at the same x. Focused as a Row; the slider keeps its colours. |
+| **Level row** | A Row for Volume and Brightness: icon (`iconRow`), `iconGap`, a Slider track filling the remaining width, then the value, right-aligned in a column at least `sliderValueWidth` wide that also holds "Muted" and `space3` before it, tabular figures. The text label is not drawn and stays the row's accessible name. All tracks start at the same x. Focused as a Row; the slider keeps its colours. |
 | **ProgressBar** | Track `meterHeight` high in `strokeStrong`, fully rounded, fill `accent`, no knob; when it reports a share, the percentage beneath in label type, `textSecondary`, tabular figures (update, installation, import); the storage bar shows no percentage. In a list or on a tile it is `sliderTrack` high, and on a tile its track is `bgControl`; held by the player, its fill is `textDisabled`. |
 | **SpeedGraph** | The speed of a download over the last minute, a sample a second, the last one at the right: a line `calloutLineLit` wide in `accent` over its area in `strokeStrong`, `speedGraph` high, as wide as its column. It is redrawn once a second, while the page shows. The highest sample meets the top. No axis and no number: the speed is written over it. |
 | **Button** | At least `buttonHeight` high, pill (radius `buttonHeight` / 2), label type, label centred, horizontal padding `buttonPadding`, at least `buttonMinWidth` wide; buttons stacked with other buttons are all as wide as the longest label among them asks, at least `buttonStackWidth` and at most the width of their column. A label longer than its button wraps, and the button grows ([Room for text](#room-for-text)). A button's fill at rest is `stroke`, whatever it does. Focused: `focusFill` with `textOnFocus` text. The main action of T11 has its icon at `iconRow` before its label, `space3` apart; no other button has one. |
@@ -330,6 +333,7 @@ Phosphor, in its fill style, at `iconSize` (`iconRow` in a Row) and in the colou
 | Quick access: Screen | `monitor` |
 | Quick access: Layout | `columns` |
 | Quick access: Swap screens | `swap` |
+| Quick access: Take a picture | `camera` |
 | Quick access: Change disc | `disc` |
 | Quick access: Close game | `x` |
 | Quick access: Sleep | `moon` |
@@ -340,6 +344,8 @@ Phosphor, in its fill style, at `iconSize` (`iconRow` in a Row) and in the colou
 | "Sort and filter" on a small screen, where it has no words | `arrows-down-up` |
 | The page of a game: Close, Favourite, Buttons, Earlier saves, Updates, Send, Move, Remove | `x`, `star`, `game-controller`, `clock-counter-clockwise`, `plus`, `paper-plane-tilt`, `hard-drive`, `trash` |
 | Achievements: the button of Home, the row of a game, that of a profile, all the games, a completed game | `trophy` |
+| Album, the subject of an empty one and of a picture saved | `images` |
+| Album options: Copy to a USB drive, Delete | `usb`, `trash` |
 | Avatar of a profile without a known picture | `user` |
 | Add a profile, a catalogue; "My list", among an item's actions | `plus` |
 | Remove a catalogue | `trash` |
@@ -478,6 +484,7 @@ Other values in `Tokens`:
 | `retryDelay`, `retryDelayMost` | 2000, 60000 ms | Before a picture that could not be read is read again, twice as long each time, and at most |
 | `spinnerPeriod` | 1000 ms | Spinner turn |
 | `blinkInterval` | 4000 ms | Between two blinks of the logo while the console starts |
+| `playerFadeLevel` | 0.92 | Opacity of `bgBase` at the bottom of the fade of T12 Player |
 
 ## Sound
 

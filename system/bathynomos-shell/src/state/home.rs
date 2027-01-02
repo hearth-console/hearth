@@ -57,6 +57,7 @@ pub enum SystemButton {
     Profile,
     #[default]
     Add,
+    Album,
     /// Shows while the current profile has achievements on.
     Achievements,
     Settings,
@@ -66,9 +67,10 @@ pub enum SystemButton {
 
 impl SystemButton {
     /// All of them, from the top of home.
-    const ALL: [Self; 5] = [
+    const ALL: [Self; 6] = [
         Self::Profile,
         Self::Add,
+        Self::Album,
         Self::Achievements,
         Self::Settings,
         Self::Power,
@@ -295,20 +297,9 @@ impl Home {
             .is_some()
     }
 
-    /// The tile a page away from `focus`, in the grid of a tab of `len` tiles, in the same
-    /// column, or the last tile when the last row does not reach it; none on the first and on
-    /// the last row.
+    /// The tile a page away from `focus`, in the grid of a tab of `len` tiles.
     pub(super) fn page_from(&self, focus: usize, forward: bool, len: usize) -> Option<usize> {
-        let columns = self.columns.max(1);
-        let page = self.rows.max(1);
-        let (row, column) = (focus / columns, focus % columns);
-        let last = len.checked_sub(1)?;
-        let to = if forward {
-            (row + page).min(last / columns)
-        } else {
-            row.saturating_sub(page)
-        };
-        (to != row).then(|| (to * columns + column).min(last))
+        page_in_grid(focus, len, (self.columns, self.rows), forward)
     }
 
     /// A library whose games are all in `row` has no view of its own.
@@ -335,6 +326,26 @@ fn step_in_row<T: Copy + PartialEq>(row: &[T], focus: T, direction: Direction) -
         Direction::Up | Direction::Down => return None,
     };
     row.get(next).copied()
+}
+
+/// The tile a page away from `focus`, in a grid of `len` tiles that shows `(columns, rows)`:
+/// in the same column, or the last tile when the last row does not reach it; none on the first
+/// and on the last row.
+pub(super) fn page_in_grid(
+    focus: usize,
+    len: usize,
+    (columns, rows): (usize, usize),
+    forward: bool,
+) -> Option<usize> {
+    let (columns, rows) = (columns.max(1), rows.max(1));
+    let (row, column) = (focus / columns, focus % columns);
+    let last = len.checked_sub(1)?;
+    let to = if forward {
+        (row + rows).min(last / columns)
+    } else {
+        row.saturating_sub(rows)
+    };
+    (to != row).then(|| (to * columns + column).min(last))
 }
 
 /// The element of a grid of `len` elements after `focus` in `direction`; none
@@ -440,6 +451,8 @@ mod tests {
         for direction in [Direction::Down, Direction::Left] {
             assert!(!home.move_recent(direction, ROW_SLOTS, &SystemButton::row(false)));
         }
+        assert!(home.move_recent(Direction::Right, ROW_SLOTS, &SystemButton::row(false)));
+        assert_eq!(home.system_focus, Some(SystemButton::Album));
         assert!(home.move_recent(Direction::Right, ROW_SLOTS, &SystemButton::row(false)));
         assert_eq!(home.system_focus, Some(SystemButton::Settings));
         assert!(home.move_recent(Direction::Right, ROW_SLOTS, &SystemButton::row(false)));

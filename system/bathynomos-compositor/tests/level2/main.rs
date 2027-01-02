@@ -2,6 +2,8 @@
 //! container. Each scenario starts its own compositor.
 
 mod activity;
+mod capture;
+mod capture_client;
 mod client;
 mod controller;
 mod controllers;

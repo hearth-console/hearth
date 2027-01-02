@@ -42,10 +42,6 @@ use crate::titles::Holds;
 use crate::transfers::Hold;
 use crate::updates::Steps;
 
-/// Space an import always leaves free on the console's storage, in bytes, so that games
-/// can still save ([feedback.md](../../../docs/design/feedback.md#storage)).
-pub const STORAGE_RESERVE: u64 = 512_000_000;
-
 const BUFFER: usize = 1 << 20;
 
 /// How often an import that waits for its turn looks whether it has it.

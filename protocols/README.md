@@ -10,7 +10,9 @@ tests on both sides keep provider and consumers in agreement.
 |---|---|---|---|---|
 | [`wayland/bathynomos-shell-v1.xml`](wayland/bathynomos-shell-v1.xml) | `bathynomos-compositor` | `bathynomos-shell` | Wayland, clients outside any security context | One game |
 | [`wayland/bathynomos-game-v1.xml`](wayland/bathynomos-game-v1.xml) | `bathynomos-compositor` | engines | Wayland, security-context clients only | Breadth and dual screen |
+| [`wayland/bathynomos-capture-v1.xml`](wayland/bathynomos-capture-v1.xml) | `bathynomos-compositor` | programs that send or keep the picture of the game, through `bathynomos-capture` | Wayland, a socket of its own | Play on another screen |
 | [`dbus/org.bathynomos.Game1.xml`](dbus/org.bathynomos.Game1.xml) | engine (`bathynomos-emu`) | `bathynomos-shell` | peer-to-peer D-Bus on a per-unit socket | One game |
+| [`dbus/org.bathynomos.Album1.xml`](dbus/org.bathynomos.Album1.xml) | `bathynomos-album` | `bathynomos-shell` | session bus | Album |
 | [`engine-manifest.md`](engine-manifest.md) | image (`/usr/share/bathynomos/engines/`) | `bathynomos-shell` | files, systemd units | One game |
 | [`recipe.md`](recipe.md) | authors of recipes | `bathynomos-library` | `.bathynomos-recipe` files | Developer mode and polish |
 | [`recipe-index.md`](recipe-index.md) | publishers of recipes | `bathynomos-recipe` | `index.toml` files | Developer mode and polish |
@@ -33,6 +35,8 @@ Standard interfaces used instead of private ones:
   stand-in `bathynomos_shell_v1` in Weston (each role arrives before the
   surface's first buffer, including after hide and show); unverified against
   `bathynomos-compositor`.
+- `ext-image-copy-capture-v1` for the pictures of the open game;
+  `bathynomos_capture_v1` only creates its sources.
 - `wp_security_context_v1` to tell game connections from the shell's, and
   those of apps from those of games.
 - `idle-inhibit-unstable-v1`, for apps only, and `ext-idle-notify-v1`, for the

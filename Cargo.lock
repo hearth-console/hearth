@@ -362,6 +362,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "bathynomos-album"
+version = "0.0.0"
+dependencies = [
+ "bathynomos-games",
+ "png",
+ "rustix 1.1.6",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tracing",
+]
+
+[[package]]
+name = "bathynomos-album-service"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "async-io",
+ "bathynomos-album",
+ "bathynomos-capture",
+ "bathynomos-games",
+ "bathynomos-system",
+ "bathynomos-test-inputplumber",
+ "blocking",
+ "clap",
+ "tempfile",
+ "tracing",
+ "zbus",
+]
+
+[[package]]
 name = "bathynomos-app"
 version = "0.0.0"
 dependencies = [
@@ -436,6 +466,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "bathynomos-capture"
+version = "0.0.0"
+dependencies = [
+ "gbm",
+ "memmap2",
+ "rustix 1.1.6",
+ "tempfile",
+ "thiserror 2.0.21",
+ "wayland-backend",
+ "wayland-client",
+ "wayland-protocols",
+ "wayland-scanner",
+]
+
+[[package]]
 name = "bathynomos-components"
 version = "0.0.0"
 dependencies = [
@@ -453,6 +498,7 @@ dependencies = [
  "async-channel",
  "async-executor",
  "async-io",
+ "bathynomos-capture",
  "bathynomos-test-inputplumber",
  "calloop",
  "clap",
@@ -1293,6 +1339,7 @@ dependencies = [
  "async-channel",
  "async-io",
  "bathynomos-achievements",
+ "bathynomos-album",
  "bathynomos-components",
  "bathynomos-design",
  "bathynomos-games",

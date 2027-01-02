@@ -59,6 +59,7 @@ pub use achievements::{
 pub use additions::{Addition, Additions, PreviousVersion, Unchanged, takes_additions};
 pub use bathynomos_apps::{BathynomosApps, ListError, LookError, Standing};
 pub use bathynomos_game_files::{DISC_READER, read_disc};
+pub use bathynomos_games::STORAGE_RESERVE;
 pub use catalogues::{
     Answer, Catalogue, CatalogueAddress, CatalogueError, Catalogues, SOURCE_EXTENSION,
 };
@@ -71,9 +72,9 @@ pub use home::{
     HomePlayer, HomeStore, MAX_CARRIED, MAX_CARRIED_SAVE, PlayerAnswer, PlayerQuestion,
     ProfileAnswer, RemovedDevice, SaveVersion, Session, WaitingSaves, shown_game,
 };
-pub use import::{ImportEnd, ImportEvent, ImportReport, STORAGE_RESERVE};
+pub use import::{ImportEnd, ImportEvent, ImportReport};
 pub use installers::{InstallerFailed, InstallerRun, InstallerRunner};
-pub use interrupt::{Interrupt, Interruption};
+pub use interrupt::{Interrupt, Interruption, REMOVAL_REPORTED_WITHIN};
 pub use library::{Error, Game, GameFiles, InstalledProgram, Library, Play, Result};
 pub use moves::{MoveEnd, MoveSize};
 pub use parts::Parts;

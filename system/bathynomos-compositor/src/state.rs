@@ -29,6 +29,7 @@ use smithay::wayland::viewporter::ViewporterState;
 use crate::accept::Resilient;
 use crate::activity::Activity;
 use crate::backend::{Backend, RenderOutcome};
+use crate::capture::Captures;
 use crate::controller_protocol::InputStream;
 use crate::decoration_protocol;
 use crate::displays::{DisplayId, Displays};
@@ -50,11 +51,15 @@ use crate::scene::CompositorImage;
 use crate::service::Service;
 use crate::stage::Stage;
 use crate::windows::{ClientKind, Game, Toplevel};
-use crate::{display_source, game_protocol, shell_protocol, text};
+use crate::{capture_protocol, display_source, game_protocol, shell_protocol, text};
 
 /// Name of the Wayland socket in `$XDG_RUNTIME_DIR`. It is part of the
 /// session's contract: client units set `WAYLAND_DISPLAY` to it.
 pub const SOCKET_NAME: &str = "wayland-bathynomos";
+
+/// Name of the Wayland socket of the programs that capture the picture of
+/// the game, which is part of the contract as well.
+pub const CAPTURE_SOCKET_NAME: &str = "wayland-bathynomos-capture";
 
 /// Keyboard repeat advertised to clients.
 const KEY_REPEAT_DELAY_MS: i32 = 600;
@@ -74,15 +79,20 @@ const PRESENTATION_DEADLINE: Duration = Duration::from_secs(1);
 /// Upper bound of the retry delay after failed renders, in refresh intervals.
 const MAX_RETRY_INTERVALS: u32 = 30;
 
-/// The event loop's state: backend-independent compositor state and the
-/// backend that drives the hardware or the virtual outputs.
+/// The event loop's state: backend-independent compositor state, the
+/// backend that drives the hardware or the virtual outputs, and the captures
+/// of the game's picture.
 pub struct State {
     pub bathynomos: Bathynomos,
     pub backend: Backend,
+    pub captures: Captures,
 }
 
 pub struct Bathynomos {
     pub display_handle: DisplayHandle,
+    /// The display of the capture clients. It has their globals alone, so
+    /// that they find no other, nor another client theirs.
+    pub capture_display: DisplayHandle,
     pub loop_handle: LoopHandle<'static, State>,
     loop_signal: LoopSignal,
     pub clock: Clock<Monotonic>,
@@ -160,6 +170,10 @@ struct OutputEntry {
     image: CompositorImage,
     redraw: Redraw,
     last_frame: u64,
+    /// When the output last refreshed to show a frame, on `CLOCK_MONOTONIC`.
+    refreshed: Option<Duration>,
+    /// The refresh that shows what was drawn last, reached or to come.
+    due: Duration,
     /// Since when the output has had work outstanding without showing a
     /// frame: a submitted frame not yet presented, or failing renders.
     stalled_since: Option<Instant>,
@@ -183,8 +197,9 @@ impl OutputEntry {
         FrameId(self.last_frame)
     }
 
-    /// Records that `frame` was rendered and now awaits its completion.
-    fn rendered(&mut self, frame: FrameId) {
+    /// Records that `frame` was rendered at `now` and awaits its completion.
+    fn rendered(&mut self, frame: FrameId, now: Duration) {
+        self.due = next_refresh(self.refreshed, refresh_interval(&self.output), now);
         if self.failures > 0 {
             tracing::info!(
                 output = self.output.name(),
@@ -240,6 +255,7 @@ impl ClientData for ClientState {
 impl Bathynomos {
     pub fn new(
         display: &Display<State>,
+        capture_display: &Display<State>,
         loop_handle: LoopHandle<'static, State>,
         loop_signal: LoopSignal,
         service: Service,
@@ -263,6 +279,10 @@ impl Bathynomos {
         shell_protocol::create_global(&display_handle);
         game_protocol::create_global(&display_handle);
         let activity = Activity::new(&display_handle, &loop_handle);
+        let capture_display = capture_display.handle();
+        // The formats of its buffers are those of `shm_state`.
+        ShmState::new::<State>(&capture_display, Vec::new());
+        capture_protocol::create_globals(&capture_display);
 
         let (game_disconnects, disconnections) = channel::channel::<String>();
         loop_handle
@@ -282,6 +302,7 @@ impl Bathynomos {
 
         Ok(Bathynomos {
             display_handle,
+            capture_display,
             loop_handle,
             loop_signal,
             clock: Clock::new(),
@@ -329,38 +350,51 @@ impl Bathynomos {
         })
     }
 
-    /// Opens the Wayland socket. Called once the outputs present at startup
+    /// Opens the Wayland sockets. Called once the outputs present at startup
     /// are configured, so no client ever sees an unrotated output.
-    pub fn listen(&mut self, display: Display<State>) -> anyhow::Result<()> {
-        let socket = Resilient::new(ListeningSocketSource::with_name(SOCKET_NAME)?, SOCKET_NAME);
-        self.loop_handle
-            .insert_source(socket, |stream, _, state| {
-                state.bathynomos.insert_client(stream, ClientKind::Shell);
-            })
-            .map_err(|e| e.error)?;
-        display_source::insert(&self.loop_handle, display)?;
-        tracing::info!(socket = SOCKET_NAME, "listening");
+    pub fn listen(
+        &mut self,
+        display: Display<State>,
+        capture_display: Display<State>,
+    ) -> anyhow::Result<()> {
+        for (name, kind, display) in [
+            (CAPTURE_SOCKET_NAME, ClientKind::Capture, capture_display),
+            (SOCKET_NAME, ClientKind::Shell, display),
+        ] {
+            let socket = Resilient::new(ListeningSocketSource::with_name(name)?, name);
+            self.loop_handle
+                .insert_source(socket, move |stream, _, state| {
+                    state.bathynomos.insert_client(stream, kind.clone());
+                })
+                .map_err(|e| e.error)?;
+            display_source::insert(&self.loop_handle, display)?;
+            tracing::info!(socket = name, "listening");
+        }
         self.listening = true;
         self.check_ready();
         Ok(())
     }
 
-    /// Accepts a client connected to the main socket (the shell) or to the
-    /// socket of a security context.
+    /// Accepts a client connected to the main socket (the shell), to that of
+    /// the captures or to the socket of a security context.
     pub fn insert_client(&mut self, stream: UnixStream, kind: ClientKind) {
-        let game = match &kind {
+        let (display, game) = match &kind {
             ClientKind::Game {
                 instance_id,
                 program,
-            } => Some((instance_id.clone(), *program)),
-            ClientKind::Shell | ClientKind::Untrusted => None,
+            } => (
+                &mut self.display_handle,
+                Some((instance_id.clone(), *program)),
+            ),
+            ClientKind::Shell | ClientKind::Untrusted => (&mut self.display_handle, None),
+            ClientKind::Capture => (&mut self.capture_display, None),
         };
         let data = ClientState {
             compositor: CompositorClientState::default(),
             kind,
             game_disconnects: game.is_some().then(|| self.game_disconnects.clone()),
         };
-        if let Err(error) = self.display_handle.insert_client(stream, Arc::new(data)) {
+        if let Err(error) = display.insert_client(stream, Arc::new(data)) {
             tracing::warn!(%error, "rejected a client");
             return;
         }
@@ -396,6 +430,8 @@ impl Bathynomos {
             image,
             redraw: Redraw::Idle,
             last_frame: 0,
+            refreshed: None,
+            due: Duration::ZERO,
             stalled_since: None,
             failures: 0,
             first_frame_shown: false,
@@ -526,8 +562,8 @@ impl Bathynomos {
     }
 
     /// Completes `frame` at the vertical blank that follows it. `presented`
-    /// is true when it reached the output.
-    pub fn frame_done(&mut self, output: &Output, frame: FrameId, presented: bool) {
+    /// is when it reached the output, on `CLOCK_MONOTONIC`, if it did.
+    pub fn frame_done(&mut self, output: &Output, frame: FrameId, presented: Option<Duration>) {
         let Some(entry) = self.entry_mut(output) else {
             return;
         };
@@ -541,11 +577,13 @@ impl Bathynomos {
         if pending != frame {
             return;
         }
-        if presented {
+        if let Some(time) = presented {
             entry.stalled_since = None;
+            entry.refreshed = Some(time);
+            entry.due = time;
         }
-        let black_shown = presented && entry.black_frame.take() == Some(frame);
-        if presented && !entry.first_frame_shown {
+        let black_shown = presented.is_some() && entry.black_frame.take() == Some(frame);
+        if presented.is_some() && !entry.first_frame_shown {
             entry.first_frame_shown = true;
             let size = logical_size(&entry.output);
             tracing::info!(
@@ -598,6 +636,22 @@ impl Bathynomos {
         }
     }
 
+    /// Whether `output` has yet to draw what changed on it.
+    pub fn is_redraw_queued(&self, output: &Output) -> bool {
+        self.entry(output).is_some_and(|e| {
+            matches!(
+                e.redraw,
+                Redraw::Queued | Redraw::Pending { queued: true, .. }
+            )
+        })
+    }
+
+    /// The refresh that shows what `output` drew last, reached or to come,
+    /// on `CLOCK_MONOTONIC`.
+    pub fn due(&self, output: &Output) -> Duration {
+        self.entry(output).map_or(Duration::ZERO, |e| e.due)
+    }
+
     fn send_frame_callbacks(&self, output: &Output, layers: &[Layer]) {
         let time = self.clock.now();
         let throttle = Some(refresh_interval(output));
@@ -618,7 +672,7 @@ impl Bathynomos {
         let timer =
             self.loop_handle
                 .insert_source(Timer::from_duration(delay), move |_, _, state| {
-                    state.bathynomos.frame_done(&completed, frame, false);
+                    state.bathynomos.frame_done(&completed, frame, None);
                     TimeoutAction::Drop
                 });
         if let Err(error) = timer {
@@ -677,6 +731,10 @@ impl Bathynomos {
     pub fn next_mapping(&mut self) -> u64 {
         self.last_mapping += 1;
         self.last_mapping
+    }
+
+    pub fn is_on(&self, output: &Output) -> bool {
+        self.entry(output).is_some_and(|e| e.level.is_on())
     }
 
     /// The level `output` shows at `now`.
@@ -896,6 +954,7 @@ impl State {
             .filter(|e| e.redraw == Redraw::Queued)
             .map(|e| e.output.clone())
             .collect();
+        let mut drawn = Vec::new();
         for output in queued {
             let Some(frame) = self
                 .bathynomos
@@ -915,6 +974,7 @@ impl State {
             {
                 continue;
             }
+            let time = self.bathynomos.clock.now().into();
             let Some(entry) = self.bathynomos.entry_mut(&output) else {
                 continue;
             };
@@ -926,14 +986,14 @@ impl State {
                     continue;
                 }
                 Ok(RenderOutcome::Submitted) => {
-                    entry.rendered(frame);
+                    entry.rendered(frame, time);
                     entry.stalled_since.get_or_insert_with(Instant::now);
                     if black {
                         entry.black_frame = Some(frame);
                     }
                 }
                 Ok(RenderOutcome::NoDamage) => {
-                    entry.rendered(frame);
+                    entry.rendered(frame, time);
                     entry.stalled_since = None;
                     self.bathynomos
                         .schedule_completion(&output, frame, interval);
@@ -945,7 +1005,9 @@ impl State {
             }
             self.bathynomos.send_frame_callbacks(&output, &layers);
             self.bathynomos.count_game_frames(&layers);
+            drawn.push(output);
         }
+        self.outputs_drawn(&drawn);
         // While the display is not ours nothing is drawn, so nothing is
         // queued again; the backend queues a redraw on its return.
         if self.backend.is_active() {
@@ -986,6 +1048,7 @@ impl State {
         let bathynomos = &self.bathynomos;
         self.backend
             .retain_snapshots(|id| bathynomos.wants_snapshot(id));
+        self.captures.follow(&self.bathynomos, &self.backend);
         self.flush_clients();
         let stuck = self.bathynomos.stalled_output().is_some() || self.is_dark();
         self.bathynomos.service.ping_if_due(stuck);
@@ -999,8 +1062,13 @@ impl State {
 
     /// Sends the events queued for clients.
     pub fn flush_clients(&mut self) {
-        if let Err(error) = self.bathynomos.display_handle.flush_clients() {
-            tracing::warn!(%error, "cannot flush clients");
+        for display in [
+            &mut self.bathynomos.display_handle,
+            &mut self.bathynomos.capture_display,
+        ] {
+            if let Err(error) = display.flush_clients() {
+                tracing::warn!(%error, "cannot flush clients");
+            }
         }
     }
 }
@@ -1023,6 +1091,35 @@ fn refresh_interval(output: &Output) -> Duration {
     Duration::from_micros(1_000_000_000 / refresh as u64)
 }
 
+/// The first refresh after `now` of a display that refreshed at `refreshed`
+/// and does every `interval`.
+fn next_refresh(refreshed: Option<Duration>, interval: Duration, now: Duration) -> Duration {
+    let refreshed = refreshed.unwrap_or(now);
+    let since = now.saturating_sub(refreshed).as_nanos();
+    let passed = since / interval.as_nanos().max(1);
+    let next = (passed + 1).saturating_mul(interval.as_nanos());
+    refreshed + Duration::from_nanos(u64::try_from(next).unwrap_or(u64::MAX))
+}
+
 fn format_size(size: Size<i32, Logical>) -> String {
     format!("{}x{}", size.w, size.h)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_next_refresh_follows_the_last_one_seen() {
+        let ms = Duration::from_millis;
+        let next = |refreshed, now| next_refresh(refreshed, ms(10), ms(now));
+        assert_eq!(next(Some(ms(100)), 100), ms(110));
+        assert_eq!(next(Some(ms(100)), 109), ms(110));
+        assert_eq!(next(Some(ms(100)), 110), ms(120));
+        // An output that drew nothing for long keeps its beat.
+        assert_eq!(next(Some(ms(105)), 3000), ms(3005));
+        // The time of a refresh is told ahead of it by some drivers.
+        assert_eq!(next(Some(ms(105)), 100), ms(115));
+        assert_eq!(next(None, 100), ms(110));
+    }
 }

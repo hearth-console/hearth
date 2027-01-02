@@ -25,7 +25,8 @@ use smithay::reexports::rustix::time::{ClockId, clock_gettime};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ControllerFocus {
     /// A game is the foreground and no overlay is mapped: the game reads
-    /// InputPlumber's virtual gamepad; only HOME is intercepted.
+    /// InputPlumber's virtual gamepad; only HOME, and what is pressed while
+    /// it is held, is intercepted.
     Game,
     /// The same for a program with a pointer (ADR 0056), which InputPlumber's
     /// virtual mouse moves.
@@ -54,14 +55,15 @@ pub enum UiAction {
     R2,
     Guide,
     Quick,
+    Capture,
 }
 
 impl UiAction {
     /// Whether the action reaches the shell whatever has focus: Guide, which
-    /// InputPlumber intercepts in pass mode too, and the quick button, which
-    /// it reports in every mode (ADR 0012).
+    /// InputPlumber intercepts in pass mode too, and the quick and capture
+    /// buttons, which it reports in every mode (ADR 0012, 0086).
     pub fn reaches_shell_in_every_state(self) -> bool {
-        matches!(self, UiAction::Guide | UiAction::Quick)
+        matches!(self, UiAction::Guide | UiAction::Quick | UiAction::Capture)
     }
 
     /// Whether the action comes from a button that games may see as another
@@ -83,7 +85,8 @@ impl UiAction {
             | UiAction::Left
             | UiAction::Right
             | UiAction::Guide
-            | UiAction::Quick => false,
+            | UiAction::Quick
+            | UiAction::Capture => false,
         }
     }
 }
@@ -181,15 +184,16 @@ pub enum ShellInput {
 }
 
 /// The controller action a keyboard key stands for, which the compositor sends
-/// to the shell whatever has focus: Guide for Super, and quick access for the
-/// overview key, as on a Chromebook. `syms` are the key's keysyms at the first
-/// level of the active layout: the key is recognised from the keymap before the
-/// keyboard state takes it, so that the modifier of Super never reaches a
-/// client.
+/// to the shell whatever has focus: Guide for Super, quick access for the
+/// overview key, as on a Chromebook, and Capture for Print. `syms` are the
+/// key's keysyms at the first level of the active layout: the key is recognised
+/// from the keymap before the keyboard state takes it, so that the modifier of
+/// Super never reaches a client.
 pub fn console_action(syms: &[Keysym]) -> Option<UiAction> {
     syms.iter().find_map(|&sym| match sym {
         Keysym::Super_L | Keysym::Super_R => Some(UiAction::Guide),
         Keysym::XF86_LaunchA => Some(UiAction::Quick),
+        Keysym::Print => Some(UiAction::Capture),
         _ => None,
     })
 }
@@ -232,11 +236,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn super_and_overview_keys_act_as_controller_buttons() {
+    fn super_overview_and_print_keys_act_as_controller_buttons() {
         for (keysym, action) in [
             (Keysym::Super_L, UiAction::Guide),
             (Keysym::Super_R, UiAction::Guide),
             (Keysym::XF86_LaunchA, UiAction::Quick),
+            (Keysym::Print, UiAction::Capture),
         ] {
             assert_eq!(console_action(&[keysym]), Some(action), "{keysym:?}");
         }

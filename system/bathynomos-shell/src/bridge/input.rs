@@ -22,6 +22,7 @@ pub mod ffi {
         R2 = 13,
         Guide = 14,
         Quick = 15,
+        Capture = 16,
     }
 
     /// `bathynomos_shell_v1.system_key`, asserted like [`ShellAction`].

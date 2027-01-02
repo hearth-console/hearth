@@ -181,7 +181,8 @@ fn played(scenario: Scenario) -> u32 {
         | Scenario::Achievements
         | Scenario::InputPlumberKilled
         | Scenario::Import
-        | Scenario::GamesDrive => 2 * RECORDING_SECONDS,
+        | Scenario::GamesDrive
+        | Scenario::Album => 2 * RECORDING_SECONDS,
         // Twice before the console restarts, then once.
         Scenario::WindowsGame | Scenario::PlayerEngine => 3 * RECORDING_SECONDS,
         _ if scenario.shares_its_save() => turns(scenario) * RECORDING_SECONDS,
@@ -198,7 +199,7 @@ pub fn check(scenario: Scenario, saves: &Path) -> Result<u32> {
         Scenario::BathynomosApp | Scenario::Catalogue => {
             (Save::read_native(&one_save::<GameId>(saves)?)?, 1)
         }
-        Scenario::Import | Scenario::GamesDrive | Scenario::Achievements => {
+        Scenario::Import | Scenario::GamesDrive | Scenario::Album | Scenario::Achievements => {
             (Save::read(&one_save::<GameId>(saves)?)?, 2)
         }
         _ => (Save::read(&one_save::<GameId>(saves)?)?, turns(scenario)),

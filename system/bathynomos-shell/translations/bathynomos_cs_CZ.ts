@@ -266,6 +266,83 @@
     </message>
 </context>
 <context>
+    <name>AlbumOptions</name>
+    <message>
+        <source>Copy to a USB drive</source>
+        <translation>Kopírovat na USB disk</translation>
+    </message>
+    <message>
+        <source>Copying…</source>
+        <extracomment>Beside what a row of a menu does: it is being done.</extracomment>
+        <translation>Kopírování…</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Smazat</translation>
+    </message>
+</context>
+<context>
+    <name>AlbumPlayer</name>
+    <message>
+        <source>Options</source>
+        <translation>Možnosti</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Zpět</translation>
+    </message>
+    <message>
+        <source>Hide</source>
+        <extracomment>What a button does: the name of the picture and the buttons leave the screen.</extracomment>
+        <translation>Skrýt</translation>
+    </message>
+    <message>
+        <source>This picture can&apos;t be opened</source>
+        <translation>Tento snímek nelze otevřít</translation>
+    </message>
+</context>
+<context>
+    <name>AlbumView</name>
+    <message>
+        <source>Back</source>
+        <translation>Zpět</translation>
+    </message>
+    <message>
+        <source>Options</source>
+        <translation>Možnosti</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Otevřít</translation>
+    </message>
+    <message>
+        <source>Select</source>
+        <extracomment>What a button does: starts choosing several pictures.</extracomment>
+        <translation>Označit</translation>
+    </message>
+    <message>
+        <source>Deselect</source>
+        <translation>Zrušit označení</translation>
+    </message>
+    <message>
+        <source>The album can&apos;t be read</source>
+        <translation>Album nelze načíst</translation>
+    </message>
+    <message>
+        <source>No pictures yet</source>
+        <translation>Zatím žádné snímky</translation>
+    </message>
+    <message>
+        <source>While you play, press the capture button of the controller, press R1 while holding HOME, or hold HOME and choose “Take a picture”.</source>
+        <extracomment>R1 is the button above the right trigger of a controller.</extracomment>
+        <translation>Při hraní stiskněte na ovladači tlačítko snímku, stiskněte R1 při držení HOME, nebo podržte HOME a vyberte „Pořídit snímek“.</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Zkusit znovu</translation>
+    </message>
+</context>
+<context>
     <name>AllAchievements</name>
     <message>
         <source>Back</source>
@@ -703,6 +780,110 @@
     </message>
 </context>
 <context>
+    <name>CopyDriveDialog</name>
+    <message>
+        <source>Back</source>
+        <translation>Zpět</translation>
+    </message>
+    <message>
+        <source>Choose</source>
+        <translation>Vybrat</translation>
+    </message>
+    <message>
+        <source>Choose a drive</source>
+        <extracomment>The title of the list of the USB drives that pictures can be copied to.</extracomment>
+        <translation>Vyberte USB disk</translation>
+    </message>
+</context>
+<context>
+    <name>CopyPicturesDialog</name>
+    <message>
+        <source>Stopping…</source>
+        <translation>Zastavování…</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <extracomment>A button: stops the copy.</extracomment>
+        <translation>Zastavit</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation>OK</translation>
+    </message>
+    <message numerus="yes">
+        <source>Copying %Ln pictures</source>
+        <translation>
+            <numerusform>Kopírování %Ln snímku</numerusform>
+            <numerusform>Kopírování %Ln snímků</numerusform>
+            <numerusform>Kopírování %Ln snímků</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Copy stopped</source>
+        <translation>Kopírování zastaveno</translation>
+    </message>
+    <message>
+        <source>The drive is in use</source>
+        <translation>Disk se používá</translation>
+    </message>
+    <message>
+        <source>The drive can&apos;t be written to</source>
+        <translation>Na disk nelze zapisovat</translation>
+    </message>
+    <message>
+        <source>Not enough space on the drive</source>
+        <translation>Na disku není dost místa</translation>
+    </message>
+    <message>
+        <source>The drive was removed</source>
+        <translation>Disk byl odpojen</translation>
+    </message>
+    <message>
+        <source>The pictures couldn&apos;t be copied</source>
+        <translation>Snímky se nepodařilo zkopírovat</translation>
+    </message>
+    <message>
+        <source>Keep the drive connected.</source>
+        <translation>Nechte disk připojený.</translation>
+    </message>
+    <message>
+        <source>Wait a moment, then try again.</source>
+        <translation>Chvíli počkejte a zkuste to znovu.</translation>
+    </message>
+    <message>
+        <source>It may be locked, or of a kind that the console can&apos;t write to.</source>
+        <translation>Může být zamčený nebo mít formát, na který konzole neumí zapisovat.</translation>
+    </message>
+    <message>
+        <source>The pictures are still in the album. Connect the drive again to copy the rest.</source>
+        <translation>Snímky jsou stále v albu. Zbytek zkopírujete po opětovném připojení disku.</translation>
+    </message>
+    <message>
+        <source>The pictures already copied are on the drive.</source>
+        <translation>Už zkopírované snímky jsou na disku.</translation>
+    </message>
+    <message>
+        <source>They are still in the album.</source>
+        <translation>Jsou stále v albu.</translation>
+    </message>
+    <message>
+        <source>The drive is still in use: turn the console off before you remove it.</source>
+        <translation>Disk se stále používá: než ho odpojíte, vypněte konzoli.</translation>
+    </message>
+    <message>
+        <source>You can remove the drive.</source>
+        <translation>Disk můžete odpojit.</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Zpět</translation>
+    </message>
+    <message>
+        <source>Getting the drive ready</source>
+        <translation>Příprava disku</translation>
+    </message>
+</context>
+<context>
     <name>CriticalBattery</name>
     <message>
         <source>OK</source>
@@ -771,6 +952,34 @@
     <message>
         <source>Date</source>
         <translation>Datum</translation>
+    </message>
+</context>
+<context>
+    <name>DeletePicturesDialog</name>
+    <message>
+        <source>Delete</source>
+        <extracomment>A button: deletes the pictures.</extracomment>
+        <translation>Smazat</translation>
+    </message>
+    <message>
+        <source>Delete this picture?</source>
+        <translation>Smazat tento snímek?</translation>
+    </message>
+    <message numerus="yes">
+        <source>Delete %Ln pictures?</source>
+        <translation>
+            <numerusform>Smazat %Ln snímek?</numerusform>
+            <numerusform>Smazat %Ln snímky?</numerusform>
+            <numerusform>Smazat %Ln snímků?</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>It can&apos;t be recovered.</source>
+        <translation>Nepůjde obnovit.</translation>
+    </message>
+    <message>
+        <source>They can&apos;t be recovered.</source>
+        <translation>Nepůjdou obnovit.</translation>
     </message>
 </context>
 <context>
@@ -1733,9 +1942,31 @@
         <extracomment>Where the buttons of a game are on the controller.</extracomment>
         <translation>Tlačítka</translation>
     </message>
+    <message numerus="yes">
+        <source>%Ln selected</source>
+        <extracomment>The title of the album while the player chooses pictures.</extracomment>
+        <translation>
+            <numerusform>Označeno: %Ln</numerusform>
+            <numerusform>Označeno: %Ln</numerusform>
+            <numerusform>Označeno: %Ln</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Album</source>
+        <translation>Album</translation>
+    </message>
     <message>
         <source>Settings</source>
         <translation>Nastavení</translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln items · %1</source>
+        <extracomment>What the album holds, and how much it weighs: &quot;34 items · 412 MB&quot;.</extracomment>
+        <translation>
+            <numerusform>%Ln položka · %1</numerusform>
+            <numerusform>%Ln položky · %1</numerusform>
+            <numerusform>%Ln položek · %1</numerusform>
+        </translation>
     </message>
     <message>
         <source>Back</source>
@@ -2084,18 +2315,9 @@
         </translation>
     </message>
     <message>
-        <source>USB drive</source>
-        <translation>USB disk</translation>
-    </message>
-    <message>
         <source>Game %L1 of %L2</source>
         <extracomment>Which game is being copied: %L1 is its place among the %L2 games.</extracomment>
         <translation>Hra %L1 z %L2</translation>
-    </message>
-    <message>
-        <source>%L1 % · %2 of %3</source>
-        <extracomment>Progress of the copy: %L1 is a percentage, %2 the size copied and %3 the whole size.</extracomment>
-        <translation>%L1&#xa0;% · %2 z %3</translation>
     </message>
     <message>
         <source>%1 in %2</source>
@@ -2978,6 +3200,10 @@
         <translation>Klávesnice</translation>
     </message>
     <message>
+        <source>Take a picture</source>
+        <translation>Pořídit snímek</translation>
+    </message>
+    <message>
         <source>Change disc</source>
         <extracomment>Opens the list of the discs of a game that comes on several.</extracomment>
         <translation>Vyměnit disk</translation>
@@ -3047,6 +3273,11 @@
         <source>Add</source>
         <extracomment>A button of home: opens the page that brings games to the console.</extracomment>
         <translation>Přidat</translation>
+    </message>
+    <message>
+        <source>Album</source>
+        <extracomment>The pictures that the player took of games.</extracomment>
+        <translation>Album</translation>
     </message>
     <message>
         <source>Settings</source>
@@ -4233,6 +4464,7 @@ Leaves out a file that a program can do without.</extracomment>
     </message>
     <message>
         <source>USB drive</source>
+        <extracomment>A USB drive that does not say its name.</extracomment>
         <translation>USB disk</translation>
     </message>
     <message>
@@ -5406,6 +5638,27 @@ Why the open game can&apos;t be removed, or its drive ejected: %1 is its title.<
         <extracomment>%L1 out of %L2, such as &quot;12 of 40&quot; achievements.</extracomment>
         <translation>%L1 z %L2</translation>
     </message>
+    <message numerus="yes">
+        <source>%Ln pictures</source>
+        <translation>
+            <numerusform>%Ln snímek</numerusform>
+            <numerusform>%Ln snímky</numerusform>
+            <numerusform>%Ln snímků</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln pictures copied</source>
+        <translation>
+            <numerusform>%Ln snímek zkopírován</numerusform>
+            <numerusform>%Ln snímky zkopírovány</numerusform>
+            <numerusform>%Ln snímků zkopírováno</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>%L1 % · %2 of %3</source>
+        <extracomment>Progress of the copy: %L1 is a percentage, %2 the size copied and %3 the whole size.</extracomment>
+        <translation>%L1&#xa0;% · %2 z %3</translation>
+    </message>
     <message>
         <source>From %1. Not checked by BathynomOS.</source>
         <extracomment>%1 is the address of a catalogue, such as &quot;example.org/games&quot;.</extracomment>
@@ -5511,6 +5764,10 @@ Why the open game can&apos;t be removed, or its drive ejected: %1 is its title.<
     <message>
         <source>Wait until the installation finishes</source>
         <translation>Počkejte na dokončení instalace</translation>
+    </message>
+    <message>
+        <source>Wait until the copy finishes</source>
+        <translation>Počkejte na konec kopírování</translation>
     </message>
     <message>
         <source>Connect the charger to update</source>
@@ -5751,6 +6008,67 @@ Why the open game can&apos;t be removed, or its drive ejected: %1 is its title.<
         <source>The disc couldn&apos;t be changed</source>
         <extracomment>The player chose another disc of the open game, which could not be read.</extracomment>
         <translation>Disk se nepodařilo vyměnit</translation>
+    </message>
+    <message>
+        <source>Picture saved</source>
+        <extracomment>A picture of the game was taken.</extracomment>
+        <translation>Snímek uložen</translation>
+    </message>
+    <message>
+        <source>The picture couldn&apos;t be saved</source>
+        <translation>Snímek se nepodařilo uložit</translation>
+    </message>
+    <message>
+        <source>The picture couldn&apos;t be saved because storage is full</source>
+        <translation>Snímek se nepodařilo uložit, protože je úložiště plné</translation>
+    </message>
+    <message>
+        <source>Some pictures couldn&apos;t be deleted</source>
+        <translation>Některé snímky se nepodařilo smazat</translation>
+    </message>
+    <message>
+        <source>Connect a USB drive to copy pictures</source>
+        <translation>Snímky zkopírujete po připojení USB disku</translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln pictures copied, and the drive can be removed</source>
+        <translation>
+            <numerusform>%Ln snímek zkopírován, disk můžete odpojit</numerusform>
+            <numerusform>%Ln snímky zkopírovány, disk můžete odpojit</numerusform>
+            <numerusform>%Ln snímků zkopírováno, disk můžete odpojit</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln pictures copied, but the drive is still in use: turn the console off before you remove it</source>
+        <translation>
+            <numerusform>%Ln snímek zkopírován, ale disk se stále používá: než ho odpojíte, vypněte konzoli</numerusform>
+            <numerusform>%Ln snímky zkopírovány, ale disk se stále používá: než ho odpojíte, vypněte konzoli</numerusform>
+            <numerusform>%Ln snímků zkopírováno, ale disk se stále používá: než ho odpojíte, vypněte konzoli</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>The pictures couldn&apos;t be copied</source>
+        <translation>Snímky se nepodařilo zkopírovat</translation>
+    </message>
+    <message>
+        <source>The copy stopped, and the drive is still in use: turn the console off before you remove it</source>
+        <translation>Kopírování se zastavilo a disk se stále používá: než ho odpojíte, vypněte konzoli</translation>
+    </message>
+    <message>
+        <source>Not enough space on the drive for these pictures</source>
+        <translation>Na disku není pro tyto snímky dost místa</translation>
+    </message>
+    <message>
+        <source>The drive can&apos;t be written to</source>
+        <translation>Na disk nelze zapisovat</translation>
+    </message>
+    <message>
+        <source>The drive is in use</source>
+        <translation>Disk se používá</translation>
+    </message>
+    <message>
+        <source>The drive was removed before the copy finished</source>
+        <translation>Disk byl odpojen před koncem kopírování</translation>
     </message>
     <message>
         <source>The console couldn&apos;t go to sleep</source>
@@ -6290,7 +6608,7 @@ Why the open game can&apos;t be removed, or its drive ejected: %1 is its title.<
     <name>TileGrid</name>
     <message>
         <source>Page %1 of %2</source>
-        <extracomment>Games, in pages: %1 is the one that shows, and %2 how many there are.</extracomment>
+        <extracomment>Games or pictures, in pages: %1 is the one that shows, and %2 how many there are.</extracomment>
         <translation>Strana %1 z %2</translation>
     </message>
 </context>

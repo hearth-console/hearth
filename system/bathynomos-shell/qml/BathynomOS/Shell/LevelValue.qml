@@ -1,8 +1,8 @@
 import QtQuick
 import BathynomOS.Design
 
-// The value of a level beside its track, as wide for every value, so that the
-// track keeps its length.
+// The value of a level beside its track, as wide for every value with a gap before it,
+// so that the track keeps its length.
 UiText {
     id: root
 
@@ -10,7 +10,7 @@ UiText {
     required property int level
     required property bool muted
 
-    width: Math.max(metrics.sliderValueWidth, Math.ceil(widest.advanceWidth))
+    width: Math.max(metrics.sliderValueWidth, Math.ceil(widest.advanceWidth) + metrics.space3)
     font.features: {
         "tnum": 1
     }

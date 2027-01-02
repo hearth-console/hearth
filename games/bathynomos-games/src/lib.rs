@@ -49,3 +49,7 @@ pub use player_engine::{
 pub use security_context::SecurityContextError;
 pub use unit::{DRIVES_DIR, Exit, Termination, UnitName};
 pub use words::{Words, WordsError, in_language};
+
+/// Bytes that what the console keeps always leaves free on its storage, so that games can
+/// still save ([feedback.md](../../../docs/design/feedback.md#storage)).
+pub const STORAGE_RESERVE: u64 = 512_000_000;

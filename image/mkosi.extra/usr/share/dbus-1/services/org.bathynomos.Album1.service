@@ -1,0 +1,5 @@
+# The shell starts the program when it asks for a picture (ADR 0086).
+[D-BUS Service]
+Name=org.bathynomos.Album1
+Exec=/bin/false
+SystemdService=bathynomos-album.service

@@ -68,6 +68,9 @@ pub enum ClientKind {
         instance_id: String,
         program: Program,
     },
+    /// A program that captures the picture of the game, on a socket and a
+    /// display of its own.
+    Capture,
     Untrusted,
 }
 
@@ -624,7 +627,7 @@ impl Bathynomos {
                     ClientKind::Game { instance_id, .. } => {
                         self.games.get(instance_id)?.display_height
                     }
-                    ClientKind::Shell | ClientKind::Untrusted => None,
+                    ClientKind::Shell | ClientKind::Capture | ClientKind::Untrusted => None,
                 });
         let Some(mode) = output.current_mode().filter(|_| height.is_some()) else {
             return;
@@ -661,7 +664,7 @@ impl Bathynomos {
             .visible_toplevels(layers)
             .filter_map(|toplevel| match &toplevel.kind {
                 ClientKind::Game { instance_id, .. } => Some(instance_id.clone()),
-                ClientKind::Shell | ClientKind::Untrusted => None,
+                ClientKind::Shell | ClientKind::Capture | ClientKind::Untrusted => None,
             })
             .collect();
         for id in shown {
@@ -684,6 +687,41 @@ impl Bathynomos {
             .iter()
             .filter(|(_, g)| g.mapped)
             .map(|(id, _)| id.as_str())
+    }
+
+    /// The game in the foreground, else the one whose window was mapped last; none while
+    /// that is an app.
+    pub fn open_game(&self) -> Option<&str> {
+        let in_front = self.stage.foreground().instance_id();
+        self.toplevels
+            .iter()
+            .filter(|t| t.mapping > 0)
+            .filter_map(|t| match &t.kind {
+                ClientKind::Game {
+                    instance_id,
+                    program,
+                } => Some((t.mapping, instance_id, *program)),
+                ClientKind::Shell | ClientKind::Capture | ClientKind::Untrusted => None,
+            })
+            .filter(|(_, instance_id, _)| in_front.is_empty() || *instance_id == in_front)
+            .max_by_key(|(mapping, ..)| *mapping)
+            .filter(|(_, _, program)| *program != Program::App)
+            .map(|(_, instance_id, _)| instance_id.as_str())
+    }
+
+    /// Whether `output` shows the game `instance_id`: never while it is
+    /// hidden, or the output off.
+    pub fn shows_game(&self, output: &Output, instance_id: &str) -> bool {
+        let Some(position) = self.layout_outputs().position(|o| o == output) else {
+            return false;
+        };
+        self.stage.foreground().instance_id() == instance_id
+            && self.is_on(output)
+            && self.toplevels.iter().any(|t| {
+                t.mapped
+                    && matches!(&t.kind, ClientKind::Game { instance_id: id, .. } if id == instance_id)
+                    && t.placement.is_some_and(|p| p.output == position)
+            })
     }
 
     pub fn show_home(&mut self) {
@@ -806,7 +844,7 @@ impl Bathynomos {
                 screen: game_protocol::screen(surface),
                 arrangement: self.arrangement(instance_id),
             },
-            ClientKind::Untrusted => Role::Hidden,
+            ClientKind::Capture | ClientKind::Untrusted => Role::Hidden,
         }
     }
 
@@ -1004,7 +1042,7 @@ impl Bathynomos {
                                 let height = self.games.get(id).and_then(|g| g.display_height);
                                 size.map(|size| layout::offered(size, height))
                             }
-                            ClientKind::Shell | ClientKind::Untrusted => size,
+                            ClientKind::Shell | ClientKind::Capture | ClientKind::Untrusted => size,
                         };
                         state.states.set(xdg_toplevel::State::Fullscreen);
                     }
@@ -1137,13 +1175,14 @@ impl Bathynomos {
     /// Forwards a controller action or system key to the shell, if there is
     /// one: the next shell is not told the release of an action pressed
     /// before it. Action presses reach it only while it has focus, except
-    /// Guide and Quick, which always do; a release reaches it only after its
-    /// press did. Controllers holding the same action count as one: the shell
-    /// sees the first press and the last release. `source` is the controller
-    /// the input comes from, when it comes from one: before an input that
-    /// reaches it, the shell is told of what that controller looks like, of the
-    /// button that confirms on it, and of the controller itself, each if it is
-    /// not the one before.
+    /// Guide, Quick and Capture, which always do, and those made while it
+    /// holds Guide pressed, which InputPlumber keeps from the game; a release
+    /// reaches it only after its press did. Controllers holding the same action
+    /// count as one: the shell sees the first press and the last release.
+    /// `source` is the controller the input comes from, when it comes from one:
+    /// before an input that reaches it, the shell is told of what that
+    /// controller looks like, of the button that confirms on it, and of the
+    /// controller itself, each if it is not the one before.
     pub fn shell_input(&mut self, input: ShellInput, source: Option<InputSource>) {
         if !self.shell_bound() {
             return;
@@ -1154,7 +1193,10 @@ impl Bathynomos {
                 pressed: true,
                 ..
             } => {
-                if action.reaches_shell_in_every_state() || self.shell_has_controller_focus() {
+                if action.reaches_shell_in_every_state()
+                    || self.shell_has_controller_focus()
+                    || self.shell_pressed.contains_key(&UiAction::Guide)
+                {
                     let holders = self.shell_pressed.entry(action).or_insert(0);
                     *holders += 1;
                     *holders == 1

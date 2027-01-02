@@ -17,7 +17,8 @@ mod gles;
 use std::collections::HashMap;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
-use std::time::Instant;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use anyhow::Context;
 use smithay::backend::allocator::Fourcc;
@@ -27,7 +28,9 @@ use smithay::backend::allocator::gbm::{GbmAllocator, GbmBufferFlags, GbmDevice};
 use smithay::backend::drm::compositor::{FrameFlags, PrimaryPlaneElement};
 use smithay::backend::drm::exporter::gbm::GbmFramebufferExporter;
 use smithay::backend::drm::output::{DrmOutput, DrmOutputManager, DrmOutputRenderElements};
-use smithay::backend::drm::{DrmDevice, DrmDeviceFd, DrmEvent, DrmNode, NodeType};
+use smithay::backend::drm::{
+    DrmDevice, DrmDeviceFd, DrmEvent, DrmEventTime as Time, DrmNode, NodeType,
+};
 use smithay::backend::egl::EGLDevice;
 use smithay::backend::input::{
     AbsolutePositionEvent, Event, InputEvent, KeyboardKeyEvent, PointerButtonEvent,
@@ -56,12 +59,14 @@ use smithay::reexports::input::{AccelProfile, DeviceCapability, Libinput};
 use smithay::reexports::rustix::fs::OFlags;
 use smithay::reexports::udev::{Device, DeviceType, Enumerator};
 use smithay::reexports::wayland_protocols::wp::linux_dmabuf::zv1::server as linux_dmabuf;
+use smithay::reexports::wayland_server::protocol::wl_buffer::WlBuffer;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::{DeviceFd, Logical, Point, Raw};
-use smithay::wayland::dmabuf::{DmabufFeedback, DmabufFeedbackBuilder, DmabufGlobal};
+use smithay::wayland::dmabuf::{DmabufFeedback, DmabufFeedbackBuilder, DmabufGlobal, get_dmabuf};
 
 use self::gamepads::Gamepads;
-use crate::backend::{Backend, RenderOutcome};
+use crate::backend::{Backend, RenderOutcome, shared_memory};
+use crate::capture::{Drawn, GpuBuffers, Request};
 use crate::displays::{Description, DisplayDriver};
 use crate::input::keyboards::key_device_facts;
 use crate::layout::Layer;
@@ -78,6 +83,8 @@ const COLOR_FORMATS: [Fourcc; 2] = [Fourcc::Xrgb8888, Fourcc::Argb8888];
 /// modifier the compositor chose.
 const FRAME_FLAGS: FrameFlags =
     FrameFlags::DEFAULT.union(FrameFlags::ALLOW_PRIMARY_PLANE_SCANOUT_ANY);
+/// Formats of the pictures that are captured, which have no transparency.
+const CAPTURE_FORMATS: [Fourcc; 2] = [Fourcc::Xrgb8888, Fourcc::Xbgr8888];
 
 type OutputManager = DrmOutputManager<
     GbmAllocator<DrmDeviceFd>,
@@ -87,6 +94,8 @@ type OutputManager = DrmOutputManager<
 >;
 type GpuOutput =
     DrmOutput<GbmAllocator<DrmDeviceFd>, GbmFramebufferExporter<DrmDeviceFd>, FrameId, DrmDeviceFd>;
+
+pub use gles::Readback;
 
 pub struct Drm {
     session: LibSeatSession,
@@ -116,6 +125,10 @@ struct Gpu {
     /// What `dmabuf_global` tells a client that asks which buffers to
     /// allocate.
     default_feedback: DmabufFeedback,
+    /// The same for the capture clients.
+    capture_global: DmabufGlobal,
+    /// The buffers that captures are drawn to.
+    capture_buffers: Arc<GpuBuffers>,
     notifier: RegistrationToken,
     /// Snapshots of the shell's home toplevels, whose textures belong to
     /// this renderer and go with it.
@@ -244,6 +257,7 @@ impl Drm {
                 let State {
                     bathynomos,
                     backend,
+                    ..
                 } = state;
                 if let Backend::Drm(drm) = backend {
                     drm.udev_event(bathynomos, event);
@@ -258,6 +272,7 @@ impl Drm {
                 let State {
                     bathynomos,
                     backend,
+                    ..
                 } = state;
                 if let Backend::Drm(drm) = backend {
                     drm.session_event(bathynomos, event);
@@ -376,6 +391,31 @@ impl Drm {
             .is_some_and(|gpu| gpu.renderer.import_dmabuf(dmabuf, None).is_ok())
     }
 
+    pub fn capture_buffers(&self) -> Option<Arc<GpuBuffers>> {
+        self.gpu
+            .as_ref()
+            .map(|gpu| Arc::clone(&gpu.capture_buffers))
+    }
+
+    /// Has the GPU draw a picture of the game to `buffer`.
+    pub fn capture(
+        &mut self,
+        bathynomos: &Bathynomos,
+        mut request: Request<'_>,
+        buffer: &WlBuffer,
+    ) -> anyhow::Result<Drawn> {
+        let gpu = self.gpu.as_mut().context("no GPU")?;
+        let elements =
+            scene::game_elements(&mut gpu.renderer, bathynomos, request.game, request.size);
+        let target = get_dmabuf(buffer).ok().cloned();
+        gles::capture(&mut gpu.renderer, &mut request, &elements, target)
+    }
+
+    pub fn read_back(&mut self, readback: &Readback, buffer: &WlBuffer) -> anyhow::Result<()> {
+        let gpu = self.gpu.as_mut().context("no GPU")?;
+        shared_memory::write(buffer, gles::pixels(&mut gpu.renderer, readback)?)
+    }
+
     fn udev_event(&mut self, bathynomos: &mut Bathynomos, event: UdevEvent) {
         match event {
             UdevEvent::Added { .. } => {}
@@ -491,6 +531,21 @@ impl Drm {
                 &default_feedback,
             );
 
+        let capture_global = bathynomos
+            .dmabuf_state
+            .create_global_with_default_feedback::<State>(
+                &bathynomos.capture_display,
+                &default_feedback,
+            );
+        let capture_buffers = Arc::new(GpuBuffers {
+            device: render_node.dev_id(),
+            formats: render_formats
+                .iter()
+                .filter(|format| CAPTURE_FORMATS.contains(&format.code))
+                .copied()
+                .collect(),
+        });
+
         let card = path
             .file_name()
             .map(|name| name.to_string_lossy().into_owned())
@@ -498,16 +553,23 @@ impl Drm {
         let node = self.node;
         let notifier = bathynomos
             .loop_handle
-            .insert_source(notifier, move |event, _, state| {
+            .insert_source(notifier, move |event, metadata, state| {
                 let State {
                     bathynomos,
                     backend,
+                    ..
                 } = state;
                 let Backend::Drm(drm) = backend else {
                     return;
                 };
                 match event {
-                    DrmEvent::VBlank(crtc) => drm.vblank(bathynomos, crtc),
+                    DrmEvent::VBlank(crtc) => {
+                        let time = match metadata.as_ref().map(|metadata| metadata.time) {
+                            Some(Time::Monotonic(time)) => time,
+                            Some(Time::Realtime(_)) | None => bathynomos.clock.now().into(),
+                        };
+                        drm.vblank(bathynomos, crtc, time);
+                    }
                     DrmEvent::Error(error) => tracing::error!(%error, "KMS error"),
                 }
             })
@@ -534,6 +596,8 @@ impl Drm {
             retired: Vec::new(),
             dmabuf_global,
             default_feedback,
+            capture_global,
+            capture_buffers,
             notifier,
             snapshots: Snapshots::default(),
         }));
@@ -555,6 +619,9 @@ impl Drm {
         bathynomos
             .dmabuf_state
             .destroy_global::<State>(&bathynomos.display_handle, gpu.dmabuf_global);
+        bathynomos
+            .dmabuf_state
+            .destroy_global::<State>(&bathynomos.capture_display, gpu.capture_global);
         bathynomos.loop_handle.remove(gpu.notifier);
         tracing::info!("GPU removed");
     }
@@ -618,7 +685,8 @@ impl Drm {
         bathynomos.displays_changed(self, &gone, new);
     }
 
-    fn vblank(&mut self, bathynomos: &mut Bathynomos, crtc: crtc::Handle) {
+    /// Follows a vertical blank of `crtc` at `time` of `CLOCK_MONOTONIC`.
+    fn vblank(&mut self, bathynomos: &mut Bathynomos, crtc: crtc::Handle, time: Duration) {
         let Some(surface) = self
             .gpu
             .as_mut()
@@ -627,7 +695,7 @@ impl Drm {
             return;
         };
         match surface.drm_output.frame_submitted() {
-            Ok(Some(frame)) => bathynomos.frame_done(&surface.output, frame, true),
+            Ok(Some(frame)) => bathynomos.frame_done(&surface.output, frame, Some(time)),
             Ok(None) => tracing::debug!(
                 output = surface.output.name(),
                 "vertical blank of a frame queued by smithay"

@@ -121,6 +121,10 @@ enum Mode {
     /// restarts the console; then chooses the game without its drive, and with it, and plays
     /// it.
     GamesDrive { recording: PathBuf },
+    /// Imports the game of the USB drive, plays it, takes pictures of it, which goes on, and
+    /// restarts the console; then finds them in the album, copies them to the drive, deletes
+    /// them, and plays the game again.
+    Album { recording: PathBuf },
     /// Installs the Windows game of the USB drive on the empty console, starts it, plays it,
     /// goes to home and back, with pictures, plays on, closes it and restarts the console; then
     /// starts it again from home and plays it.
@@ -387,6 +391,25 @@ fn drive(machine: Machine, mode: Mode) -> Result<Controller> {
                 driver.launch_first_game()?;
                 driver.replay(&recording)?;
                 driver.unplug_games_drive()?;
+                driver.restart()?;
+                driver
+            }
+        }
+        Mode::Album { recording } => {
+            let recording = read(&recording)?;
+            if Driver::is_set_up() {
+                let mut driver = Driver::start_with_drive(machine)?;
+                driver.empty_the_album()?;
+                driver.launch_first_game()?;
+                driver.replay(&recording)?;
+                driver
+            } else {
+                let mut driver = Driver::start_with_drive(machine)?;
+                driver.import_games()?;
+                driver.launch_first_game()?;
+                driver.take_pictures()?;
+                driver.replay(&recording)?;
+                driver.close_game()?;
                 driver.restart()?;
                 driver
             }

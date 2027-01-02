@@ -4,9 +4,11 @@
 //! or system services.
 
 use std::collections::HashMap;
+use std::path::Path;
 use std::time::SystemTime;
 
 use anyhow::{Context, anyhow};
+use bathynomos_album::Album;
 use bathynomos_components::{LIST, TEXTS_DIR};
 use bathynomos_design::avatars;
 use bathynomos_design::text_entry::{Charset, Kind, Limit, Request};
@@ -133,6 +135,9 @@ fn main() -> anyhow::Result<()> {
     let (installer, _disks) = async_channel::unbounded();
     let (bluetooth, _bluetooth_commands) = async_channel::unbounded();
     let (network, _network_commands) = async_channel::unbounded();
+    let (shots, _shots) = async_channel::unbounded();
+    let (album, _album_commands) = async_channel::unbounded();
+    let (album_copies, _copies) = async_channel::unbounded();
     let services = Services {
         supervisor,
         power,
@@ -154,11 +159,15 @@ fn main() -> anyhow::Result<()> {
         installer,
         bluetooth,
         network,
+        shots,
+        album,
+        album_copies,
     };
 
     bathynomos_shell::bridge::init();
     let mut app = QGuiApplication::new();
     let installed = Installed {
+        album: Album::at(Path::new(bathynomos_album::DIRECTORY)),
         avatars: AVATARS.into(),
         achievements: "".into(),
         themes: THEMES.into(),

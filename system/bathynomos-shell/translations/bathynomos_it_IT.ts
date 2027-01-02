@@ -265,6 +265,83 @@
     </message>
 </context>
 <context>
+    <name>AlbumOptions</name>
+    <message>
+        <source>Copy to a USB drive</source>
+        <translation>Copia su un’unità USB</translation>
+    </message>
+    <message>
+        <source>Copying…</source>
+        <extracomment>Beside what a row of a menu does: it is being done.</extracomment>
+        <translation>Copia in corso…</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Elimina</translation>
+    </message>
+</context>
+<context>
+    <name>AlbumPlayer</name>
+    <message>
+        <source>Options</source>
+        <translation>Opzioni</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Indietro</translation>
+    </message>
+    <message>
+        <source>Hide</source>
+        <extracomment>What a button does: the name of the picture and the buttons leave the screen.</extracomment>
+        <translation>Nascondi</translation>
+    </message>
+    <message>
+        <source>This picture can&apos;t be opened</source>
+        <translation>Impossibile aprire questa immagine</translation>
+    </message>
+</context>
+<context>
+    <name>AlbumView</name>
+    <message>
+        <source>Back</source>
+        <translation>Indietro</translation>
+    </message>
+    <message>
+        <source>Options</source>
+        <translation>Opzioni</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Apri</translation>
+    </message>
+    <message>
+        <source>Select</source>
+        <extracomment>What a button does: starts choosing several pictures.</extracomment>
+        <translation>Seleziona</translation>
+    </message>
+    <message>
+        <source>Deselect</source>
+        <translation>Deseleziona</translation>
+    </message>
+    <message>
+        <source>The album can&apos;t be read</source>
+        <translation>Impossibile leggere l’album</translation>
+    </message>
+    <message>
+        <source>No pictures yet</source>
+        <translation>Ancora nessuna immagine</translation>
+    </message>
+    <message>
+        <source>While you play, press the capture button of the controller, press R1 while holding HOME, or hold HOME and choose “Take a picture”.</source>
+        <extracomment>R1 is the button above the right trigger of a controller.</extracomment>
+        <translation>Mentre giochi, premi il pulsante di cattura del controller, premi R1 tenendo premuto HOME, oppure tieni premuto HOME e scegli “Cattura immagine”.</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Riprova</translation>
+    </message>
+</context>
+<context>
     <name>AllAchievements</name>
     <message>
         <source>Back</source>
@@ -698,6 +775,109 @@
     </message>
 </context>
 <context>
+    <name>CopyDriveDialog</name>
+    <message>
+        <source>Back</source>
+        <translation>Indietro</translation>
+    </message>
+    <message>
+        <source>Choose</source>
+        <translation>Scegli</translation>
+    </message>
+    <message>
+        <source>Choose a drive</source>
+        <extracomment>The title of the list of the USB drives that pictures can be copied to.</extracomment>
+        <translation>Scegli un’unità USB</translation>
+    </message>
+</context>
+<context>
+    <name>CopyPicturesDialog</name>
+    <message>
+        <source>Stopping…</source>
+        <translation>Interruzione…</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <extracomment>A button: stops the copy.</extracomment>
+        <translation>Interrompi</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation>OK</translation>
+    </message>
+    <message numerus="yes">
+        <source>Copying %Ln pictures</source>
+        <translation>
+            <numerusform>Copia di %Ln immagine</numerusform>
+            <numerusform>Copia di %Ln immagini</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Copy stopped</source>
+        <translation>Copia interrotta</translation>
+    </message>
+    <message>
+        <source>The drive is in use</source>
+        <translation>L’unità è in uso</translation>
+    </message>
+    <message>
+        <source>The drive can&apos;t be written to</source>
+        <translation>Impossibile scrivere sull’unità</translation>
+    </message>
+    <message>
+        <source>Not enough space on the drive</source>
+        <translation>Spazio insufficiente sull’unità</translation>
+    </message>
+    <message>
+        <source>The drive was removed</source>
+        <translation>L’unità è stata rimossa</translation>
+    </message>
+    <message>
+        <source>The pictures couldn&apos;t be copied</source>
+        <translation>Impossibile copiare le immagini</translation>
+    </message>
+    <message>
+        <source>Keep the drive connected.</source>
+        <translation>Lascia collegata l’unità.</translation>
+    </message>
+    <message>
+        <source>Wait a moment, then try again.</source>
+        <translation>Attendi un momento, poi riprova.</translation>
+    </message>
+    <message>
+        <source>It may be locked, or of a kind that the console can&apos;t write to.</source>
+        <translation>Potrebbe essere bloccata o avere un formato su cui la console non può scrivere.</translation>
+    </message>
+    <message>
+        <source>The pictures are still in the album. Connect the drive again to copy the rest.</source>
+        <translation>Le immagini sono ancora nell’album. Ricollega l’unità per copiare le altre.</translation>
+    </message>
+    <message>
+        <source>The pictures already copied are on the drive.</source>
+        <translation>Le immagini già copiate sono sull’unità.</translation>
+    </message>
+    <message>
+        <source>They are still in the album.</source>
+        <translation>Sono ancora nell’album.</translation>
+    </message>
+    <message>
+        <source>The drive is still in use: turn the console off before you remove it.</source>
+        <translation>L’unità è ancora in uso: spegni la console prima di rimuoverla.</translation>
+    </message>
+    <message>
+        <source>You can remove the drive.</source>
+        <translation>Puoi rimuovere l’unità.</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Indietro</translation>
+    </message>
+    <message>
+        <source>Getting the drive ready</source>
+        <translation>Preparazione dell’unità</translation>
+    </message>
+</context>
+<context>
     <name>CriticalBattery</name>
     <message>
         <source>OK</source>
@@ -766,6 +946,33 @@
     <message>
         <source>Date</source>
         <translation>Data</translation>
+    </message>
+</context>
+<context>
+    <name>DeletePicturesDialog</name>
+    <message>
+        <source>Delete</source>
+        <extracomment>A button: deletes the pictures.</extracomment>
+        <translation>Elimina</translation>
+    </message>
+    <message>
+        <source>Delete this picture?</source>
+        <translation>Eliminare questa immagine?</translation>
+    </message>
+    <message numerus="yes">
+        <source>Delete %Ln pictures?</source>
+        <translation>
+            <numerusform>Eliminare %Ln immagine?</numerusform>
+            <numerusform>Eliminare %Ln immagini?</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>It can&apos;t be recovered.</source>
+        <translation>Non potrà essere recuperata.</translation>
+    </message>
+    <message>
+        <source>They can&apos;t be recovered.</source>
+        <translation>Non potranno essere recuperate.</translation>
     </message>
 </context>
 <context>
@@ -1726,9 +1933,29 @@
         <extracomment>Where the buttons of a game are on the controller.</extracomment>
         <translation>Pulsanti</translation>
     </message>
+    <message numerus="yes">
+        <source>%Ln selected</source>
+        <extracomment>The title of the album while the player chooses pictures.</extracomment>
+        <translation>
+            <numerusform>%Ln selezionata</numerusform>
+            <numerusform>%Ln selezionate</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Album</source>
+        <translation>Album</translation>
+    </message>
     <message>
         <source>Settings</source>
         <translation>Impostazioni</translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln items · %1</source>
+        <extracomment>What the album holds, and how much it weighs: &quot;34 items · 412 MB&quot;.</extracomment>
+        <translation>
+            <numerusform>%Ln elemento · %1</numerusform>
+            <numerusform>%Ln elementi · %1</numerusform>
+        </translation>
     </message>
     <message>
         <source>Back</source>
@@ -2069,18 +2296,9 @@
         </translation>
     </message>
     <message>
-        <source>USB drive</source>
-        <translation>Unità USB</translation>
-    </message>
-    <message>
         <source>Game %L1 of %L2</source>
         <extracomment>Which game is being copied: %L1 is its place among the %L2 games.</extracomment>
         <translation>Gioco %L1 di %L2</translation>
-    </message>
-    <message>
-        <source>%L1 % · %2 of %3</source>
-        <extracomment>Progress of the copy: %L1 is a percentage, %2 the size copied and %3 the whole size.</extracomment>
-        <translation>%L1% · %2 di %3</translation>
     </message>
     <message>
         <source>%1 in %2</source>
@@ -2963,6 +3181,10 @@
         <translation>Tastiera</translation>
     </message>
     <message>
+        <source>Take a picture</source>
+        <translation>Cattura immagine</translation>
+    </message>
+    <message>
         <source>Change disc</source>
         <extracomment>Opens the list of the discs of a game that comes on several.</extracomment>
         <translation>Cambia disco</translation>
@@ -3032,6 +3254,11 @@
         <source>Add</source>
         <extracomment>A button of home: opens the page that brings games to the console.</extracomment>
         <translation>Aggiungi</translation>
+    </message>
+    <message>
+        <source>Album</source>
+        <extracomment>The pictures that the player took of games.</extracomment>
+        <translation>Album</translation>
     </message>
     <message>
         <source>Settings</source>
@@ -4207,6 +4434,7 @@ Leaves out a file that a program can do without.</extracomment>
     </message>
     <message>
         <source>USB drive</source>
+        <extracomment>A USB drive that does not say its name.</extracomment>
         <translation>Unità USB</translation>
     </message>
     <message>
@@ -5371,6 +5599,25 @@ Why the open game can&apos;t be removed, or its drive ejected: %1 is its title.<
         <extracomment>%L1 out of %L2, such as &quot;12 of 40&quot; achievements.</extracomment>
         <translation>%L1 di %L2</translation>
     </message>
+    <message numerus="yes">
+        <source>%Ln pictures</source>
+        <translation>
+            <numerusform>%Ln immagine</numerusform>
+            <numerusform>%Ln immagini</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln pictures copied</source>
+        <translation>
+            <numerusform>%Ln immagine copiata</numerusform>
+            <numerusform>%Ln immagini copiate</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>%L1 % · %2 of %3</source>
+        <extracomment>Progress of the copy: %L1 is a percentage, %2 the size copied and %3 the whole size.</extracomment>
+        <translation>%L1% · %2 di %3</translation>
+    </message>
     <message>
         <source>From %1. Not checked by BathynomOS.</source>
         <extracomment>%1 is the address of a catalogue, such as &quot;example.org/games&quot;.</extracomment>
@@ -5476,6 +5723,10 @@ Why the open game can&apos;t be removed, or its drive ejected: %1 is its title.<
     <message>
         <source>Wait until the installation finishes</source>
         <translation>Attendi la fine dell’installazione</translation>
+    </message>
+    <message>
+        <source>Wait until the copy finishes</source>
+        <translation>Attendi la fine della copia</translation>
     </message>
     <message>
         <source>Connect the charger to update</source>
@@ -5715,6 +5966,65 @@ Why the open game can&apos;t be removed, or its drive ejected: %1 is its title.<
         <source>The disc couldn&apos;t be changed</source>
         <extracomment>The player chose another disc of the open game, which could not be read.</extracomment>
         <translation>Impossibile cambiare disco</translation>
+    </message>
+    <message>
+        <source>Picture saved</source>
+        <extracomment>A picture of the game was taken.</extracomment>
+        <translation>Immagine salvata</translation>
+    </message>
+    <message>
+        <source>The picture couldn&apos;t be saved</source>
+        <translation>Impossibile salvare l’immagine</translation>
+    </message>
+    <message>
+        <source>The picture couldn&apos;t be saved because storage is full</source>
+        <translation>Impossibile salvare l’immagine: la memoria è piena</translation>
+    </message>
+    <message>
+        <source>Some pictures couldn&apos;t be deleted</source>
+        <translation>Impossibile eliminare alcune immagini</translation>
+    </message>
+    <message>
+        <source>Connect a USB drive to copy pictures</source>
+        <translation>Collega un’unità USB per copiare le immagini</translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln pictures copied, and the drive can be removed</source>
+        <translation>
+            <numerusform>%Ln immagine copiata, puoi rimuovere l’unità</numerusform>
+            <numerusform>%Ln immagini copiate, puoi rimuovere l’unità</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln pictures copied, but the drive is still in use: turn the console off before you remove it</source>
+        <translation>
+            <numerusform>%Ln immagine copiata, ma l’unità è ancora in uso: spegni la console prima di rimuoverla</numerusform>
+            <numerusform>%Ln immagini copiate, ma l’unità è ancora in uso: spegni la console prima di rimuoverla</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>The pictures couldn&apos;t be copied</source>
+        <translation>Impossibile copiare le immagini</translation>
+    </message>
+    <message>
+        <source>The copy stopped, and the drive is still in use: turn the console off before you remove it</source>
+        <translation>La copia si è interrotta e l’unità è ancora in uso: spegni la console prima di rimuoverla</translation>
+    </message>
+    <message>
+        <source>Not enough space on the drive for these pictures</source>
+        <translation>Spazio insufficiente sull’unità per queste immagini</translation>
+    </message>
+    <message>
+        <source>The drive can&apos;t be written to</source>
+        <translation>Impossibile scrivere sull’unità</translation>
+    </message>
+    <message>
+        <source>The drive is in use</source>
+        <translation>L’unità è in uso</translation>
+    </message>
+    <message>
+        <source>The drive was removed before the copy finished</source>
+        <translation>L’unità è stata rimossa prima della fine della copia</translation>
     </message>
     <message>
         <source>The console couldn&apos;t go to sleep</source>
@@ -6248,7 +6558,7 @@ Why the open game can&apos;t be removed, or its drive ejected: %1 is its title.<
     <name>TileGrid</name>
     <message>
         <source>Page %1 of %2</source>
-        <extracomment>Games, in pages: %1 is the one that shows, and %2 how many there are.</extracomment>
+        <extracomment>Games or pictures, in pages: %1 is the one that shows, and %2 how many there are.</extracomment>
         <translation>Pagina %1 di %2</translation>
     </message>
 </context>

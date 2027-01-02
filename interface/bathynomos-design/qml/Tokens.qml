@@ -156,6 +156,7 @@ QtObject {
     readonly property real dialogScale: 0.94
     readonly property real knobScale: 1.22
     readonly property int pressTime: 75
+    readonly property real playerFadeLevel: 0.92
 
     // The most lines that the picture of a theme is read at, those of its file
     readonly property int themeHeight: 1440

@@ -2,7 +2,7 @@ import QtQuick
 import BathynomOS.Design
 import BathynomOS.Shell
 
-// A grid of square tiles under the status bar and the tabs, with the name of the focused one on
+// A grid of tiles under the status bar and the tabs, with the name of the focused one on
 // the line of the hints (`docs/design/templates.md`, T2). On a narrow screen the rows make
 // pages, and the name has a line of its own.
 Item {
@@ -25,11 +25,15 @@ Item {
     property bool active: false
     // What tells which list a finger moves; null where touch does nothing.
     property FirstFinger finger: null
+    // The width that the columns are counted from, and the height of a tile over its width.
+    property real tileRoom: metrics.libraryTile
+    property real tileShape: 1
 
-    readonly property int columns: metrics.libraryColumns(width)
-    readonly property real tile: metrics.libraryTileWidth(width)
+    readonly property int columns: metrics.libraryColumns(width, tileRoom)
+    readonly property real tile: metrics.libraryTileWidth(width, tileRoom)
+    readonly property real tileHeight: tile * tileShape
     readonly property real cellWidth: tile + metrics.libraryGap
-    readonly property real cellHeight: tile + metrics.libraryGap
+    readonly property real cellHeight: tileHeight + metrics.libraryGap
     // The focus ring stays inside the clipped grid, around a tile grown.
     readonly property real ringRoom: metrics.ringRoom(tile)
     // From the top of the first row to the bottom of the last, with the room
@@ -65,8 +69,8 @@ Item {
             return;
         }
         const top = Math.floor(focusIndex / columns) * cellHeight;
-        const bottom = top + tile + 2 * ringRoom;
-        const peek = metrics.libraryGap + tile / 2;
+        const bottom = top + tileHeight + 2 * ringRoom;
+        const peek = metrics.libraryGap + tileHeight / 2;
         let target = grid.scroll;
         if (bottom + peek - target > grid.height)
             target = bottom + peek - grid.height;
@@ -134,7 +138,7 @@ Item {
             const settled = root.metrics.narrow ? shownPage() * root.pageHeight : scroll;
             const top = Math.floor(root.focusIndex / root.columns) * root.cellHeight;
             scroll = settled;
-            root.scrollEnded(top >= settled && top + root.tile + 2 * root.ringRoom <= settled + height);
+            root.scrollEnded(top >= settled && top + root.tileHeight + 2 * root.ringRoom <= settled + height);
         }
         cellWidth: root.cellWidth
         cellHeight: root.cellHeight
@@ -242,7 +246,7 @@ Item {
         metrics: root.metrics
         textStyle: UiText.Label
         color: Tokens.textSecondary
-        //: Games, in pages: %1 is the one that shows, and %2 how many there are.
+        //: Games or pictures, in pages: %1 is the one that shows, and %2 how many there are.
         text: qsTr("Page %1 of %2").arg(grid.shownPage() + 1).arg(root.pages)
     }
 }

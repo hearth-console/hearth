@@ -197,6 +197,21 @@ const GAMES_DRIVE_PICTURES: [&str; 4] = [
     HOME_IMPORTED_PICTURE,
     "game-to-move",
 ];
+/// A picture of the album alone, which is that of the game.
+pub const PICTURE_ALONE_PICTURE: &str = "picture-alone";
+/// The pictures it asks for in the album scenario that show each another screen: quick access over
+/// the game, the album, a picture of it alone, those selected, copied, about to be deleted, and
+/// the album without them.
+const ALBUM_PICTURES: [&str; 8] = [
+    "import",
+    "picture-to-take",
+    "album",
+    PICTURE_ALONE_PICTURE,
+    "pictures-selected",
+    "pictures-copied",
+    "pictures-to-delete",
+    "album-empty",
+];
 /// The pictures it asks for in the two screens scenario, with a button held: before the
 /// television is unplugged, while it is, once it is plugged in again, and with the screens swapped.
 pub const PANEL_ALONE_PICTURE: &str = "panel-alone";
@@ -464,8 +479,9 @@ pub enum Scenario {
     Controller,
     /// The compositor boots as in `boot`, and the player's session sets the time zone and
     /// the language, which the shell follows, and mounts a USB drive without a prompt,
-    /// read-only, after a writable mount is refused. Headphones plugged into a sound card take
-    /// its sound from the speakers, and give it back once unplugged.
+    /// writable when it asks for it and read-only otherwise, after a mount from which programs
+    /// could run is refused. Headphones plugged into a sound card take its sound from the
+    /// speakers, and give it back once unplugged.
     Services,
     /// The compositor boots as in `boot` on a machine without a keyboard. The shell misses a
     /// controller, pairs a Bluetooth gamepad over a simulated radio and is driven by it at its
@@ -508,6 +524,10 @@ pub enum Scenario {
     /// game. Once it is back, the player moves the game to the console, and the drive goes
     /// again: the game finds its save and is played until the power key is held.
     GamesDrive,
+    /// As `import`, and the player takes a picture of the game with two buttons and another from
+    /// quick access, while it goes on. After the restart, both are in the album: one is looked
+    /// at, they are copied to the drive, which is read-only again after it, and deleted.
+    Album,
     /// As `import`, but the drive holds the installer of a Windows game of several files, which
     /// draws with Direct3D: it is installed, and left for home and played on before it is
     /// closed.
@@ -628,6 +648,7 @@ impl Scenario {
                 | Self::ShellKilled
                 | Self::Import
                 | Self::GamesDrive
+                | Self::Album
                 | Self::WindowsGame
                 | Self::TwoDiscs
                 | Self::SeveralConsoles
@@ -750,6 +771,7 @@ impl Scenario {
             self,
             Self::Import
                 | Self::GamesDrive
+                | Self::Album
                 | Self::TwoDiscs
                 | Self::SeveralConsoles
                 | Self::MachineFit
@@ -778,6 +800,7 @@ impl Scenario {
             Self::WindowsGame => &WINDOWS_GAME_PICTURES,
             Self::Import => &IMPORT_PICTURES,
             Self::GamesDrive => &GAMES_DRIVE_PICTURES,
+            Self::Album => &ALBUM_PICTURES,
             Self::TwoScreens => &TWO_SCREENS_PICTURES,
             Self::TwoDiscs => &TWO_DISCS_PICTURES,
             Self::SeveralConsoles => &SEVERAL_CONSOLES_PICTURES,
@@ -835,6 +858,7 @@ impl Scenario {
             self,
             Self::Import
                 | Self::GamesDrive
+                | Self::Album
                 | Self::MachineFit
                 | Self::Profiles
                 | Self::WindowsGame
@@ -1716,6 +1740,7 @@ pub fn evaluate(scenario: Scenario, machine: Machine<'_>, observations: &Observa
         | Scenario::ShellKilled
         | Scenario::Import
         | Scenario::GamesDrive
+        | Scenario::Album
         | Scenario::WindowsGame
         | Scenario::TwoDiscs
         | Scenario::SeveralConsoles

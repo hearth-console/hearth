@@ -16,8 +16,8 @@ use crate::{cover, video};
 use super::output::{Output, PanelOrientation, expected_primary, lit_by_shell};
 use super::scenario::{
     CONSOLES, DRIVE_VIDEO_PICTURE, FIRST_DISC_PICTURE, GAME_PICTURE, HOME_IMPORTED_PICTURE,
-    PANEL_ALONE_PICTURE, PICTURE_LINES, SECOND_DISC_PICTURE, SERVER_VIDEO_PICTURE, SWAPPED_PICTURE,
-    Scenario, THEMED_HOMES, WHO_PLAYS_AT_START,
+    PANEL_ALONE_PICTURE, PICTURE_ALONE_PICTURE, PICTURE_LINES, SECOND_DISC_PICTURE,
+    SERVER_VIDEO_PICTURE, SWAPPED_PICTURE, Scenario, THEMED_HOMES, WHO_PLAYS_AT_START,
 };
 
 /// Percentage of the pixels from which one colour makes a picture flat. The commonest
@@ -167,6 +167,8 @@ impl Content {
             }
         } else if !lit_by_shell(outputs, output) || (scenario.empties_battery() && name.is_none()) {
             Self::Off
+        } else if scenario == Scenario::Album && name == Some(PICTURE_ALONE_PICTURE) {
+            Self::Game
         } else if scenario == Scenario::TwoDiscs && name == Some(FIRST_DISC_PICTURE) {
             Self::Filled(two_discs::COLOURS[0], PICTURE_LINES)
         } else if scenario == Scenario::TwoDiscs

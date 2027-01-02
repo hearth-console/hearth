@@ -46,7 +46,7 @@ A notice is shown during play when it concerns the play itself; housekeeping is 
 
 | Shown during play (silent) | Deferred to the next time home or quick access appears | Dropped during play |
 |---|---|---|
-| Level indicator, battery low and almost empty, controller connected, disconnected and low battery, audio output changed, display changed, USB drive connected, save failed, achievement unlocked | Storage almost full, storage full, an update online of the system or of games and apps (until home appears, [lifecycle.md](lifecycle.md#update)) | Charging, battery charged |
+| Level indicator, battery low and almost empty, controller connected, disconnected and low battery, audio output changed, display changed, USB drive connected, save failed, achievement unlocked, a picture taken or not | Storage almost full, storage full, an update online of the system or of games and apps (until home appears, [lifecycle.md](lifecycle.md#update)) | Charging, battery charged |
 
 A deferred notice is dropped if its condition no longer holds when it would show. Deferred notices show once, in event order, after the quick access slide or the home transition ends.
 
@@ -267,7 +267,7 @@ The notice names the display as it reports itself (the make and model of its ide
 
 ## USB drives
 
-Source: udisks2 (`org.freedesktop.UDisks2`, `ObjectManager`). The shell considers block devices with a `Filesystem` interface whose drive has `Removable` true or `ConnectionBus` `usb`, and `HintIgnore` false, but for a drive that holds a mount of the system itself (one outside `/run/media`, a drive for games apart): the console runs from it. It mounts them read-only with `Filesystem.Mount({"options": "ro,nosuid,nodev,noexec"})`; udisks2 chooses the mount point. Because every mount is read-only, removal is always safe: BathynomOS never asks to eject a drive, but for those [it prepared for games](#drives-for-games). What a drive holds (games to import, `.bathynomos` packages, a system update) is decided by [content.md](content.md#import) and [lifecycle.md](lifecycle.md#update).
+Source: udisks2 (`org.freedesktop.UDisks2`, `ObjectManager`). The shell considers block devices with a `Filesystem` interface whose drive has `Removable` true or `ConnectionBus` `usb`, and `HintIgnore` false, but for a drive that holds a mount of the system itself (one outside `/run/media`, a drive for games apart): the console runs from it. It mounts them read-only with `Filesystem.Mount({"options": "ro,nosuid,nodev,noexec"})`; udisks2 chooses the mount point. Because every mount is read-only, removal is safe at any time but [during a copy to the drive](#copies-to-a-usb-drive): BathynomOS never asks to eject a drive, but for those [it prepared for games](#drives-for-games). What a drive holds (games to import, `.bathynomos` packages, a system update) is decided by [content.md](content.md#import) and [lifecycle.md](lifecycle.md#update).
 
 | Event | Layer | String | Duration |
 |---|---|---|---|
@@ -277,9 +277,51 @@ Source: udisks2 (`org.freedesktop.UDisks2`, `ObjectManager`). The shell consider
 
 A drive with several partitions gives one notice, keyed by the drive: the drive counts as connected once the mount of each of them has ended, within 60 s. A partition that appears later is read with the others, from the start. Removal during a copy is [content.md](content.md#import)'s. Shown during play, silent. Sound outside a game: `notice`, for the mount failure too (Warning class).
 
+### Copies to a USB drive
+
+The one exception to the read-only mounts ([ADR 0086](../adr/0086-pictures-and-clips-of-games.md)): for the time of a copy of the album, the shell unmounts the largest file system of the drive, mounts it with `rw,nosuid,nodev,noexec`, copies, writes everything to the drive, then mounts it read-only again, whatever became of the copy. For everything else the drive stays connected meanwhile: no notice, no new scan.
+
+| Case | What the copy does |
+|---|---|
+| Something reads the drive | It waits up to 10 s for that to end, then gives up as busy. No scan, import nor update of the drive starts until the copy has ended |
+| The drive, or its file system, refuses to be written | Nothing is copied; the drive is mounted read-only again |
+| The drive is pulled out | The copy ends. The files copied before are whole; the one under way is not there, or keeps an unfinished name that the next copy deletes |
+| Something reads the drive at the end | The shell waits up to a minute. After that the drive stays writable, and the copy says that it is not safe to remove |
+| The drive cannot be mounted again | It is safe to remove, and counts as a drive that cannot be read |
+| The shell stops during a copy | The next one mounts the drive read-only again as it finds it |
+
+The dialog of the [album](content.md#copy-to-a-usb-drive) tells how far the copy is and how it ended. While it is closed, a notice tells the end instead, with the `usb` icon. All of these share one key with the notices of [pictures](#pictures).
+
+| End, or case | Class | String | Duration |
+|---|---|---|---|
+| Copied | Info | "<n> pictures copied, and the drive can be removed" | 6 s |
+| Copied, but the drive could not be mounted read-only again | Info | "<n> pictures copied, but the drive is still in use: turn the console off before you remove it" | 6 s |
+| Not copied, or not all, and the drive is still writable | Failure | "The copy stopped, and the drive is still in use: turn the console off before you remove it" | 6 s |
+| No room | Failure | "Not enough space on the drive for these pictures" | 6 s |
+| Not writable | Failure | "The drive can't be written to" | 6 s |
+| Busy | Failure | "The drive is in use" | 6 s |
+| Pulled out | Failure | "The drive was removed before the copy finished" | 6 s |
+| Any other failure | Failure | "The pictures couldn't be copied" | 6 s |
+| Stopped by the player | None | | |
+| A on "Copy to a USB drive" without a drive | Info | "Connect a USB drive to copy pictures" | 3 s |
+| Sleep, power off, an import from that drive or its update during a copy | Info | "Wait until the copy finishes" | 3 s |
+
+## Pictures
+
+Source: `bathynomos-album` ([`org.bathynomos.Album1`](../../protocols/dbus/org.bathynomos.Album1.xml)), for a [picture](content.md#taking-a-picture) of a game, and the files of the album.
+
+| Event | Class | String | Duration |
+|---|---|---|---|
+| Picture saved | Info, `images` icon | "Picture saved" | 3 s |
+| Not saved for lack of space | Failure, `hard-drive` icon | "The picture couldn't be saved because storage is full" | 6 s |
+| Not saved, other cause, or no answer within 20 s | Failure | "The picture couldn't be saved" | 6 s |
+| Files not deleted | Failure | "Some pictures couldn't be deleted" | 6 s |
+
+Shown during play, silent.
+
 ## Drives for games
 
-Source: udisks2, as above, for the partitions of the type that BathynomOS gives them ([ADR 0057](../adr/0057-games-on-a-second-drive.md)); they are the only ones mounted to be written. One that comes or goes says nothing by itself: home shows its games dimmed while it is away. All of these notices have the `hard-drive` icon and share one key, except the first two, keyed by the game.
+Source: udisks2, as above, for the partitions of the type that BathynomOS gives them ([ADR 0057](../adr/0057-games-on-a-second-drive.md)); they are the only ones mounted to be written for as long as they are there. One that comes or goes says nothing by itself: home shows its games dimmed while it is away. All of these notices have the `hard-drive` icon and share one key, except the first two, keyed by the game.
 
 | Event | Layer | String | Duration |
 |---|---|---|---|

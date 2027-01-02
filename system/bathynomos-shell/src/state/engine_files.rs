@@ -213,6 +213,10 @@ impl Shell {
     }
 
     fn enter_drive(&mut self, drive: DriveId, path: PathBuf) -> Vec<Effect> {
+        if self.album.copies_to(drive) {
+            self.ask_to_wait();
+            return Vec::new();
+        }
         let Some(browser) = &mut self.file_browser else {
             return Vec::new();
         };

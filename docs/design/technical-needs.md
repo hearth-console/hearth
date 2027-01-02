@@ -68,9 +68,9 @@ A request through which the shell arranges a two-screen game ([multi-screen.md](
 
 During play the shell receives no input, so it cannot tell that the player is idle; the compositor, which sees all input, reports it through `ext-idle-notify-v1`. Over an app the idle timers follow it ([ADR 0041](../adr/0041-recipes.md#dimming-and-sleep)); with a game it is needed only to blank a secondary output ([multi-screen.md](multi-screen.md#secondary-output-during-a-one-screen-game)); no idle timer runs while a game is played ([lifecycle.md](lifecycle.md#idle)). State: decided in [ADR 0012](../adr/0012-shell-protocol-input-and-outputs.md) (`ext-idle-notify-v1`, controller input counted in every intercept mode), implemented.
 
-### HOME and quick button during a game
+### HOME, quick and capture buttons during a game
 
-Delivery of HOME with the real times of its press and of its release, which tell a press from a hold ([interaction.md](interaction.md#holding-home)), of the device's quick button, which opens quick access, and of the keyboard's Super and overview keys, to the shell while a game has focus. State: `quick` reaches the shell in every state like `guide`, Super is sent as `guide` and the overview key as `quick` ([ADR 0012](../adr/0012-shell-protocol-input-and-outputs.md)); the compositor writes no intercept mode while HOME is held in pass mode, since the write would make up its release ([ADR 0038](../adr/0038-home-goes-home.md)); the image's InputPlumber profile delivers the quick button in every intercept mode, unverified until the image runs the Steam Deck controller twin.
+Delivery of HOME with the real times of its press and of its release, which tell a press from a hold ([interaction.md](interaction.md#holding-home)), of the device's quick button, which opens quick access, and of the keyboard's Super and overview keys, to the shell while a game has focus. State: `quick` reaches the shell in every state like `guide`, Super is sent as `guide` and the overview key as `quick` ([ADR 0012](../adr/0012-shell-protocol-input-and-outputs.md)); the compositor writes no intercept mode while HOME is held in pass mode, since the write would make up its release ([ADR 0038](../adr/0038-home-goes-home.md)); the image's InputPlumber profile delivers the quick button in every intercept mode, unverified until the image runs the Steam Deck controller twin. The capture button (`capture`) and the keyboard's Print key take the same paths, and what is pressed on a controller while HOME is held reaches the shell and not the game, for HOME with R1, and with L1 to come ([ADR 0086](../adr/0086-pictures-and-clips-of-games.md)).
 
 ### Volume keys of a managed device
 
@@ -138,7 +138,7 @@ The shell turns the limit on and off with `EnableChargeThreshold` on each batter
 
 ### USB mounting
 
-udisks2 mounts removable drives read-only (`ro,nosuid,nodev,noexec`) for the session user without a prompt, and reports `Drive.Removable` ([feedback.md](feedback.md#usb-drives)). State: in the image: `/usr/lib/bathynomos/mount_options.conf`, which `/etc/udisks2` links to, makes read-only the default and the only choice, and udisks2's own policy lets the session mount without a prompt; the level 3 services scenario mounts a USB drive from the session and checks that a writable mount is refused.
+udisks2 mounts removable drives read-only (`ro,nosuid,nodev,noexec`) for the session user without a prompt, and reports `Drive.Removable` ([feedback.md](feedback.md#usb-drives)). State: in the image: `/usr/lib/bathynomos/mount_options.conf`, which `/etc/udisks2` links to, makes read-only the default, lets a request name `rw` for the [copies to a drive](feedback.md#copies-to-a-usb-drive), and refuses `exec`, `suid` and `dev`, and udisks2's own policy lets the session mount without a prompt; the level 3 services scenario mounts a USB drive from the session read-only and, when asked, writable, and checks that a mount with `exec` is refused.
 
 ### Time and time zone
 

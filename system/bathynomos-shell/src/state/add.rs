@@ -934,7 +934,7 @@ impl Shell {
         }
     }
 
-    /// An import that copies has the turn of the transfers from a drive.
+    /// An import or an album that copies has the turn of the transfers from a drive.
     pub(super) fn set_drive_taken(&mut self, taken: bool) -> Vec<Effect> {
         self.change_transfers(|transfers| transfers.set_drive_taken(taken))
     }

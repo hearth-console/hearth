@@ -48,6 +48,7 @@ features = [
 ]
 
 [dev-dependencies]
+bathynomos-capture = { path = "../bathynomos-capture" }
 bathynomos-test-inputplumber = { path = "../../tests/bathynomos-test-inputplumber" }
 rustix = { version = "1", features = ["event", "fs", "process"] }
 tempfile.workspace = true

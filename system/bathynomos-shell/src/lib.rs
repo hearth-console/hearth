@@ -3,6 +3,9 @@
 pub mod about;
 pub mod achievements;
 mod achievements_view;
+pub mod album;
+pub mod album_copy;
+mod album_view;
 pub mod audio;
 pub mod backlight;
 pub mod battery_alarm;

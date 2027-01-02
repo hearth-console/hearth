@@ -31,6 +31,8 @@ pub struct Paths {
     pub bathynomos_apps: PathBuf,
     /// The files of the pictures that profiles have.
     pub avatars: PathBuf,
+    /// The pictures of games that the player took.
+    pub album: PathBuf,
     /// The pictures of achievements that the console fetched, which it can fetch again.
     pub achievements: PathBuf,
     /// The files of the pictures of the themes.
@@ -63,6 +65,7 @@ impl Paths {
             disc_reader,
             bathynomos_apps,
             avatars,
+            album: data.join("album"),
             achievements: data.join("achievements"),
             themes,
             settings: data.join("settings.toml"),

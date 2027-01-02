@@ -126,6 +126,7 @@ impl Shell {
             | Screen::Settings { .. }
             | Screen::Add { .. }
             | Screen::Profiles { .. }
+            | Screen::Album { .. }
             | Screen::Achievements
             | Screen::QuickAccess { .. } => {
                 self.current_launch().is_none() && !self.import_open() && !self.makes_room()

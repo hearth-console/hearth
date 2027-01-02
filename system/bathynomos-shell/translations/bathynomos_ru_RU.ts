@@ -266,6 +266,83 @@
     </message>
 </context>
 <context>
+    <name>AlbumOptions</name>
+    <message>
+        <source>Copy to a USB drive</source>
+        <translation>Копировать на USB-накопитель</translation>
+    </message>
+    <message>
+        <source>Copying…</source>
+        <extracomment>Beside what a row of a menu does: it is being done.</extracomment>
+        <translation>Копирование…</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Удалить</translation>
+    </message>
+</context>
+<context>
+    <name>AlbumPlayer</name>
+    <message>
+        <source>Options</source>
+        <translation>Параметры</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Назад</translation>
+    </message>
+    <message>
+        <source>Hide</source>
+        <extracomment>What a button does: the name of the picture and the buttons leave the screen.</extracomment>
+        <translation>Скрыть</translation>
+    </message>
+    <message>
+        <source>This picture can&apos;t be opened</source>
+        <translation>Не удаётся открыть этот снимок</translation>
+    </message>
+</context>
+<context>
+    <name>AlbumView</name>
+    <message>
+        <source>Back</source>
+        <translation>Назад</translation>
+    </message>
+    <message>
+        <source>Options</source>
+        <translation>Параметры</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Открыть</translation>
+    </message>
+    <message>
+        <source>Select</source>
+        <extracomment>What a button does: starts choosing several pictures.</extracomment>
+        <translation>Отметить</translation>
+    </message>
+    <message>
+        <source>Deselect</source>
+        <translation>Снять отметку</translation>
+    </message>
+    <message>
+        <source>The album can&apos;t be read</source>
+        <translation>Не удаётся прочитать альбом</translation>
+    </message>
+    <message>
+        <source>No pictures yet</source>
+        <translation>Снимков пока нет</translation>
+    </message>
+    <message>
+        <source>While you play, press the capture button of the controller, press R1 while holding HOME, or hold HOME and choose “Take a picture”.</source>
+        <extracomment>R1 is the button above the right trigger of a controller.</extracomment>
+        <translation>Во время игры нажмите кнопку снимка на контроллере, нажмите R1, удерживая HOME, или удерживайте HOME и выберите «Сделать снимок».</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Повторить</translation>
+    </message>
+</context>
+<context>
     <name>AllAchievements</name>
     <message>
         <source>Back</source>
@@ -703,6 +780,110 @@
     </message>
 </context>
 <context>
+    <name>CopyDriveDialog</name>
+    <message>
+        <source>Back</source>
+        <translation>Назад</translation>
+    </message>
+    <message>
+        <source>Choose</source>
+        <translation>Выбрать</translation>
+    </message>
+    <message>
+        <source>Choose a drive</source>
+        <extracomment>The title of the list of the USB drives that pictures can be copied to.</extracomment>
+        <translation>Выберите USB-накопитель</translation>
+    </message>
+</context>
+<context>
+    <name>CopyPicturesDialog</name>
+    <message>
+        <source>Stopping…</source>
+        <translation>Остановка…</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <extracomment>A button: stops the copy.</extracomment>
+        <translation>Остановить</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation>ОК</translation>
+    </message>
+    <message numerus="yes">
+        <source>Copying %Ln pictures</source>
+        <translation>
+            <numerusform>Копирование %Ln снимка</numerusform>
+            <numerusform>Копирование %Ln снимков</numerusform>
+            <numerusform>Копирование %Ln снимков</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Copy stopped</source>
+        <translation>Копирование остановлено</translation>
+    </message>
+    <message>
+        <source>The drive is in use</source>
+        <translation>Накопитель используется</translation>
+    </message>
+    <message>
+        <source>The drive can&apos;t be written to</source>
+        <translation>Не удаётся записать на накопитель</translation>
+    </message>
+    <message>
+        <source>Not enough space on the drive</source>
+        <translation>На накопителе не хватает места</translation>
+    </message>
+    <message>
+        <source>The drive was removed</source>
+        <translation>Накопитель отключён</translation>
+    </message>
+    <message>
+        <source>The pictures couldn&apos;t be copied</source>
+        <translation>Не удалось скопировать снимки</translation>
+    </message>
+    <message>
+        <source>Keep the drive connected.</source>
+        <translation>Не отключайте накопитель.</translation>
+    </message>
+    <message>
+        <source>Wait a moment, then try again.</source>
+        <translation>Подождите немного и повторите попытку.</translation>
+    </message>
+    <message>
+        <source>It may be locked, or of a kind that the console can&apos;t write to.</source>
+        <translation>Возможно, он заблокирован или его формат не подходит для записи с консоли.</translation>
+    </message>
+    <message>
+        <source>The pictures are still in the album. Connect the drive again to copy the rest.</source>
+        <translation>Снимки остались в альбоме. Снова подключите накопитель, чтобы скопировать остальные.</translation>
+    </message>
+    <message>
+        <source>The pictures already copied are on the drive.</source>
+        <translation>Уже скопированные снимки находятся на накопителе.</translation>
+    </message>
+    <message>
+        <source>They are still in the album.</source>
+        <translation>Они остались в альбоме.</translation>
+    </message>
+    <message>
+        <source>The drive is still in use: turn the console off before you remove it.</source>
+        <translation>Накопитель ещё используется: выключите консоль, прежде чем его отключить.</translation>
+    </message>
+    <message>
+        <source>You can remove the drive.</source>
+        <translation>Накопитель можно отключить.</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Назад</translation>
+    </message>
+    <message>
+        <source>Getting the drive ready</source>
+        <translation>Подготовка накопителя</translation>
+    </message>
+</context>
+<context>
     <name>CriticalBattery</name>
     <message>
         <source>OK</source>
@@ -771,6 +952,34 @@
     <message>
         <source>Date</source>
         <translation>Дата</translation>
+    </message>
+</context>
+<context>
+    <name>DeletePicturesDialog</name>
+    <message>
+        <source>Delete</source>
+        <extracomment>A button: deletes the pictures.</extracomment>
+        <translation>Удалить</translation>
+    </message>
+    <message>
+        <source>Delete this picture?</source>
+        <translation>Удалить этот снимок?</translation>
+    </message>
+    <message numerus="yes">
+        <source>Delete %Ln pictures?</source>
+        <translation>
+            <numerusform>Удалить %Ln снимок?</numerusform>
+            <numerusform>Удалить %Ln снимка?</numerusform>
+            <numerusform>Удалить %Ln снимков?</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>It can&apos;t be recovered.</source>
+        <translation>Его нельзя будет восстановить.</translation>
+    </message>
+    <message>
+        <source>They can&apos;t be recovered.</source>
+        <translation>Их нельзя будет восстановить.</translation>
     </message>
 </context>
 <context>
@@ -1733,9 +1942,31 @@
         <extracomment>Where the buttons of a game are on the controller.</extracomment>
         <translation>Кнопки</translation>
     </message>
+    <message numerus="yes">
+        <source>%Ln selected</source>
+        <extracomment>The title of the album while the player chooses pictures.</extracomment>
+        <translation>
+            <numerusform>Отмечено: %Ln</numerusform>
+            <numerusform>Отмечено: %Ln</numerusform>
+            <numerusform>Отмечено: %Ln</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Album</source>
+        <translation>Альбом</translation>
+    </message>
     <message>
         <source>Settings</source>
         <translation>Настройки</translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln items · %1</source>
+        <extracomment>What the album holds, and how much it weighs: &quot;34 items · 412 MB&quot;.</extracomment>
+        <translation>
+            <numerusform>%Ln объект · %1</numerusform>
+            <numerusform>%Ln объекта · %1</numerusform>
+            <numerusform>%Ln объектов · %1</numerusform>
+        </translation>
     </message>
     <message>
         <source>Back</source>
@@ -2084,18 +2315,9 @@
         </translation>
     </message>
     <message>
-        <source>USB drive</source>
-        <translation>USB-накопитель</translation>
-    </message>
-    <message>
         <source>Game %L1 of %L2</source>
         <extracomment>Which game is being copied: %L1 is its place among the %L2 games.</extracomment>
         <translation>Игра %L1 из %L2</translation>
-    </message>
-    <message>
-        <source>%L1 % · %2 of %3</source>
-        <extracomment>Progress of the copy: %L1 is a percentage, %2 the size copied and %3 the whole size.</extracomment>
-        <translation>%L1&#xa0;% · %2 из %3</translation>
     </message>
     <message>
         <source>%1 in %2</source>
@@ -2978,6 +3200,10 @@
         <translation>Клавиатура</translation>
     </message>
     <message>
+        <source>Take a picture</source>
+        <translation>Сделать снимок</translation>
+    </message>
+    <message>
         <source>Change disc</source>
         <extracomment>Opens the list of the discs of a game that comes on several.</extracomment>
         <translation>Сменить диск</translation>
@@ -3047,6 +3273,11 @@
         <source>Add</source>
         <extracomment>A button of home: opens the page that brings games to the console.</extracomment>
         <translation>Добавить</translation>
+    </message>
+    <message>
+        <source>Album</source>
+        <extracomment>The pictures that the player took of games.</extracomment>
+        <translation>Альбом</translation>
     </message>
     <message>
         <source>Settings</source>
@@ -4233,6 +4464,7 @@ Leaves out a file that a program can do without.</extracomment>
     </message>
     <message>
         <source>USB drive</source>
+        <extracomment>A USB drive that does not say its name.</extracomment>
         <translation>USB-накопитель</translation>
     </message>
     <message>
@@ -5406,6 +5638,27 @@ Why the open game can&apos;t be removed, or its drive ejected: %1 is its title.<
         <extracomment>%L1 out of %L2, such as &quot;12 of 40&quot; achievements.</extracomment>
         <translation>%L1 из %L2</translation>
     </message>
+    <message numerus="yes">
+        <source>%Ln pictures</source>
+        <translation>
+            <numerusform>%Ln снимок</numerusform>
+            <numerusform>%Ln снимка</numerusform>
+            <numerusform>%Ln снимков</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln pictures copied</source>
+        <translation>
+            <numerusform>Скопирован %Ln снимок</numerusform>
+            <numerusform>Скопировано %Ln снимка</numerusform>
+            <numerusform>Скопировано %Ln снимков</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>%L1 % · %2 of %3</source>
+        <extracomment>Progress of the copy: %L1 is a percentage, %2 the size copied and %3 the whole size.</extracomment>
+        <translation>%L1&#xa0;% · %2 из %3</translation>
+    </message>
     <message>
         <source>From %1. Not checked by BathynomOS.</source>
         <extracomment>%1 is the address of a catalogue, such as &quot;example.org/games&quot;.</extracomment>
@@ -5511,6 +5764,10 @@ Why the open game can&apos;t be removed, or its drive ejected: %1 is its title.<
     <message>
         <source>Wait until the installation finishes</source>
         <translation>Дождитесь окончания установки</translation>
+    </message>
+    <message>
+        <source>Wait until the copy finishes</source>
+        <translation>Дождитесь конца копирования</translation>
     </message>
     <message>
         <source>Connect the charger to update</source>
@@ -5751,6 +6008,67 @@ Why the open game can&apos;t be removed, or its drive ejected: %1 is its title.<
         <source>The disc couldn&apos;t be changed</source>
         <extracomment>The player chose another disc of the open game, which could not be read.</extracomment>
         <translation>Не удалось сменить диск</translation>
+    </message>
+    <message>
+        <source>Picture saved</source>
+        <extracomment>A picture of the game was taken.</extracomment>
+        <translation>Снимок сохранён</translation>
+    </message>
+    <message>
+        <source>The picture couldn&apos;t be saved</source>
+        <translation>Не удалось сохранить снимок</translation>
+    </message>
+    <message>
+        <source>The picture couldn&apos;t be saved because storage is full</source>
+        <translation>Не удалось сохранить снимок: память заполнена</translation>
+    </message>
+    <message>
+        <source>Some pictures couldn&apos;t be deleted</source>
+        <translation>Не удалось удалить некоторые снимки</translation>
+    </message>
+    <message>
+        <source>Connect a USB drive to copy pictures</source>
+        <translation>Подключите USB-накопитель, чтобы скопировать снимки</translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln pictures copied, and the drive can be removed</source>
+        <translation>
+            <numerusform>Скопирован %Ln снимок, накопитель можно отключить</numerusform>
+            <numerusform>Скопировано %Ln снимка, накопитель можно отключить</numerusform>
+            <numerusform>Скопировано %Ln снимков, накопитель можно отключить</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln pictures copied, but the drive is still in use: turn the console off before you remove it</source>
+        <translation>
+            <numerusform>Скопирован %Ln снимок, но накопитель ещё используется: выключите консоль, прежде чем его отключить</numerusform>
+            <numerusform>Скопировано %Ln снимка, но накопитель ещё используется: выключите консоль, прежде чем его отключить</numerusform>
+            <numerusform>Скопировано %Ln снимков, но накопитель ещё используется: выключите консоль, прежде чем его отключить</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>The pictures couldn&apos;t be copied</source>
+        <translation>Не удалось скопировать снимки</translation>
+    </message>
+    <message>
+        <source>The copy stopped, and the drive is still in use: turn the console off before you remove it</source>
+        <translation>Копирование остановлено, но накопитель ещё используется: выключите консоль, прежде чем его отключить</translation>
+    </message>
+    <message>
+        <source>Not enough space on the drive for these pictures</source>
+        <translation>На накопителе не хватает места для этих снимков</translation>
+    </message>
+    <message>
+        <source>The drive can&apos;t be written to</source>
+        <translation>Не удаётся записать на накопитель</translation>
+    </message>
+    <message>
+        <source>The drive is in use</source>
+        <translation>Накопитель используется</translation>
+    </message>
+    <message>
+        <source>The drive was removed before the copy finished</source>
+        <translation>Накопитель отключён до конца копирования</translation>
     </message>
     <message>
         <source>The console couldn&apos;t go to sleep</source>
@@ -6290,7 +6608,7 @@ Why the open game can&apos;t be removed, or its drive ejected: %1 is its title.<
     <name>TileGrid</name>
     <message>
         <source>Page %1 of %2</source>
-        <extracomment>Games, in pages: %1 is the one that shows, and %2 how many there are.</extracomment>
+        <extracomment>Games or pictures, in pages: %1 is the one that shows, and %2 how many there are.</extracomment>
         <translation>Страница %1 из %2</translation>
     </message>
 </context>

@@ -43,6 +43,8 @@ Item {
             return "swap";
         case Shell.KeyboardEntry:
             return "keyboard";
+        case Shell.TakePicture:
+            return "camera";
         case Shell.ChangeDisc:
             return "disc";
         case Shell.CloseGame:
@@ -77,6 +79,8 @@ Item {
         case Shell.KeyboardEntry:
             //: Opens the on-screen keyboard over a program.
             return qsTr("Keyboard");
+        case Shell.TakePicture:
+            return qsTr("Take a picture");
         case Shell.ChangeDisc:
             //: Opens the list of the discs of a game that comes on several.
             return qsTr("Change disc");

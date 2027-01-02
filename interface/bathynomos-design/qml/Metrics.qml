@@ -83,6 +83,9 @@ QtObject {
     readonly property real libraryGap: (narrow ? 20 : 32) * unit
     // The least width of the cover of a film or of a book in a grid
     readonly property real uprightTile: 200 * unit
+    // The same of a picture in the album
+    readonly property real captureTile: (narrow ? 250 : 370) * unit
+    readonly property real playerFade: (narrow ? 260 : 420) * unit
     // The line of the focused title, over the hints.
     readonly property real libraryNameTop: viewHeight - 126 * unit
     readonly property real systemButton: (narrow ? 72 : 96) * unit
@@ -260,12 +263,14 @@ QtObject {
         return (width - 2 * marginX - (columns - 1) * gap) / columns;
     }
 
-    function libraryColumns(width: real): int {
-        return narrow ? Math.ceil((width - 2 * marginX + libraryGap) / (libraryTile + libraryGap)) : gridColumns(width, libraryTile, libraryGap);
+    // The columns of a grid of whole pages on a narrow screen, where `tile` is the
+    // greatest width of a tile.
+    function libraryColumns(width: real, tile: real): int {
+        return narrow ? Math.ceil((width - 2 * marginX + libraryGap) / (tile + libraryGap)) : gridColumns(width, tile, libraryGap);
     }
 
-    function libraryTileWidth(width: real): real {
-        const columns = libraryColumns(width);
+    function libraryTileWidth(width: real, tile: real): real {
+        const columns = libraryColumns(width, tile);
         return (width - 2 * marginX - (columns - 1) * libraryGap) / columns;
     }
 

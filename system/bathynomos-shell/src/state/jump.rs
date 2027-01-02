@@ -33,6 +33,8 @@ impl Shell {
             (letter.is_some(), letter)
         } else if self.library_in_front() {
             self.jump_in_library(forward)
+        } else if self.album_grid_in_front() {
+            (self.album.turn_page(forward), None)
         } else {
             return Vec::new();
         };

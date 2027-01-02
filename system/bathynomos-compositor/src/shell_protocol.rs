@@ -619,6 +619,7 @@ fn protocol_action(action: UiAction) -> bathynomos_shell_v1::Action {
         UiAction::R2 => bathynomos_shell_v1::Action::R2,
         UiAction::Guide => bathynomos_shell_v1::Action::Guide,
         UiAction::Quick => bathynomos_shell_v1::Action::Quick,
+        UiAction::Capture => bathynomos_shell_v1::Action::Capture,
     }
 }
 

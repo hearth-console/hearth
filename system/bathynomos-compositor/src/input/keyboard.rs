@@ -64,11 +64,11 @@ impl State {
         })
     }
 
-    /// Super and the overview key go to the shell as the controller's actions,
-    /// and system keys go to the shell; other keys go to the focused client.
-    /// The first are recognised before the keyboard state takes the key. Every
-    /// key is activity but the power key, which must not light a screen it is
-    /// about to turn off.
+    /// Super, the overview key and Print go to the shell as the controller's
+    /// actions, and system keys go to the shell; other keys go to the focused
+    /// client. The first are recognised before the keyboard state takes the
+    /// key. Every key is activity but the power key, which must not light a
+    /// screen it is about to turn off.
     pub(super) fn type_key(&mut self, keycode: Keycode, key_state: KeyState, time_ms: u32) {
         if self.send_key(keycode, key_state, time_ms) != Some(SystemKey::Power) {
             self.bathynomos.player_active();

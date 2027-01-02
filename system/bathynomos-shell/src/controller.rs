@@ -18,6 +18,7 @@ use std::time::{Duration, SystemTime};
 
 use async_channel::Sender;
 use bathynomos_achievements::talk::End;
+use bathynomos_album::Album;
 use bathynomos_components::Component;
 use bathynomos_design::avatars::{self, COLLECTIONS};
 use bathynomos_design::bridge::ControllerButton;
@@ -45,6 +46,9 @@ use tracing::{debug, error, info, warn};
 use crate::about::About;
 use crate::achievements::{self, NotSignedIn};
 use crate::achievements_view::AchievementsView;
+use crate::album::{self, Shot};
+use crate::album_copy;
+use crate::album_view::AlbumView;
 use crate::audio::VolumeSender;
 use crate::backlight::BrightnessCommand;
 use crate::callouts::{Callout, Control, Side};
@@ -103,6 +107,7 @@ use bathynomos_system::service;
 
 pub use crate::bridge::controller::ShellController;
 use crate::bridge::controller::ffi;
+use crate::library::Library;
 
 /// How long the shell has to show its first screen once a display is there, as at a start
 /// (`TimeoutStartSec=` of its unit).
@@ -132,6 +137,9 @@ pub struct Services {
     pub home_devices: Sender<home_devices::Command>,
     pub achievements: Sender<achievements::Command>,
     pub updates: Sender<updates::Command>,
+    pub shots: Sender<Shot>,
+    pub album: Sender<album::Command>,
+    pub album_copies: Sender<album_copy::Command>,
     /// The name of the disk to install the system on.
     pub installer: Sender<String>,
     pub bluetooth: Sender<bluetooth::Command>,
@@ -140,6 +148,8 @@ pub struct Services {
 
 /// The files that the shell shows.
 pub struct Installed {
+    /// The pictures of games that the player took.
+    pub album: Album,
     /// The directory of the pictures of profiles.
     pub avatars: PathBuf,
     /// The directory of the pictures of achievements, which the console fetches.
@@ -845,6 +855,7 @@ impl ShellController {
             (before.devices != after.devices, Self::devices_changed),
             (before.storage != after.storage, Self::storage_changed),
             (before.drives != after.drives, Self::drives_changed),
+            (before.album != after.album, Self::album_changed),
             (before.engines != after.engines, Self::engines_changed),
             (
                 before.engine_files != after.engine_files,
@@ -1230,6 +1241,24 @@ impl ShellController {
             }
             Effect::MeasureEngine(id) => {
                 return self.ask_engines(player_engines::Command::Measure(id));
+            }
+            Effect::TakePicture(shot) => {
+                if self.services.shots.try_send(shot).is_err() {
+                    error!("nothing takes pictures any more");
+                }
+                return;
+            }
+            Effect::Album(command) => {
+                if self.services.album.try_send(command).is_err() {
+                    error!("nothing reads the album any more");
+                }
+                return;
+            }
+            Effect::AlbumCopy(command) => {
+                if self.services.album_copies.try_send(command).is_err() {
+                    error!("nothing copies the album any more");
+                }
+                return;
             }
             Effect::Storage(command) => {
                 if self.services.storage.try_send(command).is_err() {
@@ -3367,6 +3396,14 @@ impl ShellController {
         &self.view.achievements
     }
 
+    pub(crate) fn album_view(&self) -> &AlbumView {
+        &self.view.album
+    }
+
+    pub(crate) fn library(&self) -> &Library {
+        self.shell.library()
+    }
+
     pub(crate) fn installed(&self) -> &Installed {
         &self.installed
     }
@@ -3569,6 +3606,7 @@ struct View {
     engines: EnginesView,
     /// Apart from the rest: there may be many.
     engine_files: Vec<FileView>,
+    album: AlbumView,
     devices: DevicesView,
     connected: ControllersView,
     /// None while no controller is tested.
@@ -5036,7 +5074,7 @@ struct NoticeView {
     name: String,
     /// Whether it is about an app.
     app: bool,
-    /// The games the notice counts, the number of a player or an
+    /// The games or the pictures the notice counts, the number of a player or an
     /// `ImportFailure`, and the games it sets against the first.
     count: i32,
     others: i32,
@@ -5126,6 +5164,8 @@ impl NoticeView {
             NoticeKind::GamesToImport(count)
             | NoticeKind::ProgramsToInstall(count)
             | NoticeKind::CataloguesToAdd(count)
+            | NoticeKind::PicturesCopied(count)
+            | NoticeKind::PicturesCopiedDriveInUse(count)
             | NoticeKind::AppUpdates(count) => (count, 0),
             NoticeKind::RemovedDuringImport { imported, games } => (imported, games),
             NoticeKind::ImportFinished {
@@ -5163,10 +5203,11 @@ impl NoticeView {
                 Subject::AppUpdates => -13,
                 Subject::Engines => -14,
                 Subject::HomeDevices => -15,
-                Subject::Drive(DriveId(drive)) => numbered_subject(drive, -16),
-                Subject::UpdateOn(DriveId(drive)) => numbered_subject(drive, -17),
-                Subject::Transfer(id) => numbered_subject(id.number(), -18),
-                Subject::Achievement(number) => numbered_subject(u64::from(number), -19),
+                Subject::Album => -16,
+                Subject::Drive(DriveId(drive)) => numbered_subject(drive, -17),
+                Subject::UpdateOn(DriveId(drive)) => numbered_subject(drive, -18),
+                Subject::Transfer(id) => numbered_subject(id.number(), -19),
+                Subject::Achievement(number) => numbered_subject(u64::from(number), -20),
                 Subject::HomeDevice(DeviceId([first, second, third, ..])) => {
                     FIRST_HOME_DEVICE - i32::from_be_bytes([0, first, second, third])
                 }
@@ -5203,7 +5244,8 @@ impl View {
             | Screen::Installer { dialog }
             | Screen::Add { dialog }
             | Screen::Import { dialog }
-            | Screen::Profiles { dialog } => (dialog, None),
+            | Screen::Profiles { dialog }
+            | Screen::Album { dialog } => (dialog, None),
             Screen::QuickAccess {
                 over:
                     MenuOver::Home { dialog: under, .. }
@@ -5211,7 +5253,8 @@ impl View {
                     | MenuOver::Installer { dialog: under }
                     | MenuOver::Add { dialog: under }
                     | MenuOver::Import { dialog: under }
-                    | MenuOver::Profiles { dialog: under },
+                    | MenuOver::Profiles { dialog: under }
+                    | MenuOver::Album { dialog: under },
                 dialog,
             } => (under, dialog),
             Screen::QuickAccess {
@@ -5259,6 +5302,7 @@ impl View {
                 Screen::Import { .. } => ffi::Screen::ImportScreen,
                 Screen::Profiles { .. } => ffi::Screen::ProfilesScreen,
                 Screen::Achievements => ffi::Screen::AchievementsScreen,
+                Screen::Album { .. } => ffi::Screen::AlbumScreen,
                 Screen::Launching(_) => ffi::Screen::Launching,
                 Screen::Playing => ffi::Screen::Playing,
                 Screen::QuickAccess { .. } => ffi::Screen::QuickAccess,
@@ -5499,6 +5543,7 @@ impl View {
             drives: DrivesView::of(shell),
             engines: EnginesView::of(shell),
             engine_files: FileView::all(shell),
+            album: AlbumView::of(shell),
             devices: DevicesView::of(shell),
             connected: ControllersView::of(shell),
             test: shell.controller_test().cloned(),
@@ -5508,7 +5553,7 @@ impl View {
     }
 
     /// This view as it follows `before`: what a menu, the page of a game, a
-    /// dialog, a profile's page, the page "Add", the Import screen, the critical
+    /// dialog, a profile's page, the page "Add", the Import screen, the album, the critical
     /// battery dialog, the no-controller layer or the level indicator shows
     /// stands from its end until the next one, since it is still fading out; and
     /// so does what text entry asks for.
@@ -5553,6 +5598,7 @@ impl View {
         self.storage = self.storage.after(&before.storage);
         self.drives = self.drives.after(&before.drives);
         self.engines = self.engines.after(&before.engines);
+        self.album = self.album.after(&before.album);
         if !self.buttons_page.open {
             self.buttons_page = ButtonsPageView {
                 open: false,
@@ -5688,6 +5734,8 @@ fn dialog_kind(dialog: Option<Dialog>) -> ffi::Dialog {
         Some(Confirm::CatalogueRefused) => ffi::Dialog::CatalogueRefusedDialog,
         Some(Confirm::RemoveCatalogue) => ffi::Dialog::RemoveCatalogueDialog,
         Some(Confirm::OpenInstaller) => ffi::Dialog::OpenInstallerDialog,
+        Some(Confirm::DeletePictures) => ffi::Dialog::DeletePicturesDialog,
+        Some(Confirm::CopyPictures) => ffi::Dialog::CopyPicturesDialog,
         Some(Confirm::SwitchProfile { .. }) => ffi::Dialog::SwitchProfileDialog,
         Some(Confirm::RemoveProfile) => ffi::Dialog::RemoveProfileDialog,
         Some(Confirm::EraseActivity) => ffi::Dialog::EraseActivityDialog,
@@ -5722,6 +5770,7 @@ fn menu_entry(entry: MenuEntry) -> ffi::MenuEntry {
         MenuEntry::Layout => ffi::MenuEntry::LayoutRow,
         MenuEntry::SwapScreens => ffi::MenuEntry::SwapScreens,
         MenuEntry::Keyboard => ffi::MenuEntry::KeyboardEntry,
+        MenuEntry::TakePicture => ffi::MenuEntry::TakePicture,
         MenuEntry::ChangeDisc => ffi::MenuEntry::ChangeDisc,
         MenuEntry::CloseGame => ffi::MenuEntry::CloseGame,
         MenuEntry::Downloads => ffi::MenuEntry::DownloadsEntry,
@@ -5806,6 +5855,7 @@ fn system_button(button: Option<SystemButton>) -> ffi::SystemButton {
         Some(SystemButton::Profile) => ffi::SystemButton::ProfileButton,
         Some(SystemButton::Add) => ffi::SystemButton::AddButton,
         Some(SystemButton::Achievements) => ffi::SystemButton::AchievementsButton,
+        Some(SystemButton::Album) => ffi::SystemButton::AlbumButton,
         Some(SystemButton::Settings) => ffi::SystemButton::SettingsButton,
         Some(SystemButton::Power) => ffi::SystemButton::PowerButton,
     }
@@ -6243,7 +6293,7 @@ fn tone(tone: NoticeTone) -> ffi::Tone {
     }
 }
 
-fn notice_kind(kind: &NoticeKind) -> ffi::NoticeKind {
+pub fn notice_kind(kind: &NoticeKind) -> ffi::NoticeKind {
     match kind {
         NoticeKind::Crashed => ffi::NoticeKind::Crashed,
         NoticeKind::DisplayLost => ffi::NoticeKind::DisplayLost,
@@ -6294,6 +6344,20 @@ fn notice_kind(kind: &NoticeKind) -> ffi::NoticeKind {
         NoticeKind::FilesImported { .. } => ffi::NoticeKind::FilesImported,
         NoticeKind::FilesInterrupted { .. } => ffi::NoticeKind::FilesInterrupted,
         NoticeKind::EngineNotRemoved(_) => ffi::NoticeKind::EngineNotRemoved,
+        NoticeKind::WaitForCopy => ffi::NoticeKind::WaitForCopy,
+        NoticeKind::PictureSaved => ffi::NoticeKind::PictureSaved,
+        NoticeKind::PictureNotSaved => ffi::NoticeKind::PictureNotSaved,
+        NoticeKind::PictureNotSavedStorageFull => ffi::NoticeKind::PictureNotSavedStorageFull,
+        NoticeKind::PicturesNotDeleted => ffi::NoticeKind::PicturesNotDeleted,
+        NoticeKind::ConnectUsbDrive => ffi::NoticeKind::ConnectUsbDrive,
+        NoticeKind::PicturesCopied(_) => ffi::NoticeKind::PicturesCopied,
+        NoticeKind::PicturesCopiedDriveInUse(_) => ffi::NoticeKind::PicturesCopiedDriveInUse,
+        NoticeKind::PicturesNotCopied => ffi::NoticeKind::PicturesNotCopied,
+        NoticeKind::PicturesNotCopiedDriveInUse => ffi::NoticeKind::PicturesNotCopiedDriveInUse,
+        NoticeKind::NoRoomToCopy => ffi::NoticeKind::NoRoomToCopy,
+        NoticeKind::DriveReadOnly => ffi::NoticeKind::DriveReadOnly,
+        NoticeKind::DriveBusy => ffi::NoticeKind::DriveBusy,
+        NoticeKind::DriveRemovedDuringCopy => ffi::NoticeKind::DriveRemovedDuringCopy,
         NoticeKind::DiscNotChanged => ffi::NoticeKind::DiscNotChanged,
         NoticeKind::SleepFailed => ffi::NoticeKind::SleepFailed,
         NoticeKind::RestartFailed => ffi::NoticeKind::RestartFailed,
@@ -6648,6 +6712,7 @@ mod tests {
         press(&mut shell, Action::Down);
         assert!(View::of(&shell).system_focus == ffi::SystemButton::AddButton);
         press(&mut shell, Action::Right);
+        press(&mut shell, Action::Right);
         let button = View::of(&shell);
         assert!(button.system_focus == ffi::SystemButton::SettingsButton);
         assert!(!button.settings_open);
@@ -6827,6 +6892,7 @@ mod tests {
         shell.handle(0, Input::Foreground(Some(UNIT.into())));
         press(&mut shell, Action::Quick);
         press(&mut shell, Action::Down);
+        press(&mut shell, Action::Down);
         press(&mut shell, Action::Accept);
         let menu = View::of(&shell);
         assert!(menu.screen == ffi::Screen::QuickAccess);
@@ -6836,11 +6902,12 @@ mod tests {
             menu.menu_entries
                 == [
                     ffi::MenuEntry::VolumeRow,
+                    ffi::MenuEntry::TakePicture,
                     ffi::MenuEntry::CloseGame,
                     ffi::MenuEntry::PowerEntry,
                 ]
         );
-        assert_eq!((menu.menu_focus, menu.session_game), (1, 6));
+        assert_eq!((menu.menu_focus, menu.session_game), (2, 6));
         assert_eq!(menu.recent_games[..2], [6, 0]);
 
         shell.handle(0, Input::GameExited(Exit::GpuFailed));

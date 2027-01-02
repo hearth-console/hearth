@@ -4,10 +4,10 @@
 //! The shell gives, for each family of labels, the button games see for each
 //! button of a controller. InputPlumber applies it: while a game has focus,
 //! the controller's device profile holds one mapping per button that moves,
-//! on top of the mappings of the profile InputPlumber gave it, one of which
-//! sends the quick button to the shell (ADR 0012). A pointer is made in the
-//! same way, by mappings to the mouse that InputPlumber has beside the virtual
-//! gamepad.
+//! on top of the mappings of the profile InputPlumber gave it, some of which
+//! send the quick and capture buttons to the shell (ADR 0012, 0086). A pointer
+//! is made in the same way, by mappings to the mouse that InputPlumber has
+//! beside the virtual gamepad.
 
 use serde::{Deserialize, Serialize};
 use yaml_serde::{Mapping, Value};

@@ -7,6 +7,8 @@
 mod accept;
 mod activity;
 mod backend;
+mod capture;
+mod capture_protocol;
 mod controller_protocol;
 mod decoration_protocol;
 mod display_source;
@@ -42,6 +44,7 @@ use tracing_subscriber::prelude::*;
 
 use crate::backend::headless::{Headless, VirtualOutputSpec};
 use crate::backend::{Backend, control, drm::Drm};
+use crate::capture::Captures;
 use crate::service::Service;
 use crate::state::{Bathynomos, State};
 
@@ -101,13 +104,17 @@ fn run(cli: Cli) -> anyhow::Result<()> {
         .map_err(|e| e.error)?;
 
     let display: Display<State> = Display::new()?;
-    display
-        .handle()
-        .backend_handle()
-        .set_default_max_buffer_size(CLIENT_BUFFER_SIZE);
+    let capture_display: Display<State> = Display::new()?;
+    for display in [&display, &capture_display] {
+        display
+            .handle()
+            .backend_handle()
+            .set_default_max_buffer_size(CLIENT_BUFFER_SIZE);
+    }
     let service = Service::start(&loop_handle)?;
     let mut bathynomos = Bathynomos::new(
         &display,
+        &capture_display,
         loop_handle.clone(),
         event_loop.get_signal(),
         service,
@@ -122,8 +129,8 @@ fn run(cli: Cli) -> anyhow::Result<()> {
     } else {
         Backend::Drm(Drm::new(&mut bathynomos)?)
     };
-    bathynomos.listen(display)?;
-    // Last: a test that connects to it can connect to the Wayland socket too.
+    bathynomos.listen(display, capture_display)?;
+    // Last: a test that connects to it can connect to the Wayland sockets too.
     let control_socket = cli
         .control
         .map(|path| control::listen(&loop_handle, path))
@@ -132,6 +139,7 @@ fn run(cli: Cli) -> anyhow::Result<()> {
     let mut state = State {
         bathynomos,
         backend,
+        captures: Captures::default(),
     };
     state.after_dispatch();
     event_loop.run(None, &mut state, State::after_dispatch)?;

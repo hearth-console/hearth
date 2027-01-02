@@ -21,7 +21,8 @@ use tracing::info;
 use super::choices::create_durably;
 use super::kept::KeptSave;
 use super::saves::Found;
-use crate::import::{STORAGE_RESERVE, space};
+use crate::STORAGE_RESERVE;
+use crate::import::space;
 use crate::library::{Library, Result, lock, sync_dir};
 use crate::saves::{delete_dir, directory_name, entries};
 

@@ -20,7 +20,7 @@ use super::kept::KeptSave;
 use super::saves::{CurrentSave, Found, is_of_this_console, meaning};
 use super::sent::sender;
 use super::sources::Sources;
-use crate::import::STORAGE_RESERVE;
+use crate::STORAGE_RESERVE;
 use crate::library::{Error, Library, Result, lock, sync_dir};
 use crate::saves::{delete_dir, directory_name, entries};
 use crate::title;

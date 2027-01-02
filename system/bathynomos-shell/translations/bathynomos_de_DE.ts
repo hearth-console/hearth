@@ -265,6 +265,83 @@
     </message>
 </context>
 <context>
+    <name>AlbumOptions</name>
+    <message>
+        <source>Copy to a USB drive</source>
+        <translation>Auf USB-Stick kopieren</translation>
+    </message>
+    <message>
+        <source>Copying…</source>
+        <extracomment>Beside what a row of a menu does: it is being done.</extracomment>
+        <translation>Wird kopiert…</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Löschen</translation>
+    </message>
+</context>
+<context>
+    <name>AlbumPlayer</name>
+    <message>
+        <source>Options</source>
+        <translation>Optionen</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Zurück</translation>
+    </message>
+    <message>
+        <source>Hide</source>
+        <extracomment>What a button does: the name of the picture and the buttons leave the screen.</extracomment>
+        <translation>Ausblenden</translation>
+    </message>
+    <message>
+        <source>This picture can&apos;t be opened</source>
+        <translation>Dieses Bild kann nicht geöffnet werden</translation>
+    </message>
+</context>
+<context>
+    <name>AlbumView</name>
+    <message>
+        <source>Back</source>
+        <translation>Zurück</translation>
+    </message>
+    <message>
+        <source>Options</source>
+        <translation>Optionen</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Öffnen</translation>
+    </message>
+    <message>
+        <source>Select</source>
+        <extracomment>What a button does: starts choosing several pictures.</extracomment>
+        <translation>Markieren</translation>
+    </message>
+    <message>
+        <source>Deselect</source>
+        <translation>Nicht markieren</translation>
+    </message>
+    <message>
+        <source>The album can&apos;t be read</source>
+        <translation>Das Album kann nicht gelesen werden</translation>
+    </message>
+    <message>
+        <source>No pictures yet</source>
+        <translation>Noch keine Bilder</translation>
+    </message>
+    <message>
+        <source>While you play, press the capture button of the controller, press R1 while holding HOME, or hold HOME and choose “Take a picture”.</source>
+        <extracomment>R1 is the button above the right trigger of a controller.</extracomment>
+        <translation>Drück beim Spielen die Aufnahmetaste des Controllers, drück R1, während du HOME hältst, oder halte HOME und wähle „Bild aufnehmen“.</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Erneut versuchen</translation>
+    </message>
+</context>
+<context>
     <name>AllAchievements</name>
     <message>
         <source>Back</source>
@@ -698,6 +775,109 @@
     </message>
 </context>
 <context>
+    <name>CopyDriveDialog</name>
+    <message>
+        <source>Back</source>
+        <translation>Zurück</translation>
+    </message>
+    <message>
+        <source>Choose</source>
+        <translation>Auswählen</translation>
+    </message>
+    <message>
+        <source>Choose a drive</source>
+        <extracomment>The title of the list of the USB drives that pictures can be copied to.</extracomment>
+        <translation>USB-Stick auswählen</translation>
+    </message>
+</context>
+<context>
+    <name>CopyPicturesDialog</name>
+    <message>
+        <source>Stopping…</source>
+        <translation>Wird gestoppt…</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <extracomment>A button: stops the copy.</extracomment>
+        <translation>Stoppen</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation>OK</translation>
+    </message>
+    <message numerus="yes">
+        <source>Copying %Ln pictures</source>
+        <translation>
+            <numerusform>%Ln Bild wird kopiert</numerusform>
+            <numerusform>%Ln Bilder werden kopiert</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Copy stopped</source>
+        <translation>Kopieren gestoppt</translation>
+    </message>
+    <message>
+        <source>The drive is in use</source>
+        <translation>Der USB-Stick wird gerade verwendet</translation>
+    </message>
+    <message>
+        <source>The drive can&apos;t be written to</source>
+        <translation>Auf den USB-Stick kann nicht geschrieben werden</translation>
+    </message>
+    <message>
+        <source>Not enough space on the drive</source>
+        <translation>Zu wenig Platz auf dem USB-Stick</translation>
+    </message>
+    <message>
+        <source>The drive was removed</source>
+        <translation>Der USB-Stick wurde entfernt</translation>
+    </message>
+    <message>
+        <source>The pictures couldn&apos;t be copied</source>
+        <translation>Die Bilder konnten nicht kopiert werden</translation>
+    </message>
+    <message>
+        <source>Keep the drive connected.</source>
+        <translation>Lass den USB-Stick eingesteckt.</translation>
+    </message>
+    <message>
+        <source>Wait a moment, then try again.</source>
+        <translation>Warte einen Moment und versuche es dann erneut.</translation>
+    </message>
+    <message>
+        <source>It may be locked, or of a kind that the console can&apos;t write to.</source>
+        <translation>Er ist vielleicht gesperrt oder hat ein Format, auf das die Konsole nicht schreiben kann.</translation>
+    </message>
+    <message>
+        <source>The pictures are still in the album. Connect the drive again to copy the rest.</source>
+        <translation>Die Bilder sind noch im Album. Steck den USB-Stick wieder ein, um den Rest zu kopieren.</translation>
+    </message>
+    <message>
+        <source>The pictures already copied are on the drive.</source>
+        <translation>Die schon kopierten Bilder sind auf dem USB-Stick.</translation>
+    </message>
+    <message>
+        <source>They are still in the album.</source>
+        <translation>Sie sind noch im Album.</translation>
+    </message>
+    <message>
+        <source>The drive is still in use: turn the console off before you remove it.</source>
+        <translation>Der USB-Stick wird noch verwendet: Schalte die Konsole aus, bevor du ihn entfernst.</translation>
+    </message>
+    <message>
+        <source>You can remove the drive.</source>
+        <translation>Du kannst den USB-Stick entfernen.</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Zurück</translation>
+    </message>
+    <message>
+        <source>Getting the drive ready</source>
+        <translation>USB-Stick wird vorbereitet</translation>
+    </message>
+</context>
+<context>
     <name>CriticalBattery</name>
     <message>
         <source>OK</source>
@@ -766,6 +946,33 @@
     <message>
         <source>Date</source>
         <translation>Datum</translation>
+    </message>
+</context>
+<context>
+    <name>DeletePicturesDialog</name>
+    <message>
+        <source>Delete</source>
+        <extracomment>A button: deletes the pictures.</extracomment>
+        <translation>Löschen</translation>
+    </message>
+    <message>
+        <source>Delete this picture?</source>
+        <translation>Dieses Bild löschen?</translation>
+    </message>
+    <message numerus="yes">
+        <source>Delete %Ln pictures?</source>
+        <translation>
+            <numerusform>%Ln Bild löschen?</numerusform>
+            <numerusform>%Ln Bilder löschen?</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>It can&apos;t be recovered.</source>
+        <translation>Es kann nicht wiederhergestellt werden.</translation>
+    </message>
+    <message>
+        <source>They can&apos;t be recovered.</source>
+        <translation>Sie können nicht wiederhergestellt werden.</translation>
     </message>
 </context>
 <context>
@@ -1726,9 +1933,29 @@
         <extracomment>Where the buttons of a game are on the controller.</extracomment>
         <translation>Tasten</translation>
     </message>
+    <message numerus="yes">
+        <source>%Ln selected</source>
+        <extracomment>The title of the album while the player chooses pictures.</extracomment>
+        <translation>
+            <numerusform>%Ln markiert</numerusform>
+            <numerusform>%Ln markiert</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Album</source>
+        <translation>Album</translation>
+    </message>
     <message>
         <source>Settings</source>
         <translation>Einstellungen</translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln items · %1</source>
+        <extracomment>What the album holds, and how much it weighs: &quot;34 items · 412 MB&quot;.</extracomment>
+        <translation>
+            <numerusform>%Ln Element · %1</numerusform>
+            <numerusform>%Ln Elemente · %1</numerusform>
+        </translation>
     </message>
     <message>
         <source>Back</source>
@@ -2069,18 +2296,9 @@
         </translation>
     </message>
     <message>
-        <source>USB drive</source>
-        <translation>USB-Stick</translation>
-    </message>
-    <message>
         <source>Game %L1 of %L2</source>
         <extracomment>Which game is being copied: %L1 is its place among the %L2 games.</extracomment>
         <translation>Spiel %L1 von %L2</translation>
-    </message>
-    <message>
-        <source>%L1 % · %2 of %3</source>
-        <extracomment>Progress of the copy: %L1 is a percentage, %2 the size copied and %3 the whole size.</extracomment>
-        <translation>%L1&#xa0;% · %2 von %3</translation>
     </message>
     <message>
         <source>%1 in %2</source>
@@ -2963,6 +3181,10 @@
         <translation>Tastatur</translation>
     </message>
     <message>
+        <source>Take a picture</source>
+        <translation>Bild aufnehmen</translation>
+    </message>
+    <message>
         <source>Change disc</source>
         <extracomment>Opens the list of the discs of a game that comes on several.</extracomment>
         <translation>Disc wechseln</translation>
@@ -3032,6 +3254,11 @@
         <source>Add</source>
         <extracomment>A button of home: opens the page that brings games to the console.</extracomment>
         <translation>Hinzufügen</translation>
+    </message>
+    <message>
+        <source>Album</source>
+        <extracomment>The pictures that the player took of games.</extracomment>
+        <translation>Album</translation>
     </message>
     <message>
         <source>Settings</source>
@@ -4207,6 +4434,7 @@ Leaves out a file that a program can do without.</extracomment>
     </message>
     <message>
         <source>USB drive</source>
+        <extracomment>A USB drive that does not say its name.</extracomment>
         <translation>USB-Stick</translation>
     </message>
     <message>
@@ -5371,6 +5599,25 @@ Why the open game can&apos;t be removed, or its drive ejected: %1 is its title.<
         <extracomment>%L1 out of %L2, such as &quot;12 of 40&quot; achievements.</extracomment>
         <translation>%L1 von %L2</translation>
     </message>
+    <message numerus="yes">
+        <source>%Ln pictures</source>
+        <translation>
+            <numerusform>%Ln Bild</numerusform>
+            <numerusform>%Ln Bilder</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln pictures copied</source>
+        <translation>
+            <numerusform>%Ln Bild kopiert</numerusform>
+            <numerusform>%Ln Bilder kopiert</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>%L1 % · %2 of %3</source>
+        <extracomment>Progress of the copy: %L1 is a percentage, %2 the size copied and %3 the whole size.</extracomment>
+        <translation>%L1&#xa0;% · %2 von %3</translation>
+    </message>
     <message>
         <source>From %1. Not checked by BathynomOS.</source>
         <extracomment>%1 is the address of a catalogue, such as &quot;example.org/games&quot;.</extracomment>
@@ -5476,6 +5723,10 @@ Why the open game can&apos;t be removed, or its drive ejected: %1 is its title.<
     <message>
         <source>Wait until the installation finishes</source>
         <translation>Warte, bis die Installation beendet ist</translation>
+    </message>
+    <message>
+        <source>Wait until the copy finishes</source>
+        <translation>Warte, bis das Kopieren beendet ist</translation>
     </message>
     <message>
         <source>Connect the charger to update</source>
@@ -5715,6 +5966,65 @@ Why the open game can&apos;t be removed, or its drive ejected: %1 is its title.<
         <source>The disc couldn&apos;t be changed</source>
         <extracomment>The player chose another disc of the open game, which could not be read.</extracomment>
         <translation>Die Disc konnte nicht gewechselt werden</translation>
+    </message>
+    <message>
+        <source>Picture saved</source>
+        <extracomment>A picture of the game was taken.</extracomment>
+        <translation>Bild gespeichert</translation>
+    </message>
+    <message>
+        <source>The picture couldn&apos;t be saved</source>
+        <translation>Das Bild konnte nicht gespeichert werden</translation>
+    </message>
+    <message>
+        <source>The picture couldn&apos;t be saved because storage is full</source>
+        <translation>Das Bild konnte nicht gespeichert werden, weil der Speicher voll ist</translation>
+    </message>
+    <message>
+        <source>Some pictures couldn&apos;t be deleted</source>
+        <translation>Einige Bilder konnten nicht gelöscht werden</translation>
+    </message>
+    <message>
+        <source>Connect a USB drive to copy pictures</source>
+        <translation>Schließe einen USB-Stick an, um Bilder zu kopieren</translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln pictures copied, and the drive can be removed</source>
+        <translation>
+            <numerusform>%Ln Bild kopiert, der USB-Stick kann entfernt werden</numerusform>
+            <numerusform>%Ln Bilder kopiert, der USB-Stick kann entfernt werden</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln pictures copied, but the drive is still in use: turn the console off before you remove it</source>
+        <translation>
+            <numerusform>%Ln Bild kopiert, aber der USB-Stick wird noch verwendet: Schalte die Konsole aus, bevor du ihn entfernst</numerusform>
+            <numerusform>%Ln Bilder kopiert, aber der USB-Stick wird noch verwendet: Schalte die Konsole aus, bevor du ihn entfernst</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>The pictures couldn&apos;t be copied</source>
+        <translation>Die Bilder konnten nicht kopiert werden</translation>
+    </message>
+    <message>
+        <source>The copy stopped, and the drive is still in use: turn the console off before you remove it</source>
+        <translation>Das Kopieren wurde gestoppt, und der USB-Stick wird noch verwendet: Schalte die Konsole aus, bevor du ihn entfernst</translation>
+    </message>
+    <message>
+        <source>Not enough space on the drive for these pictures</source>
+        <translation>Zu wenig Platz auf dem USB-Stick für diese Bilder</translation>
+    </message>
+    <message>
+        <source>The drive can&apos;t be written to</source>
+        <translation>Auf den USB-Stick kann nicht geschrieben werden</translation>
+    </message>
+    <message>
+        <source>The drive is in use</source>
+        <translation>Der USB-Stick wird gerade verwendet</translation>
+    </message>
+    <message>
+        <source>The drive was removed before the copy finished</source>
+        <translation>Der USB-Stick wurde vor Ende des Kopierens entfernt</translation>
     </message>
     <message>
         <source>The console couldn&apos;t go to sleep</source>
@@ -6248,7 +6558,7 @@ Why the open game can&apos;t be removed, or its drive ejected: %1 is its title.<
     <name>TileGrid</name>
     <message>
         <source>Page %1 of %2</source>
-        <extracomment>Games, in pages: %1 is the one that shows, and %2 how many there are.</extracomment>
+        <extracomment>Games or pictures, in pages: %1 is the one that shows, and %2 how many there are.</extracomment>
         <translation>Seite %1 von %2</translation>
     </message>
 </context>

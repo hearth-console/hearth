@@ -123,6 +123,15 @@ QtObject {
         return qsTr("%Ln games and apps", "", games + apps);
     }
 
+    // Also the title of the options of several pictures.
+    function pictureCount(count) {
+        return qsTr("%Ln pictures", "", count);
+    }
+
+    function picturesCopied(count) {
+        return qsTr("%Ln pictures copied", "", count);
+    }
+
     // The name the player chose for a profile, or the one it has by default.
     function profileName(profile) {
         return profile.number > 0 ? defaultName.arg(profile.number) : profile.name;
@@ -276,6 +285,12 @@ QtObject {
     function speed(bytes) {
         //: A speed; %1 is a size, such as "36 MB", that comes each second.
         return qsTr("%1/s").arg(size(bytes));
+    }
+
+    // How far a copy is.
+    function copied(done, total) {
+        //: Progress of the copy: %L1 is a percentage, %2 the size copied and %3 the whole size.
+        return qsTr("%L1 % · %2 of %3").arg(wholePercent(done, total)).arg(size(done)).arg(size(total));
     }
 
     // How much of a transfer is done.
@@ -883,6 +898,9 @@ QtObject {
     //: %1 is the title of a game.
     readonly property string gameClosing: qsTr("%1 is closing")
 
+    //: A USB drive that does not say its name.
+    readonly property string usbDrive: qsTr("USB drive")
+
     // For one of the shell's `gamesDrives` or `disks`.
     function driveName(drive) {
         //: A disk that does not say its name.
@@ -1388,6 +1406,8 @@ QtObject {
             return qsTr("Wait until the installation finishes");
         case Shell.WaitForEngine:
             return qsTr("Wait until the engine is added or removed");
+        case Shell.WaitForCopy:
+            return qsTr("Wait until the copy finishes");
         case Shell.ConnectToUpdate:
             return qsTr("Connect the charger to update");
         case Shell.ConnectToInstall:
@@ -1551,6 +1571,33 @@ QtObject {
         case Shell.DiscNotChanged:
             //: The player chose another disc of the open game, which could not be read.
             return qsTr("The disc couldn't be changed");
+        case Shell.PictureSaved:
+            //: A picture of the game was taken.
+            return qsTr("Picture saved");
+        case Shell.PictureNotSaved:
+            return qsTr("The picture couldn't be saved");
+        case Shell.PictureNotSavedStorageFull:
+            return qsTr("The picture couldn't be saved because storage is full");
+        case Shell.PicturesNotDeleted:
+            return qsTr("Some pictures couldn't be deleted");
+        case Shell.ConnectUsbDrive:
+            return qsTr("Connect a USB drive to copy pictures");
+        case Shell.PicturesCopied:
+            return qsTr("%Ln pictures copied, and the drive can be removed", "", count);
+        case Shell.PicturesCopiedDriveInUse:
+            return qsTr("%Ln pictures copied, but the drive is still in use: turn the console off before you remove it", "", count);
+        case Shell.PicturesNotCopied:
+            return qsTr("The pictures couldn't be copied");
+        case Shell.PicturesNotCopiedDriveInUse:
+            return qsTr("The copy stopped, and the drive is still in use: turn the console off before you remove it");
+        case Shell.NoRoomToCopy:
+            return qsTr("Not enough space on the drive for these pictures");
+        case Shell.DriveReadOnly:
+            return qsTr("The drive can't be written to");
+        case Shell.DriveBusy:
+            return qsTr("The drive is in use");
+        case Shell.DriveRemovedDuringCopy:
+            return qsTr("The drive was removed before the copy finished");
         case Shell.SleepFailed:
             return qsTr("The console couldn't go to sleep");
         case Shell.RestartFailed:

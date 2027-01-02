@@ -553,8 +553,8 @@ impl Transfers {
         self.then_turns(orders)
     }
 
-    /// Transfers from a drive wait while an import copies. One that runs goes on:
-    /// the library makes the import wait for it.
+    /// Transfers from a drive wait while an import or the album copies. One that runs
+    /// goes on: the library makes the import wait for it, and no copy of the album starts.
     pub fn set_drive_taken(&mut self, taken: bool) -> Vec<Order> {
         self.drive_taken = taken;
         self.give_turns()

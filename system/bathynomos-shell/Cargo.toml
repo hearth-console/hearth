@@ -18,6 +18,7 @@ cxx-qt = "0.10"
 cxx-qt-lib = { version = "0.10", features = ["qt_gui", "qt_qml"] }
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 bathynomos-achievements = { path = "../../games/bathynomos-achievements" }
+bathynomos-album = { path = "../../games/bathynomos-album" }
 bathynomos-components = { path = "../bathynomos-components" }
 bathynomos-design = { path = "../../interface/bathynomos-design" }
 bathynomos-games = { path = "../../games/bathynomos-games" }
@@ -33,7 +34,7 @@ bathynomos-wireless = { path = "../bathynomos-wireless" }
 inotify = { version = "0.11", default-features = false }
 libc = "0.2"
 pipewire = { version = "0.10", features = ["v0_3_49"] }
-rustix = { version = "1", features = ["time"] }
+rustix = { version = "1", features = ["fs", "time"] }
 serde.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true

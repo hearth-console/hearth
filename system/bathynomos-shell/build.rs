@@ -19,7 +19,7 @@ const PROTOCOLS: [&str; 4] = [
 ];
 
 /// The `BathynomOS.Shell` QML module.
-const QML_FILES: [&str; 171] = [
+const QML_FILES: [&str; 179] = [
     "qml/BathynomOS/Shell/ShellWindow.qml",
     "qml/BathynomOS/Shell/WindowContent.qml",
     "qml/BathynomOS/Shell/HomeScreen.qml",
@@ -30,6 +30,13 @@ const QML_FILES: [&str; 171] = [
     "qml/BathynomOS/Shell/GameAdditions.qml",
     "qml/BathynomOS/Shell/GoBackDialog.qml",
     "qml/BathynomOS/Shell/DeletePreviousDialog.qml",
+    "qml/BathynomOS/Shell/AlbumView.qml",
+    "qml/BathynomOS/Shell/AlbumOptions.qml",
+    "qml/BathynomOS/Shell/PlayerTemplate.qml",
+    "qml/BathynomOS/Shell/AlbumPlayer.qml",
+    "qml/BathynomOS/Shell/DeletePicturesDialog.qml",
+    "qml/BathynomOS/Shell/CopyDriveDialog.qml",
+    "qml/BathynomOS/Shell/CopyPicturesDialog.qml",
     "qml/BathynomOS/Shell/PanelGameHeader.qml",
     "qml/BathynomOS/Shell/NoticeLayer.qml",
     "qml/BathynomOS/Shell/Notice.qml",
@@ -187,6 +194,7 @@ const QML_FILES: [&str; 171] = [
     "qml/BathynomOS/Shell/LostControllers.qml",
     "qml/BathynomOS/Shell/SystemDialog.qml",
     "qml/BathynomOS/Shell/ChoiceRow.qml",
+    "qml/BathynomOS/Shell/CaptureTile.qml",
     "qml/BathynomOS/Shell/ChoiceList.qml",
     "qml/BathynomOS/Shell/ChoicePage.qml",
     "qml/BathynomOS/Shell/EditedRow.qml",

@@ -108,7 +108,7 @@ fn is_only_the_reserve(place: Place, free: u64, files: Option<u64>) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::import::STORAGE_RESERVE;
+    use crate::STORAGE_RESERVE;
     use crate::places::GamesDriveId;
 
     #[test]

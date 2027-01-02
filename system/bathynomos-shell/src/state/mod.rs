@@ -24,6 +24,7 @@ mod achievements;
 mod add;
 mod additions;
 mod airplane;
+mod album;
 mod app_updates;
 mod battery;
 mod catalogues;
@@ -93,6 +94,8 @@ use bathynomos_library::{
 };
 use bathynomos_wireless::{bluetooth, network as wireless};
 
+use crate::album::{Command as AlbumCommand, Report as AlbumReport, Shot};
+use crate::album_copy;
 use crate::clock::{ClockCommand, Date, Time, TimeZones};
 use crate::drawing::Drawing;
 use crate::drives::{Drive, DriveId, GamesDrives};
@@ -115,6 +118,7 @@ use crate::updates::{self, Update};
 use achievements::{Achievements, AchievementsAccept};
 use add::Add;
 use airplane::Radios;
+use album::AlbumAccept;
 use app_updates::AppUpdates;
 use battery::{BatteryStatus, Change};
 use catalogues::Catalogues;
@@ -147,6 +151,7 @@ use transfers::{Event, Order, Run, RunId, Transfers};
 pub use about::{ScrollStep, TextEnds};
 pub use achievements::{AccountState, Unlock};
 pub use add::{AddRow, Group, Listed, TransferAction};
+pub use album::{Album, AlbumCopy, AlbumFiles, AlbumOption, CAPTURE_HOLD_MS, CONTROLS_MS};
 pub use battery::{Battery, Charge, ChargeLimit, CriticalButton, CriticalDialog, Warning};
 pub use catalogues::{Adding, CatalogueRow, NotAdded, ShelfRow, name_of, offered};
 pub use clock::{ClockRow, Edited, Editor, Field, ZoneLists};
@@ -241,8 +246,9 @@ pub enum Action {
     Accept,
     Back,
     /// Y: opens and closes "Sort and filter" in the library, puts back the
-    /// buttons of a game, on their page, and opens the page of the focused
-    /// profile. It types, in text entry.
+    /// buttons of a game, on their page, opens the page of the focused
+    /// profile, and starts or leaves a selection in the album. It types, in
+    /// text entry.
     Action,
     Up,
     Down,
@@ -253,16 +259,20 @@ pub enum Action {
     Guide,
     /// The device's quick button: opens or closes quick access.
     Quick,
-    /// ≡: the options of the focused game.
+    /// The capture button: takes a picture of the game in front on its release,
+    /// unless it was held.
+    Capture,
+    /// ≡: the options of the focused game or picture.
     Option,
     /// The previous tab; it moves the caret to the left, in text entry.
     L1,
-    /// The next tab; it moves the caret to the right, in text entry.
+    /// The next tab; it moves the caret to the right, in text entry. With HOME
+    /// held over a game, takes a picture of it.
     R1,
     /// It only types, in text entry.
     Context,
-    /// The previous letter or page of a long list; it only types, in text
-    /// entry.
+    /// The previous letter or page of a long list, or the page before in the album; it
+    /// only types, in text entry.
     L2,
     /// The next one.
     R2,
@@ -279,7 +289,8 @@ impl Action {
         }
     }
 
-    /// The button of text entry; none for HOME and `quick`, which act above it.
+    /// The button of text entry; none for HOME, `quick` and `capture`,
+    /// which act above it.
     fn text_button(self) -> Option<TextButton> {
         Some(match self {
             Self::Accept => TextButton::Accept,
@@ -291,14 +302,14 @@ impl Action {
             Self::R1 => TextButton::R1,
             Self::L2 => TextButton::L2,
             Self::R2 => TextButton::R2,
-            Self::Guide | Self::Quick => return None,
+            Self::Guide | Self::Quick | Self::Capture => return None,
             Self::Up | Self::Down | Self::Left | Self::Right => TextButton::Move(self.direction()?),
         })
     }
 
     /// What the action does on every screen once it acts, outside text
-    /// entry; none for ≡ and Y, which belong to home, for HOME and `quick`,
-    /// which act above the screens, and for the buttons that only type.
+    /// entry; none for ≡, Y, L1, R1, L2 and R2, which belong to some screens, for HOME,
+    /// `quick` and `capture`, which act above the screens, and for X, which only types.
     fn act(self) -> Option<Act> {
         match self {
             Self::Accept => Some(Act::Accept),
@@ -390,6 +401,11 @@ pub enum Input {
     PlatformOrder(Vec<SystemId>),
     /// The number of columns the view gives the pictures of profiles.
     AvatarColumns(usize),
+    /// The columns of the grid of the album, and the rows it shows whole.
+    AlbumLayout {
+        columns: usize,
+        rows: usize,
+    },
     /// How the view words the name of a player who chose none, `%1` its number.
     DefaultName(String),
     /// The answer to an [`Effect::Profile`].
@@ -622,6 +638,10 @@ pub enum Input {
     AdditionLines(usize),
     /// What an update of the system comes to.
     Update(updates::Report),
+    /// What became of a picture to take, or of the files of the album.
+    Album(AlbumReport),
+    /// How the copy of pictures goes.
+    AlbumCopy(album_copy::Report),
 }
 
 impl Input {
@@ -854,6 +874,12 @@ pub enum Effect {
     RemoveEngine(String),
     /// Measures what the engine of this id takes.
     MeasureEngine(String),
+    /// Asks for a picture of the game in front. `AlbumReport::Taken` answers it.
+    TakePicture(Shot),
+    /// `Input::Album` answers it.
+    Album(AlbumCommand),
+    /// `Input::AlbumCopy` answers a copy.
+    AlbumCopy(album_copy::Command),
     /// Looks for an update of the system on a USB drive; `Input::Update`
     /// answers it if there is one.
     LookForUpdate {
@@ -926,6 +952,8 @@ pub enum MenuEntry {
     Brightness,
     /// A switches it.
     AirplaneMode,
+    /// Of the game in front.
+    TakePicture,
     /// How the two screens of the game in front share one display: left and
     /// right change it.
     Layout,
@@ -956,7 +984,12 @@ impl MenuEntry {
     fn is_about_the_game(self) -> bool {
         matches!(
             self,
-            Self::Layout | Self::SwapScreens | Self::Keyboard | Self::ChangeDisc | Self::CloseGame
+            Self::TakePicture
+                | Self::Layout
+                | Self::SwapScreens
+                | Self::Keyboard
+                | Self::ChangeDisc
+                | Self::CloseGame
         )
     }
 }
@@ -1031,6 +1064,10 @@ pub enum Confirm {
     /// Open the installer of the focused transfer, in place of the open game; over the
     /// list.
     OpenInstaller,
+    /// Delete pictures; over the album or its player.
+    DeletePictures,
+    /// Stop the copy of pictures; once it has ended, close its dialog.
+    CopyPictures,
     /// Close the open game for `to` to become the current profile; over
     /// Profiles.
     SwitchProfile { to: ProfileId },
@@ -1107,6 +1144,7 @@ impl Confirm {
             | Self::AddCatalogue
             | Self::RemoveCatalogue
             | Self::OpenInstaller
+            | Self::DeletePictures
             | Self::Erase
             | Self::Install
             | Self::ForgetNetwork
@@ -1119,9 +1157,11 @@ impl Confirm {
                 DialogButton::Confirm,
                 DialogButton::Everywhere,
             ],
-            Self::Joining | Self::TypeCode | Self::AskingCatalogue | Self::CatalogueRefused => {
-                &[DialogButton::Cancel]
-            }
+            Self::Joining
+            | Self::TypeCode
+            | Self::AskingCatalogue
+            | Self::CatalogueRefused
+            | Self::CopyPictures => &[DialogButton::Cancel],
             Self::JoinFailed | Self::NoCatalogue => &[DialogButton::Confirm, DialogButton::Cancel],
             Self::WentFurther { .. } => &[DialogButton::GoOnHere, DialogButton::Confirm],
             Self::ChooseSave { count, .. } | Self::SendGame { count, .. } => {
@@ -1228,6 +1268,9 @@ pub enum Screen {
     Profiles { dialog: Option<Dialog> },
     /// The achievements of all the games of a profile, or the list of one of them.
     Achievements,
+    /// The album or its player, with a dialog over it or not; [`Shell::album`]
+    /// tells what it shows.
+    Album { dialog: Option<Dialog> },
     /// From the chosen game to its first frame.
     Launching(Launch),
     /// The game, nothing else.
@@ -1358,6 +1401,10 @@ pub enum MenuOver {
         dialog: Option<Dialog>,
     },
     Achievements,
+    /// The album, with its dialog, as home.
+    Album {
+        dialog: Option<Dialog>,
+    },
     /// A launch, which goes on under the menu.
     Launching(Launch),
 }
@@ -1372,6 +1419,7 @@ impl MenuOver {
 impl Screen {
     const HOME: Self = Self::home(None);
     const SETTINGS: Self = Self::Settings { dialog: None };
+    const ALBUM: Self = Self::Album { dialog: None };
     const INSTALLER: Self = Self::Installer { dialog: None };
     const MENU_OVER_GAME: Self = Self::QuickAccess {
         over: MenuOver::Game,
@@ -1398,6 +1446,7 @@ impl Screen {
                 | Self::Add { .. }
                 | Self::Import { .. }
                 | Self::Profiles { .. }
+                | Self::Album { .. }
                 | Self::QuickAccess { .. }
         )
     }
@@ -1410,6 +1459,7 @@ impl Screen {
             | Self::Add { dialog }
             | Self::Import { dialog }
             | Self::Profiles { dialog }
+            | Self::Album { dialog }
             | Self::QuickAccess { dialog, .. } => dialog.as_mut(),
             Self::Starting
             | Self::Achievements
@@ -1723,6 +1773,7 @@ enum Accepts {
     About(AboutRow),
     /// Shows the licences of a component.
     Licence(usize),
+    Album(AlbumAccept),
     Reset(ResetButton),
     Update(UpdateStep, UpdateButton),
     Entry(MenuEntry),
@@ -1867,6 +1918,7 @@ pub struct Shell {
     last_listing: ListingId,
     profiles: Profiles,
     update: SystemUpdate,
+    album: Album,
     /// The settings but for the memory of the displays, which `displays`
     /// keeps.
     preferences: Preferences,
@@ -2034,6 +2086,7 @@ impl Shell {
             last_listing: ListingId::default(),
             profiles: Profiles::default(),
             update: SystemUpdate::default(),
+            album: Album::default(),
             preferences: settings.preferences,
             game_layouts: settings.game_layouts,
             engine_choices: settings.engine_choices,
@@ -2240,6 +2293,7 @@ impl Shell {
             | Screen::Playing
             | Screen::Achievements
             | Screen::Import { .. }
+            | Screen::Album { .. }
             | Screen::QuickAccess { .. }
             | Screen::ShuttingDown => None,
         }
@@ -2626,11 +2680,12 @@ impl Shell {
     }
 
     /// The entries of quick access; none while it is closed. Close game
-    /// shows while a game is open or an installer runs, Keyboard over a
-    /// program until it is open, Change disc over a game of several discs,
-    /// Swap screens over one of two screens, with Layout while they share a
-    /// display, Screen while there is a choice of screens, Airplane mode on a
-    /// console to carry, with a radio. Downloads shows while something comes.
+    /// shows while a game is open or an installer runs, Take a picture over a
+    /// game, Keyboard over a program until it is open, Change disc over a game of
+    /// several discs, Swap screens over one of two screens, with Layout while
+    /// they share a display, Screen while there is a choice of screens, Airplane
+    /// mode on a console to carry, with a radio. Downloads shows while something
+    /// comes.
     /// Sleep and Power hide while something is written.
     pub fn menu_entries(&self) -> Vec<MenuEntry> {
         if !matches!(self.screen, Screen::QuickAccess { .. }) {
@@ -2646,6 +2701,7 @@ impl Shell {
                 MenuEntry::AirplaneMode,
                 self.battery().is_some() && self.has_radio() && self.is_set_up(),
             ),
+            (MenuEntry::TakePicture, self.picture_offered()),
             (MenuEntry::Layout, self.screen_layout().is_some()),
             (MenuEntry::SwapScreens, self.two_screen_game().is_some()),
             (MenuEntry::Keyboard, self.program_keyboard_offered()),
@@ -3075,6 +3131,7 @@ impl Shell {
             | Screen::Installer { .. }
             | Screen::Add { .. }
             | Screen::Import { .. }
+            | Screen::Album { .. }
             | Screen::Playing
             | Screen::QuickAccess { .. }
             | Screen::ShuttingDown => None,
@@ -3109,6 +3166,7 @@ impl Shell {
             | Screen::Installer { .. }
             | Screen::Add { .. }
             | Screen::Import { .. }
+            | Screen::Album { .. }
             | Screen::Playing
             | Screen::QuickAccess { .. }
             | Screen::ShuttingDown => None,
@@ -3290,6 +3348,7 @@ impl Shell {
             self.update_deadline_ms(),
             self.late_download_ms(),
             self.app_updates_deadline_ms(),
+            self.album.next_deadline_ms(),
             self.pairing_deadline_ms(),
             self.saves.due_ms().filter(|_| self.tells_save_errors()),
             self.no_controller
@@ -3347,6 +3406,8 @@ impl Shell {
                     | Input::WifiLacksFiles(_)
                     | Input::NetworkTime(_)
                     | Input::Update(_)
+                    | Input::Album(_)
+                    | Input::AlbumCopy(_)
                     | Input::Disks(_)
                     | Input::Installation(_)
             ))
@@ -3356,7 +3417,7 @@ impl Shell {
         let layers = self.layers();
         let (screen, view) = (std::mem::discriminant(&self.screen), self.home.view);
         let sleep_offered = self.sleep_offered();
-        let copied = self.copies_from_drive();
+        let copied = self.takes_drives();
         let transfer_held_sleep = self.transfers_hold_sleep();
         let on_panel = self.displays.picture_on_panel();
         let power_menu_was_in_front = self.power_menu_in_front();
@@ -3369,7 +3430,7 @@ impl Shell {
         let mut effects = self.dispatch(input);
         self.settle_import();
         self.settle_storage_room();
-        let copies = self.copies_from_drive();
+        let copies = self.takes_drives();
         if copies != copied {
             effects.extend(self.set_drive_taken(copies));
         }
@@ -3490,6 +3551,10 @@ impl Shell {
         if self.file_browser().is_none() {
             self.file_browser = None;
         }
+        if !self.album_open() {
+            self.album.close();
+        }
+        self.settle_copy();
         let menu_wanted = matches!(self.screen, Screen::QuickAccess { .. })
             || self.layers_over_game()
             || self.menu_until.is_some();
@@ -3686,11 +3751,12 @@ impl Shell {
     }
 
     /// Which layers are open: the page of a game, one over it, the list of
-    /// what a button does over that, "Sort and filter", a dialog over home,
-    /// quick access, a dialog over it, the options of a transfer, the power
-    /// menu, the no-controller layer, the dialog about lost controllers, and
-    /// that of a critical battery.
-    fn layers(&self) -> [bool; 14] {
+    /// what a button does over that, "Sort and filter", the options of the
+    /// album, the list of the drives to copy to, a dialog over home, quick
+    /// access, a dialog over it, the options of a transfer, the power menu, the
+    /// no-controller layer, the dialog about lost controllers, and that of a
+    /// critical battery.
+    fn layers(&self) -> [bool; 16] {
         let options = self.options();
         let (over_home, menu, over_menu) = match self.screen {
             Screen::Home { dialog, .. }
@@ -3698,7 +3764,8 @@ impl Shell {
             | Screen::Installer { dialog }
             | Screen::Add { dialog }
             | Screen::Import { dialog }
-            | Screen::Profiles { dialog } => (dialog.is_some(), false, false),
+            | Screen::Profiles { dialog }
+            | Screen::Album { dialog } => (dialog.is_some(), false, false),
             Screen::QuickAccess { over, dialog } => {
                 let under = matches!(
                     over,
@@ -3710,6 +3777,7 @@ impl Shell {
                         | MenuOver::Add { dialog: Some(_) }
                         | MenuOver::Import { dialog: Some(_) }
                         | MenuOver::Profiles { dialog: Some(_) }
+                        | MenuOver::Album { dialog: Some(_) }
                 );
                 (under, true, dialog.is_some())
             }
@@ -3720,6 +3788,8 @@ impl Shell {
             options.is_some_and(|options| options.page.is_some()),
             self.button_choice().is_some(),
             self.home.sorting.is_some(),
+            self.album.options().is_some(),
+            self.album.drive_choice().is_some(),
             over_home,
             menu,
             over_menu,
@@ -3772,6 +3842,7 @@ impl Shell {
             | Screen::Add { .. }
             | Screen::Import { .. }
             | Screen::Profiles { .. }
+            | Screen::Album { .. }
             | Screen::Achievements => true,
             // Nobody plays a game that waits for a controller.
             Screen::Playing
@@ -3929,6 +4000,10 @@ impl Shell {
             }
             Input::AvatarColumns(columns) => {
                 self.profiles.set_picture_columns(columns);
+                Vec::new()
+            }
+            Input::AlbumLayout { columns, rows } => {
+                self.album.set_layout(columns, rows);
                 Vec::new()
             }
             Input::DefaultName(wording) => {
@@ -4276,6 +4351,8 @@ impl Shell {
                 self.set_addition_lines(lines);
                 Vec::new()
             }
+            Input::Album(report) => self.album_reported(report),
+            Input::AlbumCopy(report) => self.album_copy_reported(report),
             Input::Update(report) => {
                 self.update_reported(report);
                 Vec::new()
@@ -4674,6 +4751,14 @@ impl Shell {
                 return Vec::new();
             }
             Action::Quick => return self.answer_home(Self::toggle_menu),
+            Action::Capture => {
+                self.album.capture_pressed_ms = self.game_in_front().then_some(self.now_ms);
+                return Vec::new();
+            }
+            // That HOME is used up: its release does nothing.
+            Action::R1 if self.game_in_front() && self.guide_pressed_ms.take().is_some() => {
+                return self.take_picture();
+            }
             _ => {}
         }
         if self.is_typing() {
@@ -4690,7 +4775,8 @@ impl Shell {
                     || self.elsewhere_grid_in_front()
                     || self.cities_in_front()
                     || self.licence_in_front().is_some()
-                    || self.text_in_front())
+                    || self.text_in_front()
+                    || self.album_grid_in_front())
         {
             self.held = Some(Held::new(action, self.now_ms));
         }
@@ -4704,6 +4790,9 @@ impl Shell {
                     if matches!(self.screen, Screen::Import { dialog: None }) {
                         self.open_destinations();
                     }
+                    if self.album_in_front() {
+                        self.toggle_album_options();
+                    }
                     self.sound = self.options_answer(&before);
                     effects
                 }
@@ -4711,7 +4800,8 @@ impl Shell {
                     let before = self.scene();
                     self.toggle_sorting();
                     let effects = self.reset_buttons();
-                    let acted = self.edit_profile() || !effects.is_empty();
+                    let acted =
+                        self.edit_profile() || self.toggle_selection() || !effects.is_empty();
                     self.sound = self
                         .options_answer(&before)
                         .or(acted.then_some(Sound::Accept));
@@ -4738,6 +4828,9 @@ impl Shell {
                 Some(_) => self.answer_home(Self::press_home),
                 None => Vec::new(),
             };
+        }
+        if action == Action::Capture {
+            return self.capture_released();
         }
         if self.held.is_some_and(|held| held.what == action) {
             self.held = None;
@@ -4810,10 +4903,16 @@ impl Shell {
             | Screen::Profiles {
                 dialog: Some(dialog),
             }
+            | Screen::Album {
+                dialog: Some(dialog),
+            }
             | Screen::QuickAccess {
                 dialog: Some(dialog),
                 ..
             } => {
+                if dialog.confirm == Confirm::CopyPictures {
+                    return self.copy_dialog_accepts(dialog);
+                }
                 let refused = dialog.confirm == Confirm::Erase
                     && dialog.focus == DialogButton::Confirm
                     && self.writing();
@@ -4950,6 +5049,7 @@ impl Shell {
             Screen::Import { dialog: None } => self.import_accepts(),
             Screen::Profiles { dialog: None } => self.profiles_accepts(),
             Screen::Achievements => self.achievements_accepts(),
+            Screen::Album { dialog: None } => self.album_accepts(),
             Screen::QuickAccess { dialog: None, .. } => match self.menu_entry() {
                 Some(entry) if !entry.is_adjusted() => Accepts::Entry(entry),
                 _ => Accepts::Nothing,
@@ -5031,6 +5131,9 @@ impl Shell {
         }
         if self.elsewhere_takes_tabs() {
             return self.change_elsewhere_tab(direction);
+        }
+        if self.player_in_front() {
+            return self.turn_picture(direction);
         }
         if !self.library_in_front() {
             return self.change_avatar_tab(direction);
@@ -5132,21 +5235,41 @@ impl Shell {
         }
     }
 
-    /// Whether an import or an engine is copied from a drive.
-    fn copies_from_drive(&self) -> bool {
-        self.import.copying().is_some() || self.engine_work.copies()
+    /// Whether a copy from or to a drive has the turn of the transfers from one.
+    fn takes_drives(&self) -> bool {
+        self.import.copying().is_some()
+            || self.engine_work.copies()
+            || self.album.copying().is_some()
     }
 
     /// Whether something is written that sleep or a restart would break: an
-    /// import or a transfer that copies from a drive, an engine, an update or
-    /// an installation.
+    /// import or a transfer that copies from a drive, an engine, an update, an
+    /// installation or a copy of pictures.
     pub fn writing(&self) -> bool {
-        self.import.copying().is_some()
-            || self.engine_work.is_under_way()
-            || self.transfers.blocks_power()
-            || self.update.applying()
-            || self.installing()
-            || self.preparing_disk().is_some()
+        self.write_under_way().is_some()
+    }
+
+    /// The notice that tells to wait for the end of the write under way.
+    fn write_under_way(&self) -> Option<(NoticeKind, Subject)> {
+        if self.update.applying() {
+            Some((NoticeKind::WaitForUpdate, Subject::Update))
+        } else if self.installing() {
+            Some((NoticeKind::WaitForInstallation, Subject::Installation))
+        } else if self.preparing_disk().is_some() {
+            Some((NoticeKind::WaitForDrive, Subject::GamesDrives))
+        } else if self.transfers.moves_now() {
+            Some((NoticeKind::WaitForMove, Subject::Import))
+        } else if self.files_to_supply().is_some() {
+            Some((NoticeKind::WaitForImport, Subject::Engines))
+        } else if self.engine_work.is_under_way() {
+            Some((NoticeKind::WaitForEngine, Subject::Engines))
+        } else if self.import.copying().is_some() || self.transfers.blocks_power() {
+            Some((NoticeKind::WaitForImport, Subject::Import))
+        } else if self.album.copying().is_some() {
+            Some((NoticeKind::WaitForCopy, Subject::Album))
+        } else {
+            None
+        }
     }
 
     /// Tells the open game when the console begins to work, and when it is done.
@@ -5232,22 +5355,9 @@ impl Shell {
 
     /// The notice that tells to wait for the end of a write.
     fn ask_to_wait(&mut self) -> Vec<Effect> {
-        let (kind, subject) = if self.update.applying() {
-            (NoticeKind::WaitForUpdate, Subject::Update)
-        } else if self.installing() {
-            (NoticeKind::WaitForInstallation, Subject::Installation)
-        } else if self.preparing_disk().is_some() {
-            (NoticeKind::WaitForDrive, Subject::GamesDrives)
-        } else if self.transfers.moves_now() {
-            (NoticeKind::WaitForMove, Subject::Import)
-        } else if self.files_to_supply().is_some() {
-            (NoticeKind::WaitForImport, Subject::Engines)
-        } else if self.engine_work.is_under_way() {
-            (NoticeKind::WaitForEngine, Subject::Engines)
-        } else {
-            (NoticeKind::WaitForImport, Subject::Import)
-        };
-        self.notify(kind, subject);
+        if let Some((kind, subject)) = self.write_under_way() {
+            self.notify(kind, subject);
+        }
         Vec::new()
     }
 
@@ -5426,6 +5536,14 @@ impl Shell {
                 self.screen = Screen::Achievements;
                 Vec::new()
             }
+            Screen::Album { .. }
+            | Screen::QuickAccess {
+                over: MenuOver::Album { .. },
+                ..
+            } => {
+                self.show_album();
+                Vec::new()
+            }
             Screen::Starting | Screen::ShuttingDown => Vec::new(),
         };
         self.release_all();
@@ -5499,6 +5617,7 @@ impl Shell {
         self.held_level_key = None;
         self.guide_pressed_ms = None;
         self.power_pressed_ms = None;
+        self.album.capture_pressed_ms = None;
         self.touch.interrupt();
     }
 
@@ -5661,6 +5780,7 @@ impl Shell {
             Some(EyePhase::Away) if self.accept_from_ms.is_some() => self.swallow_accept(),
             _ => {}
         }
+        self.album.tick(now_ms);
         self.indicator
             .take_if(|indicator| now_ms >= indicator.until_ms);
         if let Some(unanswered) = self
@@ -5852,6 +5972,7 @@ impl Shell {
             Screen::Import { .. } => self.act_import(action, repeat),
             Screen::Profiles { .. } => self.act_profiles(action, repeat),
             Screen::Achievements => self.act_achievements(action, repeat),
+            Screen::Album { .. } => self.act_album(action, repeat),
             Screen::Launching(launch) => match (action, launch.spinner) {
                 (Act::Back, Spinner::Shown { .. }) => self.cancel_launch(),
                 (Act::Accept, _) if self.starts_without_save() => self.start_with_save(),
@@ -5909,6 +6030,7 @@ impl Shell {
             | Screen::Installer { .. }
             | Screen::Add { .. }
             | Screen::Import { .. }
+            | Screen::Album { .. }
             | Screen::Playing
             | Screen::QuickAccess { .. } => self.go_home(),
         }
@@ -5956,6 +6078,7 @@ impl Shell {
             Screen::Settings { dialog } => MenuOver::Settings { dialog },
             Screen::Profiles { dialog } => MenuOver::Profiles { dialog },
             Screen::Achievements => MenuOver::Achievements,
+            Screen::Album { dialog } => MenuOver::Album { dialog },
             Screen::FirstBoot => MenuOver::FirstBoot,
             Screen::Installer { dialog } => MenuOver::Installer { dialog },
             Screen::Add { dialog } => MenuOver::Add { dialog },
@@ -6491,6 +6614,7 @@ impl Shell {
                     self.open_achievements(player, false);
                 }
             }
+            (Act::Accept, SystemButton::Album) => return self.open_album(),
             (Act::Accept, SystemButton::Power) if self.writing() => return self.ask_to_wait(),
             (Act::Accept, SystemButton::Power) => self.open_power_menu(false),
             (Act::Accept, SystemButton::Settings) => {
@@ -7374,6 +7498,9 @@ impl Shell {
             return Vec::new();
         };
         let confirm = dialog.confirm;
+        if confirm == Confirm::CopyPictures && matches!(action, Act::Accept) {
+            return self.accept_copy_dialog();
+        }
         let focus = dialog.focus;
         match (action, focus) {
             (Act::Move(direction), focus) if confirm.is_along(direction) => {
@@ -7411,6 +7538,7 @@ impl Shell {
         | Screen::Add { dialog }
         | Screen::Import { dialog }
         | Screen::Profiles { dialog }
+        | Screen::Album { dialog }
         | Screen::QuickAccess { dialog, .. } = &mut self.screen
         {
             *dialog = None;
@@ -7441,6 +7569,7 @@ impl Shell {
             (Confirm::NoCatalogue, _) => self.retry_catalogue(),
             (Confirm::RemoveCatalogue, _) => self.remove_catalogue(),
             (Confirm::OpenInstaller, _) => self.open_installer(),
+            (Confirm::DeletePictures, _) => self.delete_pictures(),
             (Confirm::Install, _) => self.install(),
             (Confirm::SwitchProfile { to }, _) => self.close_and_switch(to),
             (Confirm::RemoveProfile, _) => self.remove_profile(),
@@ -7453,6 +7582,7 @@ impl Shell {
                 | Confirm::TypeCode
                 | Confirm::AskingCatalogue
                 | Confirm::CatalogueRefused
+                | Confirm::CopyPictures
                 | Confirm::ChooseSave { .. }
                 | Confirm::SendGame { .. }
                 | Confirm::TakeGame { .. },
@@ -7545,6 +7675,7 @@ impl Shell {
                 Vec::new()
             }
             Act::Accept => match focused {
+                Some(MenuEntry::TakePicture) => self.take_picture(),
                 Some(MenuEntry::ChangeDisc) => {
                     self.disc_menu = self.discs().map(|discs| discs.current);
                     Vec::new()
@@ -7721,6 +7852,7 @@ impl Shell {
             MenuOver::Import { dialog } => Screen::Import { dialog },
             MenuOver::Profiles { dialog } => Screen::Profiles { dialog },
             MenuOver::Achievements => Screen::Achievements,
+            MenuOver::Album { dialog } => Screen::Album { dialog },
             MenuOver::Launching(launch) => Screen::Launching(launch),
         };
     }
@@ -7769,6 +7901,10 @@ impl Shell {
             }
             MenuOver::Achievements => {
                 self.screen = Screen::Achievements;
+                stop
+            }
+            MenuOver::Album { .. } => {
+                self.show_album();
                 stop
             }
             MenuOver::FirstBoot => {
@@ -7988,6 +8124,7 @@ impl Shell {
                     MenuOver::Settings { .. }
                     | MenuOver::Add { .. }
                     | MenuOver::Import { .. }
+                    | MenuOver::Album { .. }
                     | MenuOver::Achievements,
                 dialog,
             } => *dialog = None,
@@ -7999,6 +8136,7 @@ impl Shell {
             | Screen::Installer { .. }
             | Screen::Add { .. }
             | Screen::Import { .. }
+            | Screen::Album { .. }
             | Screen::Playing
             | Screen::QuickAccess { .. }
             | Screen::ShuttingDown => {}

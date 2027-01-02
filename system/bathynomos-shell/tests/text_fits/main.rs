@@ -18,6 +18,7 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use bathynomos_achievements::talk::End;
+use bathynomos_album::Copied;
 use bathynomos_components::Component;
 use bathynomos_design::avatars::COLLECTIONS;
 use bathynomos_design::text_entry::{self, Charset, Kind, Limit, Phase, Request};
@@ -53,6 +54,7 @@ use bathynomos_shell::state::{
 };
 use bathynomos_shell::storage::{self, DriveReport};
 use bathynomos_shell::updates;
+use bathynomos_shell::{album, album_copy};
 use cxx::UniquePtr;
 use cxx_qt_lib::{
     QGuiApplication, QMap, QMapPair_QString_QVariant, QQmlApplicationEngine, QString, QStringList,
@@ -143,6 +145,8 @@ const LICENCES: [&str; 13] = [
 ];
 /// The most slots before the Library tile.
 const ROW_SLOTS: usize = 12;
+/// Two rows of the album and more.
+const PICTURES: usize = 12;
 /// As many as play a game together.
 const PLAYERS: u32 = 4;
 /// The buttons at the left and at the right of the drawing of a controller.
@@ -264,6 +268,7 @@ fn fits_at(scale: UiScale) -> Result<()> {
     profiles(&mut check, scale)?;
     achievements(&mut check, scale)?;
     quick_access(&mut check, scale)?;
+    the_album(&mut check, scale)?;
     importing(&mut check, scale)?;
     updates_of_games(&mut check, scale)?;
     titles_of_games(&mut check, scale)?;
@@ -430,7 +435,7 @@ fn home(check: &mut Check, scale: UiScale) -> Result<()> {
 fn settings(check: &mut Check, scale: UiScale) -> Result<()> {
     let mut console = Console::new(1, scale)?;
     console.connect_display();
-    console.presses(&[Action::Down, Action::Right, Action::Accept]);
+    console.open_section(0);
     console.input(Input::ChargeLimit(Some(ChargeLimit {
         is_on: true,
         percent: Some(80),
@@ -3526,6 +3531,92 @@ fn downloads(check: &mut Check, scale: UiScale) -> Result<()> {
     Ok(())
 }
 
+/// The end of a copy of the album.
+fn copied(result: std::result::Result<Copied, album_copy::Failure>, can_be_removed: bool) -> Input {
+    Input::AlbumCopy(album_copy::Report::Finished(album_copy::Finished {
+        result,
+        can_be_removed,
+    }))
+}
+
+fn the_album(check: &mut Check, scale: UiScale) -> Result<()> {
+    use album_copy::Failure;
+
+    let opened = |pictures| -> Result<Console> {
+        let mut console = Console::new(3, scale)?;
+        console.open_album(Some(console::pictures(pictures)?));
+        Ok(console)
+    };
+    let mut console = opened(0)?;
+    check.home(&mut console, "StageTemplate", "the album, empty");
+    let mut console = Console::new(3, scale)?;
+    console.open_album(None);
+    check.home(&mut console, "StageTemplate", "the album, unreadable");
+
+    let mut console = opened(PICTURES)?;
+    check.home(&mut console, "AlbumView", "the album");
+    console.press(Action::Right);
+    check.home(&mut console, "AlbumView", "the album, a short title");
+    console.presses(&[Action::Left, Action::Accept]);
+    check.home(&mut console, "AlbumPlayer", "a picture of the album");
+    console.presses(&[Action::Back, Action::Option]);
+    check.home(&mut console, "AlbumOptions", "options without a drive");
+    console.presses(&[Action::Down, Action::Accept]);
+    check.home(&mut console, "DeletePicturesDialog", "deleting a picture");
+
+    let mut console = opened(PICTURES)?;
+    console.press(Action::Action);
+    check.home(&mut console, "AlbumView", "selecting pictures, none yet");
+    for _ in 0..PICTURES {
+        console.presses(&[Action::Accept, Action::Right]);
+    }
+    check.home(&mut console, "AlbumView", "selecting pictures");
+    console.plug(2);
+    console.press(Action::Option);
+    check.home(&mut console, "AlbumOptions", "options of pictures");
+    console.presses(&[Action::Down, Action::Accept]);
+    check.home(&mut console, "DeletePicturesDialog", "deleting pictures");
+    console.presses(&[Action::Back, Action::Up, Action::Accept]);
+    check.home(&mut console, "CopyDriveDialog", "choosing a drive");
+
+    let drive_removed = Failure::Interrupted(Interruption::DriveRemoved);
+    let ends = [
+        Ok(Copied {
+            written: PICTURES,
+            already_there: 0,
+        }),
+        Err(Failure::Busy),
+        Err(Failure::ReadOnly),
+        Err(Failure::NoRoom),
+        Err(Failure::Interrupted(Interruption::Stopped)),
+        Err(drive_removed),
+        Err(Failure::Failed),
+    ];
+    for (end, removable) in ends.iter().flat_map(|&end| [(end, true), (end, false)]) {
+        let mut console = opened(PICTURES)?;
+        console.plug(1);
+        console.press(Action::Action);
+        for _ in 0..PICTURES {
+            console.presses(&[Action::Accept, Action::Right]);
+        }
+        console.presses(&[Action::Option, Action::Accept]);
+        check.home(&mut console, "CopyPicturesDialog", "a copy that starts");
+        console.input(Input::AlbumCopy(album_copy::Report::Progress {
+            copied: 399_999_999,
+            total: 400_000_000,
+        }));
+        check.home(&mut console, "CopyPicturesDialog", "a copy");
+        if end == Err(Failure::Interrupted(Interruption::Stopped)) {
+            console.press(Action::Accept);
+            check.home(&mut console, "CopyPicturesDialog", "a copy that stops");
+        }
+        let scene = format!("a copy that ended, {end:?}, removable: {removable}");
+        console.input(copied(end, removable));
+        check.home(&mut console, "CopyPicturesDialog", &scene);
+    }
+    Ok(())
+}
+
 /// A game that asks questions before it installs: its entry, the dialog that opens it,
 /// and what names it while it is open.
 fn questions(check: &mut Check, scale: UiScale) -> Result<()> {
@@ -4123,6 +4214,51 @@ fn notices(check: &mut Check, scale: UiScale) -> Result<()> {
         console.input(Input::Update(report.clone()));
         notice(&mut console, &format!("notice of {report:?}"));
     }
+
+    for taken in [
+        Ok(()),
+        Err(album::TakeError::NoRoom),
+        Err(album::TakeError::Failed),
+    ] {
+        let mut console = Console::new(3, scale)?;
+        console.play();
+        console.input(Input::Album(album::Report::Taken(taken)));
+        notice(&mut console, &format!("notice of a picture, {taken:?}"));
+    }
+    let copied_all = Ok(Copied {
+        written: PICTURES,
+        already_there: 0,
+    });
+    for (end, removable) in [
+        (copied_all, true),
+        (copied_all, false),
+        (Err(album_copy::Failure::Busy), true),
+        (Err(album_copy::Failure::ReadOnly), true),
+        (Err(album_copy::Failure::NoRoom), true),
+        (Err(album_copy::Failure::Failed), true),
+        (Err(album_copy::Failure::Failed), false),
+        (
+            Err(album_copy::Failure::Interrupted(Interruption::DriveRemoved)),
+            true,
+        ),
+    ] {
+        let mut console = Console::new(3, scale)?;
+        console.open_album(Some(console::pictures(PICTURES)?));
+        console.plug(1);
+        console.presses(&[Action::Option, Action::Accept, Action::Guide]);
+        console.input(copied(end, removable));
+        notice(
+            &mut console,
+            &format!("notice of a copy that ended, {end:?}, removable: {removable}"),
+        );
+    }
+    let mut console = Console::new(3, scale)?;
+    console.open_album(Some(console::pictures(PICTURES)?));
+    console.plug(1);
+    console.presses(&[Action::Option, Action::Accept]);
+    console.input(Input::PowerKey { pressed: true });
+    console.input(Input::PowerKey { pressed: false });
+    notice(&mut console, "notice of a copy to wait for");
 
     let mut console = Console::new(3, scale)?;
     console.input(Input::ResetRefused);

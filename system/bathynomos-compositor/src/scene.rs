@@ -20,9 +20,9 @@ use smithay::backend::renderer::utils::CommitCounter;
 use smithay::backend::renderer::{Color32F, ImportAll, ImportMem, Renderer};
 use smithay::output::Output;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-use smithay::utils::{Logical, Physical, Point, Size};
+use smithay::utils::{Logical, Physical, Point, Rectangle, Size};
 
-use crate::layout::{Cursor, Layer};
+use crate::layout::{self, Cursor, Layer};
 use crate::retained::{RetainedElement, Snapshots};
 use crate::state::Bathynomos;
 use crate::windows::ClientKind;
@@ -115,32 +115,7 @@ where
                 window,
                 rect,
                 alpha,
-            } => {
-                let Some(toplevel) = bathynomos.toplevels.get(*window) else {
-                    continue;
-                };
-                let geometry = toplevel.window.geometry();
-                let fit = bathynomos.fit(*window, *rect);
-                let origin = fit.origin.to_physical(1);
-                for (tree, at) in toplevel.trees() {
-                    let at = origin + (at - geometry.loc).to_physical(1);
-                    elements.extend(tree_elements(
-                        renderer, &tree, at, origin, fit.scale, *alpha,
-                    ));
-                }
-                if matches!(toplevel.kind, ClientKind::Game { .. })
-                    && bathynomos.dialog_of(*window).is_none()
-                    && !(geometry.size == rect.size && toplevel.is_opaque())
-                {
-                    elements.push(OutputRenderElements::Solid(SolidColorRenderElement::new(
-                        toplevel.backdrop.clone(),
-                        rect.to_physical(1),
-                        CommitCounter::default(),
-                        Color32F::BLACK * *alpha,
-                        Kind::Unspecified,
-                    )));
-                }
-            }
+            } => push_window(&mut elements, renderer, bathynomos, *window, *rect, *alpha),
             Layer::Retained {
                 toplevel,
                 rect,
@@ -165,6 +140,69 @@ where
     }
     elements.push(OutputRenderElements::Solid(image.fill()));
     Ok(elements)
+}
+
+/// Elements for the picture of the game `instance_id` alone, topmost first,
+/// laid out as on a display of `size`. None while it shows no window.
+pub fn game_elements<R>(
+    renderer: &mut R,
+    bathynomos: &Bathynomos,
+    instance_id: &str,
+    size: Size<i32, Logical>,
+) -> Vec<OutputRenderElements<R>>
+where
+    R: Renderer + ImportAll + ImportMem,
+    R::TextureId: Clone + 'static,
+{
+    let mut elements = Vec::new();
+    let layers = layout::game_alone(size, &bathynomos.entries(Instant::now()), instance_id);
+    for layer in layers.iter().rev() {
+        if let Layer::Window {
+            window,
+            rect,
+            alpha,
+        } = layer
+        {
+            push_window(&mut elements, renderer, bathynomos, *window, *rect, *alpha);
+        }
+    }
+    elements
+}
+
+/// Adds the elements of toplevel `index` drawn in `place`, topmost first.
+fn push_window<R>(
+    elements: &mut Vec<OutputRenderElements<R>>,
+    renderer: &mut R,
+    bathynomos: &Bathynomos,
+    index: usize,
+    place: Rectangle<i32, Logical>,
+    alpha: f32,
+) where
+    R: Renderer + ImportAll + ImportMem,
+    R::TextureId: Clone + 'static,
+{
+    let Some(toplevel) = bathynomos.toplevels.get(index) else {
+        return;
+    };
+    let geometry = toplevel.window.geometry();
+    let fit = bathynomos.fit(index, place);
+    let origin = fit.origin.to_physical(1);
+    for (tree, at) in toplevel.trees() {
+        let at = origin + (at - geometry.loc).to_physical(1);
+        elements.extend(tree_elements(renderer, &tree, at, origin, fit.scale, alpha));
+    }
+    if matches!(toplevel.kind, ClientKind::Game { .. })
+        && bathynomos.dialog_of(index).is_none()
+        && !(geometry.size == place.size && toplevel.is_opaque())
+    {
+        elements.push(OutputRenderElements::Solid(SolidColorRenderElement::new(
+            toplevel.backdrop.clone(),
+            place.to_physical(1),
+            CommitCounter::default(),
+            Color32F::BLACK * alpha,
+            Kind::Unspecified,
+        )));
+    }
 }
 
 /// The surfaces of the tree of `root`, topmost first, with its corner at `at`,

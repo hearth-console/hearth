@@ -265,6 +265,83 @@
     </message>
 </context>
 <context>
+    <name>AlbumOptions</name>
+    <message>
+        <source>Copy to a USB drive</source>
+        <translation>Kopiera till en USB-enhet</translation>
+    </message>
+    <message>
+        <source>Copying…</source>
+        <extracomment>Beside what a row of a menu does: it is being done.</extracomment>
+        <translation>Kopierar…</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Radera</translation>
+    </message>
+</context>
+<context>
+    <name>AlbumPlayer</name>
+    <message>
+        <source>Options</source>
+        <translation>Alternativ</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Tillbaka</translation>
+    </message>
+    <message>
+        <source>Hide</source>
+        <extracomment>What a button does: the name of the picture and the buttons leave the screen.</extracomment>
+        <translation>Dölj</translation>
+    </message>
+    <message>
+        <source>This picture can&apos;t be opened</source>
+        <translation>Bilden kan inte öppnas</translation>
+    </message>
+</context>
+<context>
+    <name>AlbumView</name>
+    <message>
+        <source>Back</source>
+        <translation>Tillbaka</translation>
+    </message>
+    <message>
+        <source>Options</source>
+        <translation>Alternativ</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Öppna</translation>
+    </message>
+    <message>
+        <source>Select</source>
+        <extracomment>What a button does: starts choosing several pictures.</extracomment>
+        <translation>Markera</translation>
+    </message>
+    <message>
+        <source>Deselect</source>
+        <translation>Avmarkera</translation>
+    </message>
+    <message>
+        <source>The album can&apos;t be read</source>
+        <translation>Albumet kan inte läsas</translation>
+    </message>
+    <message>
+        <source>No pictures yet</source>
+        <translation>Inga bilder än</translation>
+    </message>
+    <message>
+        <source>While you play, press the capture button of the controller, press R1 while holding HOME, or hold HOME and choose “Take a picture”.</source>
+        <extracomment>R1 is the button above the right trigger of a controller.</extracomment>
+        <translation>När du spelar: tryck på handkontrollens bildknapp, tryck på R1 medan du håller HOME, eller håll HOME och välj ”Ta en bild”.</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Försök igen</translation>
+    </message>
+</context>
+<context>
     <name>AllAchievements</name>
     <message>
         <source>Back</source>
@@ -698,6 +775,109 @@
     </message>
 </context>
 <context>
+    <name>CopyDriveDialog</name>
+    <message>
+        <source>Back</source>
+        <translation>Tillbaka</translation>
+    </message>
+    <message>
+        <source>Choose</source>
+        <translation>Välj</translation>
+    </message>
+    <message>
+        <source>Choose a drive</source>
+        <extracomment>The title of the list of the USB drives that pictures can be copied to.</extracomment>
+        <translation>Välj en USB-enhet</translation>
+    </message>
+</context>
+<context>
+    <name>CopyPicturesDialog</name>
+    <message>
+        <source>Stopping…</source>
+        <translation>Stoppar…</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <extracomment>A button: stops the copy.</extracomment>
+        <translation>Stoppa</translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation>OK</translation>
+    </message>
+    <message numerus="yes">
+        <source>Copying %Ln pictures</source>
+        <translation>
+            <numerusform>Kopierar %Ln bild</numerusform>
+            <numerusform>Kopierar %Ln bilder</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Copy stopped</source>
+        <translation>Kopieringen stoppades</translation>
+    </message>
+    <message>
+        <source>The drive is in use</source>
+        <translation>Enheten används</translation>
+    </message>
+    <message>
+        <source>The drive can&apos;t be written to</source>
+        <translation>Det går inte att skriva till enheten</translation>
+    </message>
+    <message>
+        <source>Not enough space on the drive</source>
+        <translation>För lite utrymme på enheten</translation>
+    </message>
+    <message>
+        <source>The drive was removed</source>
+        <translation>Enheten togs bort</translation>
+    </message>
+    <message>
+        <source>The pictures couldn&apos;t be copied</source>
+        <translation>Bilderna kunde inte kopieras</translation>
+    </message>
+    <message>
+        <source>Keep the drive connected.</source>
+        <translation>Låt enheten vara ansluten.</translation>
+    </message>
+    <message>
+        <source>Wait a moment, then try again.</source>
+        <translation>Vänta en stund och försök igen.</translation>
+    </message>
+    <message>
+        <source>It may be locked, or of a kind that the console can&apos;t write to.</source>
+        <translation>Den kan vara låst eller ha ett format som konsolen inte kan skriva till.</translation>
+    </message>
+    <message>
+        <source>The pictures are still in the album. Connect the drive again to copy the rest.</source>
+        <translation>Bilderna finns kvar i albumet. Anslut enheten igen för att kopiera resten.</translation>
+    </message>
+    <message>
+        <source>The pictures already copied are on the drive.</source>
+        <translation>Bilderna som hann kopieras finns på enheten.</translation>
+    </message>
+    <message>
+        <source>They are still in the album.</source>
+        <translation>De finns kvar i albumet.</translation>
+    </message>
+    <message>
+        <source>The drive is still in use: turn the console off before you remove it.</source>
+        <translation>Enheten används fortfarande: stäng av konsolen innan du tar bort den.</translation>
+    </message>
+    <message>
+        <source>You can remove the drive.</source>
+        <translation>Du kan ta bort enheten.</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Tillbaka</translation>
+    </message>
+    <message>
+        <source>Getting the drive ready</source>
+        <translation>Förbereder enheten</translation>
+    </message>
+</context>
+<context>
     <name>CriticalBattery</name>
     <message>
         <source>OK</source>
@@ -766,6 +946,33 @@
     <message>
         <source>Date</source>
         <translation>Datum</translation>
+    </message>
+</context>
+<context>
+    <name>DeletePicturesDialog</name>
+    <message>
+        <source>Delete</source>
+        <extracomment>A button: deletes the pictures.</extracomment>
+        <translation>Radera</translation>
+    </message>
+    <message>
+        <source>Delete this picture?</source>
+        <translation>Radera bilden?</translation>
+    </message>
+    <message numerus="yes">
+        <source>Delete %Ln pictures?</source>
+        <translation>
+            <numerusform>Radera %Ln bild?</numerusform>
+            <numerusform>Radera %Ln bilder?</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>It can&apos;t be recovered.</source>
+        <translation>Den kan inte återställas.</translation>
+    </message>
+    <message>
+        <source>They can&apos;t be recovered.</source>
+        <translation>De kan inte återställas.</translation>
     </message>
 </context>
 <context>
@@ -1726,9 +1933,29 @@
         <extracomment>Where the buttons of a game are on the controller.</extracomment>
         <translation>Knappar</translation>
     </message>
+    <message numerus="yes">
+        <source>%Ln selected</source>
+        <extracomment>The title of the album while the player chooses pictures.</extracomment>
+        <translation>
+            <numerusform>%Ln markerad</numerusform>
+            <numerusform>%Ln markerade</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Album</source>
+        <translation>Album</translation>
+    </message>
     <message>
         <source>Settings</source>
         <translation>Inställningar</translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln items · %1</source>
+        <extracomment>What the album holds, and how much it weighs: &quot;34 items · 412 MB&quot;.</extracomment>
+        <translation>
+            <numerusform>%Ln objekt · %1</numerusform>
+            <numerusform>%Ln objekt · %1</numerusform>
+        </translation>
     </message>
     <message>
         <source>Back</source>
@@ -2069,18 +2296,9 @@
         </translation>
     </message>
     <message>
-        <source>USB drive</source>
-        <translation>USB-enhet</translation>
-    </message>
-    <message>
         <source>Game %L1 of %L2</source>
         <extracomment>Which game is being copied: %L1 is its place among the %L2 games.</extracomment>
         <translation>Spel %L1 av %L2</translation>
-    </message>
-    <message>
-        <source>%L1 % · %2 of %3</source>
-        <extracomment>Progress of the copy: %L1 is a percentage, %2 the size copied and %3 the whole size.</extracomment>
-        <translation>%L1&#xa0;% · %2 av %3</translation>
     </message>
     <message>
         <source>%1 in %2</source>
@@ -2963,6 +3181,10 @@
         <translation>Tangentbord</translation>
     </message>
     <message>
+        <source>Take a picture</source>
+        <translation>Ta en bild</translation>
+    </message>
+    <message>
         <source>Change disc</source>
         <extracomment>Opens the list of the discs of a game that comes on several.</extracomment>
         <translation>Byt skiva</translation>
@@ -3032,6 +3254,11 @@
         <source>Add</source>
         <extracomment>A button of home: opens the page that brings games to the console.</extracomment>
         <translation>Lägg till</translation>
+    </message>
+    <message>
+        <source>Album</source>
+        <extracomment>The pictures that the player took of games.</extracomment>
+        <translation>Album</translation>
     </message>
     <message>
         <source>Settings</source>
@@ -4207,6 +4434,7 @@ Leaves out a file that a program can do without.</extracomment>
     </message>
     <message>
         <source>USB drive</source>
+        <extracomment>A USB drive that does not say its name.</extracomment>
         <translation>USB-enhet</translation>
     </message>
     <message>
@@ -5371,6 +5599,25 @@ Why the open game can&apos;t be removed, or its drive ejected: %1 is its title.<
         <extracomment>%L1 out of %L2, such as &quot;12 of 40&quot; achievements.</extracomment>
         <translation>%L1 av %L2</translation>
     </message>
+    <message numerus="yes">
+        <source>%Ln pictures</source>
+        <translation>
+            <numerusform>%Ln bild</numerusform>
+            <numerusform>%Ln bilder</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln pictures copied</source>
+        <translation>
+            <numerusform>%Ln bild kopierad</numerusform>
+            <numerusform>%Ln bilder kopierade</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>%L1 % · %2 of %3</source>
+        <extracomment>Progress of the copy: %L1 is a percentage, %2 the size copied and %3 the whole size.</extracomment>
+        <translation>%L1&#xa0;% · %2 av %3</translation>
+    </message>
     <message>
         <source>From %1. Not checked by BathynomOS.</source>
         <extracomment>%1 is the address of a catalogue, such as &quot;example.org/games&quot;.</extracomment>
@@ -5476,6 +5723,10 @@ Why the open game can&apos;t be removed, or its drive ejected: %1 is its title.<
     <message>
         <source>Wait until the installation finishes</source>
         <translation>Vänta tills installationen är klar</translation>
+    </message>
+    <message>
+        <source>Wait until the copy finishes</source>
+        <translation>Vänta tills kopieringen är klar</translation>
     </message>
     <message>
         <source>Connect the charger to update</source>
@@ -5715,6 +5966,65 @@ Why the open game can&apos;t be removed, or its drive ejected: %1 is its title.<
         <source>The disc couldn&apos;t be changed</source>
         <extracomment>The player chose another disc of the open game, which could not be read.</extracomment>
         <translation>Det gick inte att byta skiva</translation>
+    </message>
+    <message>
+        <source>Picture saved</source>
+        <extracomment>A picture of the game was taken.</extracomment>
+        <translation>Bilden sparad</translation>
+    </message>
+    <message>
+        <source>The picture couldn&apos;t be saved</source>
+        <translation>Bilden kunde inte sparas</translation>
+    </message>
+    <message>
+        <source>The picture couldn&apos;t be saved because storage is full</source>
+        <translation>Bilden kunde inte sparas eftersom lagringen är full</translation>
+    </message>
+    <message>
+        <source>Some pictures couldn&apos;t be deleted</source>
+        <translation>Några bilder kunde inte raderas</translation>
+    </message>
+    <message>
+        <source>Connect a USB drive to copy pictures</source>
+        <translation>Anslut en USB-enhet för att kopiera bilder</translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln pictures copied, and the drive can be removed</source>
+        <translation>
+            <numerusform>%Ln bild kopierad, enheten kan tas bort</numerusform>
+            <numerusform>%Ln bilder kopierade, enheten kan tas bort</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln pictures copied, but the drive is still in use: turn the console off before you remove it</source>
+        <translation>
+            <numerusform>%Ln bild kopierad, men enheten används fortfarande: stäng av konsolen innan du tar bort den</numerusform>
+            <numerusform>%Ln bilder kopierade, men enheten används fortfarande: stäng av konsolen innan du tar bort den</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>The pictures couldn&apos;t be copied</source>
+        <translation>Bilderna kunde inte kopieras</translation>
+    </message>
+    <message>
+        <source>The copy stopped, and the drive is still in use: turn the console off before you remove it</source>
+        <translation>Kopieringen stoppades och enheten används fortfarande: stäng av konsolen innan du tar bort den</translation>
+    </message>
+    <message>
+        <source>Not enough space on the drive for these pictures</source>
+        <translation>För lite utrymme på enheten för bilderna</translation>
+    </message>
+    <message>
+        <source>The drive can&apos;t be written to</source>
+        <translation>Det går inte att skriva till enheten</translation>
+    </message>
+    <message>
+        <source>The drive is in use</source>
+        <translation>Enheten används</translation>
+    </message>
+    <message>
+        <source>The drive was removed before the copy finished</source>
+        <translation>Enheten togs bort innan kopieringen var klar</translation>
     </message>
     <message>
         <source>The console couldn&apos;t go to sleep</source>
@@ -6248,7 +6558,7 @@ Why the open game can&apos;t be removed, or its drive ejected: %1 is its title.<
     <name>TileGrid</name>
     <message>
         <source>Page %1 of %2</source>
-        <extracomment>Games, in pages: %1 is the one that shows, and %2 how many there are.</extracomment>
+        <extracomment>Games or pictures, in pages: %1 is the one that shows, and %2 how many there are.</extracomment>
         <translation>Sida %1 av %2</translation>
     </message>
 </context>

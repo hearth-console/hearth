@@ -324,6 +324,22 @@ Item {
             }
 
             HomeButton {
+                icon: "images"
+                //: The pictures that the player took of games.
+                text: qsTr("Album")
+                focused: root.showsFocus && root.shell.systemFocus === Shell.AlbumButton
+                touched: albumTap.pressed
+
+                Tap {
+                    id: albumTap
+
+                    metrics: root.metrics
+                    enabled: root.takesTouch
+                    onTapped: point => root.shell.touchTapped(point.id, Shell.HomeButtons, 2)
+                }
+            }
+
+            HomeButton {
                 visible: root.shell.showsAchievements
                 icon: "trophy"
                 text: Strings.achievements
@@ -335,7 +351,7 @@ Item {
 
                     metrics: root.metrics
                     enabled: root.takesTouch
-                    onTapped: point => root.shell.touchTapped(point.id, Shell.HomeButtons, 2)
+                    onTapped: point => root.shell.touchTapped(point.id, Shell.HomeButtons, 3)
                 }
             }
 
@@ -350,7 +366,7 @@ Item {
 
                     metrics: root.metrics
                     enabled: root.takesTouch
-                    onTapped: point => root.shell.touchTapped(point.id, Shell.HomeButtons, 3)
+                    onTapped: point => root.shell.touchTapped(point.id, Shell.HomeButtons, 4)
                 }
             }
 
@@ -367,7 +383,7 @@ Item {
 
                     metrics: root.metrics
                     enabled: root.takesTouch
-                    onTapped: point => root.shell.touchTapped(point.id, Shell.HomeButtons, 4)
+                    onTapped: point => root.shell.touchTapped(point.id, Shell.HomeButtons, 5)
                 }
             }
         }

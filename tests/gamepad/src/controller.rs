@@ -166,6 +166,16 @@ impl Controller {
         self.press_for(press, HOLD_TIME)
     }
 
+    /// Presses `press` while `held` is down.
+    pub fn press_with(&mut self, held: Press, press: Press) -> Result<()> {
+        self.set(held, true)?;
+        thread::sleep(PRESS_TIME);
+        self.press(press)?;
+        self.set(held, false)?;
+        thread::sleep(PRESS_TIME);
+        Ok(())
+    }
+
     /// Pushes the left stick to the right for `length`, and lets go of it.
     pub fn push_right(&mut self, length: Duration) -> Result<()> {
         for (value, pause) in [(STICK_END, length), (0, PRESS_TIME)] {

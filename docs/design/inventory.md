@@ -36,7 +36,7 @@ Every moment the user can see or hear, from power on to power off, with the temp
 | Game errors: crash, unreadable, display, start failure | Notice | [experience.md](experience.md#notices) | One game |
 | Notice priority, queueing and while a game runs | Notice | [feedback.md](feedback.md#notice-rules) | One game |
 | **Content and settings** | | | |
-| Home (12 slots: games then empty slots; past 12 games, the Library tile), library, launch, quick access (volume, screen, brightness, game, sleep, power) | T1, T2, T5 | [experience.md](experience.md) | One game; Library and import |
+| Home (12 slots: games then empty slots; past 12 games, the Library tile), library, launch, quick access (volume, screen, brightness, picture, game, sleep, power) | T1, T2, T5 | [experience.md](experience.md) | One game; Library and import |
 | Page of a game | T11 Item | [content.md](content.md#game-page) | One game; Library and import |
 | Sort and filter | T5 Panel | [content.md](content.md#sort-and-filter) | Library and import |
 | Updates and add-ons of a game: the list, going back, deleting the previous version | T4 Stage, T6 Dialog | [content.md](content.md#updates-and-add-ons-of-a-game) | Developer mode and polish |
@@ -53,6 +53,10 @@ Every moment the user can see or hear, from power on to power off, with the temp
 | All my games: a selection, all of them, those available now, the page of one, choosing a version | T10 Browse, T2 Grid, T4 Stage, T5 Panel, T6 Dialog, T11 Item | [content.md](content.md#all-my-games) | Local sync |
 | Catalogues: the list, one of them, adding and removing one | T4 Stage, text entry, T6 Dialog | [content.md](content.md#catalogues) | Developer mode and polish |
 | Import from USB: detect, choose, copy, done, rejected files | T4 Stage, notice | [content.md](content.md#import) | Library and import |
+| Picture of a game taken, or not | Notice | [content.md](content.md#taking-a-picture), [feedback.md](feedback.md#pictures) | Album |
+| Album: grid, selection, options, delete | T2 Grid, T5 Panel, T6 Dialog | [content.md](content.md#album) | Album |
+| A picture on the whole screen | T12 Player | [content.md](content.md#a-picture) | Album |
+| Copy of pictures to a USB drive: choice of the drive, progress, end | T6 Dialog, notice | [content.md](content.md#copy-to-a-usb-drive) | Album |
 | Remove a game | T6 Dialog | [content.md](content.md#remove-a-game) | Library and import |
 | Settings: every section and page | T3 List | [content.md](content.md#settings) | From One game to Developer mode and polish |
 | Controller page, controller test, forget a device and button layout | T3 List, T6 Dialog | [content.md](content.md#controller-pages) | One game |

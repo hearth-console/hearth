@@ -13,8 +13,10 @@ use std::sync::{Arc, mpsc};
 use std::thread::{self, JoinHandle};
 
 use anyhow::{Context, anyhow};
+use bathynomos_album::Album;
 use bathynomos_games::{Engines, Games, ProfileId, SystemId};
 use bathynomos_library::{BathynomosApps, Catalogues, Profile};
+use bathynomos_shell::album_copy::AlbumCopier;
 use bathynomos_shell::bridge::host::Host;
 use bathynomos_shell::catalogues;
 use bathynomos_shell::controller::{Installed, Services, ShellController};
@@ -40,8 +42,8 @@ use bathynomos_shell::state::{Input, Shell};
 use bathynomos_shell::supervisor::{Command, Supervisor};
 use bathynomos_shell::transfers::Transfers;
 use bathynomos_shell::{
-    achievements, audio, backlight, clock, drives, first_boot, home_devices, installation, logind,
-    machine, player_engines, storage, updates, upower, wifi_files,
+    achievements, album, audio, backlight, clock, drives, first_boot, home_devices, installation,
+    logind, machine, player_engines, storage, updates, upower, wifi_files,
 };
 use bathynomos_system::{journal, service};
 use bathynomos_wireless::{bluetooth, network};
@@ -159,6 +161,9 @@ fn run(cli: Cli) -> anyhow::Result<i32> {
     });
     let (avatars, themes) = (paths.avatars.clone(), paths.themes.clone());
     let pictures = paths.achievements.clone();
+    let album_files = Album::at(&paths.album);
+    let copied_album = album_files.clone();
+    let album_dir = paths.album.clone();
     let settings = Settings::load(&paths.settings);
 
     // The supervisor thread opens the library and connects to systemd while
@@ -179,6 +184,9 @@ fn run(cli: Cli) -> anyhow::Result<i32> {
     let (recipes, recipe_commands) = async_channel::unbounded();
     let (catalogues, catalogue_commands) = async_channel::unbounded();
     let (updates, update_commands) = async_channel::unbounded();
+    let (shots, asked_shots) = async_channel::unbounded();
+    let (album, album_commands) = async_channel::unbounded();
+    let (album_copies, album_copy_commands) = async_channel::unbounded();
     let (installer, disks) = async_channel::unbounded();
     let (home_devices, home_commands) = async_channel::unbounded();
     let (unlocks, achievement_commands) = async_channel::unbounded();
@@ -371,6 +379,19 @@ fn run(cli: Cli) -> anyhow::Result<i32> {
                 let network_time_report = report.clone();
                 let storage_report = report.clone();
                 let (holds, held) = async_channel::unbounded();
+                let album_report = report.clone();
+                let shot_report = report.clone();
+                let copy_report = report.clone();
+                let album_copier = AlbumCopier::new(
+                    copied_album,
+                    holds.clone(),
+                    move |report| copy_report(Input::AlbumCopy(report)),
+                    || {
+                        async_io::block_on(logind::inhibit(Inhibit::Sleep)).inspect_err(
+                            |error| warn!(%error, "the console may sleep during a copy"),
+                        )
+                    },
+                );
                 let storage = storage::Storage {
                     library: Arc::clone(&store),
                     holds,
@@ -404,7 +425,7 @@ fn run(cli: Cli) -> anyhow::Result<i32> {
                         }),
                     ),
                     future::join4(
-                        future::join(
+                        future::join5(
                             async {
                                 // An installation of a shell before this one may still write.
                                 let _ = recovery.recv().await;
@@ -432,6 +453,13 @@ fn run(cli: Cli) -> anyhow::Result<i32> {
                             storage::serve(storage, storage_commands, move |report| {
                                 storage_report(Input::Storage(report))
                             }),
+                            album::take(asked_shots, move |report| {
+                                shot_report(Input::Album(report));
+                            }),
+                            album::serve(album_dir, album_commands, move |report| {
+                                album_report(Input::Album(report));
+                            }),
+                            album_copier.serve(album_copy_commands),
                         ),
                         future::join(
                             installation::serve(cli.installation, disks, move |report| {
@@ -496,11 +524,15 @@ fn run(cli: Cli) -> anyhow::Result<i32> {
         home_devices,
         achievements: unlocks,
         updates,
+        shots,
+        album,
+        album_copies,
         installer,
         bluetooth,
         network,
     };
     let installed = Installed {
+        album: album_files,
         avatars,
         achievements: pictures,
         themes,

@@ -115,7 +115,7 @@ fn with_achievements(games: usize) -> Result<Console, Box<dyn std::error::Error>
 fn on_all_achievements(games: usize) -> Result<Console, Box<dyn std::error::Error>> {
     let mut console = with_achievements(games)?;
     console.press(Action::Down);
-    console.press(Action::Right);
+    console.presses(Action::Right, 2);
     assert_eq!(
         console.shell.home().system_focus,
         Some(SystemButton::Achievements)
@@ -133,7 +133,7 @@ fn on_all_achievements(games: usize) -> Result<Console, Box<dyn std::error::Erro
 fn nothing_shows_until_a_profile_turns_achievements_on() -> TestResult {
     let mut console = Console::new(1)?;
     console.press(Action::Down);
-    console.press(Action::Right);
+    console.presses(Action::Right, 2);
     let focused = |console: &Console| console.shell.home().system_focus;
     assert_eq!(focused(&console), Some(SystemButton::Settings));
     assert_eq!(console.press(Action::Option), []);
@@ -187,7 +187,7 @@ fn nothing_shows_until_a_profile_turns_achievements_on() -> TestResult {
 fn the_button_of_home_goes_with_the_achievements() -> TestResult {
     let mut console = with_achievements(1)?;
     console.press(Action::Down);
-    console.press(Action::Right);
+    console.presses(Action::Right, 2);
     assert_eq!(
         console.shell.home().system_focus,
         Some(SystemButton::Achievements)

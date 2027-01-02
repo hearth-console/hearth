@@ -1,7 +1,7 @@
 //! A console without a screen: the real state and its controller, driven by the
 //! inputs of a player and of the system.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::error::Error;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -9,6 +9,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
+use bathynomos_album::{Album, Entry};
 use bathynomos_components::{LIST, TEXTS_DIR};
 use bathynomos_design::avatars;
 use bathynomos_games::{
@@ -21,6 +22,7 @@ use bathynomos_library::{
     Profile, ProfileName, Reason, RecipeOrigin, Save, Usage,
 };
 use bathynomos_recipe::{Kind, Recipe};
+use bathynomos_shell::album::{self, Contents};
 use bathynomos_shell::audio;
 use bathynomos_shell::bridge::controller::ffi::QAbstractListModel;
 use bathynomos_shell::clock::{self, Date, Time};
@@ -298,6 +300,25 @@ fn titles(games: usize, apps: usize) -> Result<Vec<Game>, Box<dyn Error>> {
 /// Platforms of long and short names, one of two screens among them.
 pub const PLATFORMS: [SystemId; 4] = [SystemId::Ps1, SystemId::Nds, SystemId::Snes, SystemId::Md];
 
+/// `count` pictures of the games of the console, then one of a game that is gone.
+pub fn pictures(count: usize) -> Result<Contents, Box<dyn Error>> {
+    let gone = game(GONE)?;
+    let entries = (0..count).map(|index| {
+        let game = if index + 1 == count { GONE } else { index % 2 };
+        Ok(Entry {
+            // Late in the year, whose month has the longest name.
+            taken_at: SystemTime::UNIX_EPOCH + Duration::from_secs(1_790_000_000 - index as u64),
+            game: self::game(game)?.id,
+            ordinal: 0,
+        })
+    });
+    Ok(Contents {
+        entries: entries.collect::<Result<_, Box<dyn Error>>>()?,
+        titles: BTreeMap::from([(gone.id, GAME.to_owned())]),
+        size: 412_345_678,
+    })
+}
+
 /// The history of game `index`: the first two were played.
 fn play(index: usize) -> Play {
     Play {
@@ -505,7 +526,7 @@ optional = true
 }
 
 /// The entries of quick access over a game, on a console with every one.
-pub const MENU_ENTRIES: usize = 7;
+pub const MENU_ENTRIES: usize = 8;
 /// The pictures of the profiles.
 const AVATARS: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -521,6 +542,11 @@ pub const CONTROLLERS: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../image/mkosi.extra/usr/share/bathynomos/controllers"
 );
+
+/// Where the pictures would be: none is there.
+const ALBUM: &str = "/album";
+/// The game of a picture that is not on the console any more.
+const GONE: usize = 99;
 
 /// The device in sysfs of the controller `id`.
 fn device(id: u32) -> PathBuf {
@@ -755,8 +781,12 @@ impl Console {
             installer: async_channel::unbounded().0,
             bluetooth: async_channel::unbounded().0,
             network: async_channel::unbounded().0,
+            shots: async_channel::unbounded().0,
+            album: async_channel::unbounded().0,
+            album_copies: async_channel::unbounded().0,
         };
         let installed = Installed {
+            album: Album::at(Path::new(ALBUM)),
             avatars: AVATARS.into(),
             achievements: "".into(),
             themes: THEMES.into(),
@@ -875,7 +905,7 @@ impl Console {
 
     /// Opens Settings on the section after `sections` others.
     pub fn open_section(&mut self, sections: usize) {
-        self.presses(&[Action::Down, Action::Right, Action::Accept]);
+        self.presses(&[Action::Down, Action::Right, Action::Right, Action::Accept]);
         for _ in 0..sections {
             self.press(Action::R1);
         }
@@ -904,6 +934,16 @@ impl Console {
             Action::Up
         };
         self.presses(&[back; 2]);
+    }
+
+    /// Opens the album, which holds these pictures.
+    pub fn open_album(&mut self, contents: Option<Contents>) {
+        self.input(Input::AlbumLayout {
+            columns: 4,
+            rows: 3,
+        });
+        self.presses(&[Action::Down, Action::Right, Action::Accept]);
+        self.input(Input::Album(album::Report::Read(contents)));
     }
 
     /// Opens the section of what fills the storage, which holds `saves`.

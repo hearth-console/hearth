@@ -1,0 +1,31 @@
+[package]
+name = "bathynomos-album-service"
+description = "The program bathynomos-album, which takes pictures of the game in front and keeps them in the album"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "bathynomos-album"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+async-io = "2"
+blocking = "1"
+clap.workspace = true
+bathynomos-album = { path = "../bathynomos-album" }
+bathynomos-capture = { path = "../../system/bathynomos-capture" }
+bathynomos-games = { path = "../bathynomos-games" }
+bathynomos-system = { path = "../../system/bathynomos-system" }
+tracing.workspace = true
+zbus = "6"
+
+[dev-dependencies]
+bathynomos-test-inputplumber = { path = "../../tests/bathynomos-test-inputplumber" }
+tempfile.workspace = true
+
+[lints]
+workspace = true

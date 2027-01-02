@@ -469,6 +469,16 @@ pub struct Import {
     /// The games that are leaving the console. The drives wait for them to be
     /// gone, to be read only once.
     removing: HashSet<GameId>,
+    /// The drive that something else writes to, which must not be read meanwhile.
+    held: Option<HeldDrive>,
+}
+
+/// A drive that is not read until it is given back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct HeldDrive {
+    id: DriveId,
+    /// Whether a scan of it waits.
+    scan_due: bool,
 }
 
 impl Import {
@@ -488,7 +498,12 @@ impl Import {
             scan: id,
             mounts: drive.mounts.clone(),
         };
-        let effect = self.removing.is_empty().then_some(effect);
+        let held = self.held.as_mut().filter(|held| held.id == drive.id);
+        let waits = !self.removing.is_empty() || held.is_some();
+        if let Some(held) = held {
+            held.scan_due = true;
+        }
+        let effect = (!waits).then_some(effect);
         let scan = Scan::Running {
             id,
             files: 0,
@@ -500,6 +515,18 @@ impl Import {
     /// Whether this game is leaving the console.
     pub(super) fn removes(&self, id: &GameId) -> bool {
         self.removing.contains(id)
+    }
+
+    /// Nothing reads `drive` until [`Shell::release_drive`].
+    pub(super) fn hold(&mut self, drive: DriveId) {
+        self.held = Some(HeldDrive {
+            id: drive,
+            scan_due: false,
+        });
+    }
+
+    pub(super) fn holds(&self, drive: DriveId) -> bool {
+        self.held.is_some_and(|held| held.id == drive)
     }
 
     /// Whether games are leaving the console.
@@ -1155,7 +1182,13 @@ impl Shell {
 
     /// Why the games chosen cannot be imported.
     fn import_refusal(&self) -> Option<NoticeKind> {
-        if self.import.selection().0 == 0 {
+        if self
+            .import
+            .drive()
+            .is_some_and(|drive| self.import.holds(drive.id))
+        {
+            Some(NoticeKind::WaitForCopy)
+        } else if self.import.selection().0 == 0 {
             Some(NoticeKind::NothingSelected)
         } else if !self.selection_fits() {
             Some(NoticeKind::NotEnoughSpace)
@@ -1393,6 +1426,21 @@ impl Shell {
         vec![Effect::StartImport]
     }
 
+    /// The drive held is given back: the scan of it that waited runs, unless games are
+    /// still leaving the console.
+    pub(super) fn release_drive(&mut self) -> Option<Effect> {
+        let held = self.import.held.take()?;
+        let source = self.import.source(held.id).filter(|_| held.scan_due)?;
+        let drive = source.drive.clone();
+        let before = source.scan.last_found().cloned();
+        if drive.mounts.is_empty() {
+            return None;
+        }
+        let (scan, effect) = self.import.scan(&drive, before);
+        self.import.source_mut(held.id)?.scan = scan;
+        effect
+    }
+
     /// The player confirmed that the copy stops; the importer reports its
     /// end.
     pub(super) fn stop_import(&mut self) -> Vec<Effect> {
@@ -1411,6 +1459,7 @@ impl Shell {
     pub(super) fn drives_changed(&mut self, drives: Vec<Drive>) -> Vec<Effect> {
         let mut effects = Vec::new();
         let offered = self.offered_catalogues().into_iter().cloned().collect();
+        let copied_to: Vec<_> = self.copy_drives().map(|drive| drive.id).collect();
         let mut before = std::mem::take(&mut self.import.drives);
         let last_before = before.iter().map(|source| source.drive.id).max();
         let focus = self.import.step.as_ref().and_then(|step| match step {
@@ -1466,6 +1515,7 @@ impl Shell {
         }
         self.follow_drives(focus.unwrap_or(0));
         self.follow_offered(offered);
+        self.follow_copy_drives(&copied_to);
         for id in unreadable {
             self.scanned(id);
         }

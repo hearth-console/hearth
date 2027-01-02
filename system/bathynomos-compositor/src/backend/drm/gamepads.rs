@@ -47,6 +47,7 @@ pub fn watch(loop_handle: &LoopHandle<'static, State>) -> anyhow::Result<()> {
             let State {
                 bathynomos,
                 backend,
+                ..
             } = state;
             let Backend::Drm(drm) = backend else {
                 return Ok(PostAction::Remove);

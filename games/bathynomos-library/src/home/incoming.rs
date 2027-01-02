@@ -26,7 +26,7 @@ use super::choices::create_durably;
 use super::digest_of;
 use super::kept::{FILES_DIR, file_in, is_file, write_json};
 use super::sent::{FROM_FILE, sender};
-use crate::import::STORAGE_RESERVE;
+use crate::STORAGE_RESERVE;
 use crate::library::{Error, Library, Result, lock, sync_dir};
 use crate::saves::{delete_dir, entries};
 use crate::whole::read_whole;

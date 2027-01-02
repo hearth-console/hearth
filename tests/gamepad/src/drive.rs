@@ -1,6 +1,7 @@
 //! Drives the console with the gamepad alone, as a player would, waiting
 //! for what the shell and the game host log before each next press.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
@@ -26,6 +27,12 @@ const DISKS_LISTED: Event = shell("disks");
 const GAMES_DRIVE_CONNECTED: Event = shell("drive for games connected");
 const GAMES_DRIVE_GONE: Event = shell("drive for games disconnected");
 const DRIVE_READ: Event = shell("USB drive read");
+const PICTURE_SAVED: Event = shell("picture saved");
+const PICTURES_COPIED: Event = Event {
+    fields: &[("CAN_BE_REMOVED", "true")],
+    ..shell("copy of the album finished")
+};
+const PICTURES_DELETED: Event = shell("pictures deleted");
 const IMPORT_FINISHED: Event = shell("import finished");
 const DAMAGED_GAME_REFUSED: Event = Event {
     fields: &[("REASON", "Damaged")],
@@ -160,6 +167,41 @@ const UPDATE_BEING_WRITTEN: Event = Event {
 pub const INPUT_PLUMBER: &str = "inputplumber.service";
 
 const SHELL: &str = "bathynomos-shell.service";
+
+/// The content of the files of a folder, but not of those in its own folders.
+fn files(folder: &Path) -> Result<BTreeSet<Vec<u8>>> {
+    let mut files = BTreeSet::new();
+    for entry in fs::read_dir(folder).with_context(|| format!("reading {}", folder.display()))? {
+        let path = entry?.path();
+        if path.is_file() {
+            files.insert(fs::read(&path).with_context(|| format!("reading {}", path.display()))?);
+        }
+    }
+    Ok(files)
+}
+
+/// The USB drive holds a copy of each picture of the album, and is read-only again.
+fn check_copies() -> Result<()> {
+    let mounts = fs::read_to_string("/proc/self/mounts").context("reading the mounts")?;
+    let drive = mounts.lines().find_map(|mount| {
+        let (_, mount) = mount.split_once(' ')?;
+        let (at, mount) = mount.split_once(' ')?;
+        let (_, options) = mount.split_once(' ')?;
+        (at.starts_with(READ_ONLY_MOUNTS) && options.starts_with("ro,")).then_some(at)
+    });
+    let drive = drive.context("no USB drive is mounted read-only")?;
+    let pictures = files(Path::new(ALBUM))?;
+    ensure!(
+        pictures.len() == PICTURES,
+        "the album holds {} different pictures",
+        pictures.len()
+    );
+    ensure!(
+        files(&Path::new(drive).join(COPIES))? == pictures,
+        "the USB drive does not hold the pictures of the album"
+    );
+    Ok(())
+}
 
 /// The options of systemctl that select the player's service manager.
 const PLAYER: [&str; 2] = ["--user", "--machine=bathynomos@.host"];
@@ -347,6 +389,11 @@ const SETTINGS: &str = "/var/lib/bathynomos/settings.toml";
 /// Where the drives for games are mounted, and where the others are, which apps may read.
 const GAMES_MOUNTS: &str = "/media/";
 const READ_ONLY_MOUNTS: &str = "/run/media/";
+/// The pictures that the player took, and the folder of a drive that their copies go to.
+const ALBUM: &str = "/var/lib/bathynomos/album";
+const COPIES: &str = "BathynomOS";
+/// What the player takes in the album scenario.
+const PICTURES: usize = 2;
 
 /// The shell's record of the first boot.
 const FIRST_BOOT_RECORD: &str = "/var/lib/bathynomos/first-boot.toml";
@@ -871,9 +918,10 @@ impl Driver {
         self.controller.press(Press::A)?;
         self.wait(&[GAMES_DRIVE_CONNECTED])?;
         self.capture("drive-ready")?;
-        // Add is left of Settings, which has the focus again under the recent row, and its page
-        // has the focus on the USB drive.
-        self.press_all(&[Press::Home, Press::Down, Press::Left, Press::A, Press::A])
+        // Album, then Add, are left of Settings, which has the focus again under the recent row,
+        // and the page "Add" has the focus on the USB drive.
+        self.press_all(&[Press::Home, Press::Down, Press::Left, Press::Left])?;
+        self.press_all(&[Press::A, Press::A])
     }
 
     /// The drive for games is mounted apart from the drives that an app may read, and is the only
@@ -898,6 +946,52 @@ impl Driver {
             bail!("{for_games} drives for games and {read_only} others are mounted");
         }
         Ok(())
+    }
+
+    /// From the game, which goes on, takes a picture with HOME and R1, then one with quick access.
+    pub fn take_pictures(&mut self) -> Result<()> {
+        self.controller.press_with(Press::Home, Press::R1)?;
+        self.wait(&[PICTURE_SAVED])?;
+        self.rest();
+        self.controller.hold(Press::Home)?;
+        self.wait(&[INPUT_TO_SHELL])?;
+        // Over Close game, Sleep and Power, the last entries.
+        self.press_all(&[Press::Down; LIST_END])?;
+        self.press_all(&[Press::Up, Press::Up, Press::Up])?;
+        self.capture("picture-to-take")?;
+        self.controller.press(Press::A)?;
+        self.wait(&[PICTURE_SAVED])?;
+        self.controller.press(Press::B)?;
+        self.wait(&[INPUT_TO_GAME])
+    }
+
+    /// From home, finds in the album the pictures taken before the console restarted, looks at
+    /// one, copies them all to the USB drive, then deletes them, and goes back to the recent row.
+    pub fn empty_the_album(&mut self) -> Result<()> {
+        // Album is beside Add, under the recent row.
+        self.press_all(&[Press::Down, Press::Right, Press::A])?;
+        self.capture("album")?;
+        // A hides the title and the buttons, which come with the picture.
+        self.press_all(&[Press::A, Press::A])?;
+        self.capture("picture-alone")?;
+        self.press_all(&[Press::B, Press::Y, Press::A, Press::Right, Press::A])?;
+        self.capture("pictures-selected")?;
+        self.press_all(&[Press::Menu, Press::A])?;
+        self.wait(&[PICTURES_COPIED])?;
+        self.capture("pictures-copied")?;
+        check_copies()?;
+        self.press_all(&[Press::A, Press::Y, Press::A, Press::Left, Press::A])?;
+        // Delete is under Copy, and the dialog has the focus on Cancel.
+        self.press_all(&[Press::Menu, Press::Down, Press::A, Press::Right])?;
+        self.capture("pictures-to-delete")?;
+        self.controller.press(Press::A)?;
+        self.wait(&[PICTURES_DELETED])?;
+        ensure!(
+            files(Path::new(ALBUM))?.is_empty(),
+            "the album is not empty"
+        );
+        self.capture("album-empty")?;
+        self.press_all(&[Press::B, Press::Up])
     }
 
     /// Has the harness unplug the drive of the game being played, and waits for home.
@@ -1200,8 +1294,8 @@ impl Driver {
     /// From home, with the focus on Settings, imports the one game of the USB drive, and goes back
     /// to home, where it has the focus.
     pub fn import_game_of_engine(&mut self) -> Result<()> {
-        // Add is left of Settings, and the drive is its one row.
-        self.press_all(&[Press::Left, Press::A, Press::A])?;
+        // Album, then Add, are left of Settings, and the drive is the one row of Add.
+        self.press_all(&[Press::Left, Press::Left, Press::A, Press::A])?;
         self.copy_games(&[], &[ONE_IMPORTED])?;
         // OK, then from Add to home, which now shows the game.
         self.press_all(&[Press::A, Press::B])?;
@@ -1341,12 +1435,12 @@ impl Driver {
     }
 
     /// From the game of two discs on its first one, puts the second in the drive, from
-    /// Change disc of quick access, which is under the volume.
+    /// Change disc of quick access, which is under the volume and Take a picture.
     pub fn change_to_second_disc(&mut self) -> Result<()> {
         self.controller.hold(Press::Home)?;
         self.wait(&[INPUT_TO_SHELL])?;
         // The disc in the drive has the focus.
-        self.press_all(&[Press::Down, Press::A, Press::Down])?;
+        self.press_all(&[Press::Down, Press::Down, Press::A, Press::Down])?;
         self.capture("disc-menu")?;
         self.controller.press(Press::A)?;
         self.wait(&[INPUT_TO_GAME, DISC_CHANGED])
@@ -1663,8 +1757,8 @@ impl Driver {
     /// From home, opens the page of all the games, then the list of the one that was closed, and
     /// goes back.
     pub fn look_at_the_achievements(&mut self) -> Result<()> {
-        // Beside Add, under the recent row.
-        self.press_all(&[Press::Down, Press::Right, Press::A])?;
+        // After Add and Album, under the recent row.
+        self.press_all(&[Press::Down, Press::Right, Press::Right, Press::A])?;
         self.capture("all-achievements")?;
         self.press_all(&[Press::Down, Press::A])?;
         self.wait(&[ACHIEVEMENTS_SHOWN])?;
@@ -1867,11 +1961,11 @@ impl Driver {
 
     /// From home: Settings, its first section, the first row of it.
     fn open_first_settings(&mut self) -> Result<()> {
-        // Settings is under the recent row, right of Add, the first of a row that remembers its
+        // Settings is under the recent row, right of Add and Album, in a row that remembers its
         // focus.
         self.controller.press(Press::Down)?;
         self.press_all(&[Press::Left; LIST_END])?;
-        self.press_all(&[Press::Right, Press::A])
+        self.press_all(&[Press::Right, Press::Right, Press::A])
     }
 
     /// From home: the last row of Settings, Factory reset, the button that erases, then the
