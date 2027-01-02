@@ -1,6 +1,6 @@
 # 0033: Main is the unstable line, and only tested snapshots of it are published
 
-Status: accepted (2026-12-22), amended (2026-12-24, 2026-12-25), also by [0060](0060-releases-signed-outside-ci.md) (a release is built under its number)
+Status: accepted (2026-12-22), amended (2026-12-24 to 2027-01-02), also by [0060](0060-releases-signed-outside-ci.md) (a release is built under its number)
 
 ## Context
 Every PR waited for its own image and VM scenarios ([0005](0005-four-level-cloud-validation.md)), on a free plan of 20 concurrent jobs. With 24 PRs open, jobs often waited longer for a runner than they ran.
@@ -99,3 +99,13 @@ That was not enough. The caches in use take about 10.4 GB by themselves, and the
 - **The nightly run on ARM saves neither its packages nor Qt,** 0.7 GB that no merge uses, and that were gone before the next night.
 
 The others still pass 10 GB for some minutes when all the compiled dependencies change on one day, and GitHub then drops some of them. A job that misses the built cores compiles them, as before.
+
+## Amended (2027-01-02): a check that passed is not run again on the same files
+From 31 December to the morning of 2 January, `CI` took 191 hours of runners on pull requests and 81 in the queue. The navigation and the texts of the shell took 61 % of this, and set its length: 24 to 31 minutes. 13 of the 30 entries of the queue that had their code checked held, to the byte, the files that the pull request had just been checked with, and in 19 nothing that these tests of the shell read had changed since they last passed.
+
+A check that passes now leaves a record, an artifact named after the digest of all that it reads, and a pull request or an entry of the queue that finds this record does not run it again. What reaches `main` has still passed every check as it is. There are two records:
+
+- **All of `CI`,** for the whole repository but its documentation.
+- **The long tests of the shell,** for the crates that the shell is built from, read from the manifests, and a list of other files in `tests.yml`. On 27 December such tests were left out because a list can miss something. So they now run without the files that the record leaves out: one that is missing from the list fails them.
+
+A record is kept for seven days, for the runners change too. The runs of `main`, every night, and those by hand check everything again. A record left by a fork counts for nothing.

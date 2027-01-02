@@ -21,6 +21,7 @@ jobs:
   tests:
     name: ARM
     permissions:
+      actions: read
       contents: read
       pull-requests: read
     uses: ./.github/workflows/tests.yml

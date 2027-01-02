@@ -1,0 +1,22 @@
+name: Remove the files that a check does not read
+description: >-
+  Removes what the record of the action `tested` leaves out. A check that reads one of these
+  files after all then fails, instead of passing on a record that does not hold it.
+
+inputs:
+  crates:
+    description: As given to `tested`
+    required: true
+  files:
+    description: As given to `tested`
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        CRATES: ${{ inputs.crates }}
+        FILES: ${{ inputs.files }}
+        INPUTS: ${{ github.action_path }}/../inputs.py
+      run: python3 -B "$INPUTS" remove-others --crates="$CRATES" --files="$FILES"

@@ -14,14 +14,44 @@ on:
         default: false
 
 permissions:
+  actions: read
   contents: read
 
 env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  test:
+  # The longest tests take two hours of runners, and read a part of the repository only.
+  tested:
+    name: Are the long tests of the shell to run again?
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      passed: ${{ steps.shell.outputs.passed }}
+      record: ${{ steps.shell.outputs.record }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: shell
+        uses: ./.github/actions/tested
+        with:
+          check: shell-${{ inputs.runner }}
+          crates: bathynomos-shell
+          files: &read-by-the-shell |-
+            ^\.github/actions/(packages|rust-cache|tested|toolchain|workspace)/
+            ^\.github/workflows/tests\.yml$
+            ^Cargo\.lock$
+            ^cores/[^/]+/engine\.toml$
+            ^docs/design/navigation\.toml$
+            ^image/(native|proton)/engine\.toml$
+            ^image/mkosi\.extra/usr/share/bathynomos/controllers/
+            ^image/(qt|typeface)/
+            ^protocols/.*\.(txt|xml)$
+            ^rust-toolchain\.toml$
+
+  shell:
     name: Tests, levels 1 and 2 (${{ matrix.crates }})
+    needs: tested
+    if: ${{ needs.tested.outputs.passed == 'false' }}
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 45
     strategy:
@@ -31,26 +61,58 @@ jobs:
           # Two tests of the shell, one of them in three parts, each as long as all the
           # others together.
           - crates: navigation of the shell
-            test: '--package bathynomos-shell --lib -- state::conformance::'
+            test: '--lib -- state::conformance::'
           - crates: texts of the shell, 1 of 3
-            test: '--package bathynomos-shell --test text_fits -- 1/3'
+            test: '--test text_fits -- 1/3'
           - crates: texts of the shell, 2 of 3
-            test: '--package bathynomos-shell --test text_fits -- 2/3'
+            test: '--test text_fits -- 2/3'
           - crates: texts of the shell, 3 of 3
-            test: '--package bathynomos-shell --test text_fits -- 3/3'
-          - crates: all others
-            packages: fonts-noto-cjk
-            save-cache: ${{ inputs.save-cache }}
-            test: '--workspace --exclude bathynomos-emu -- --skip state::conformance::'
+            test: '--test text_fits -- 3/3'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/workspace
         with:
-          packages: fontconfig mtools ${{ matrix.packages }}
+          packages: fontconfig
       - uses: ./.github/actions/rust-cache
         with:
           name: tests
-          save: ${{ matrix.save-cache || false }}
+      # The shell's tests measure the text of the interface.
+      - name: Install the interface typeface
+        run: |
+          install -D --mode=0644 --target-directory="$HOME/.local/share/fonts" image/typeface/Manrope.ttf
+          fc-cache --force
+      # So a file that they read and that the record leaves out fails them.
+      - name: Remove what the record does not hold
+        uses: ./.github/actions/tested/remove-others
+        with:
+          crates: bathynomos-shell
+          files: *read-by-the-shell
+      - run: cargo test --locked --package bathynomos-shell ${{ matrix.test }}
+
+  shell-passed:
+    name: Record that the long tests of the shell passed
+    needs: [tested, shell]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/tested/record
+        with:
+          record: ${{ needs.tested.outputs.record }}
+
+  others:
+    name: Tests, levels 1 and 2 (all others)
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/workspace
+        with:
+          packages: fontconfig fonts-noto-cjk mtools
+      - uses: ./.github/actions/rust-cache
+        with:
+          name: tests
+          save: ${{ inputs.save-cache }}
       # The shell's tests measure the text of the interface.
       - name: Install the interface typeface
         run: |
@@ -59,17 +121,15 @@ jobs:
       # Ubuntu confines unprivileged user namespaces, which the engine for
       # Windows games mounts its layers in.
       - run: sudo sysctl --write kernel.apparmor_restrict_unprivileged_userns=0
-      - run: cargo test --locked ${{ matrix.test }}
-      - if: ${{ matrix.crates == 'all others' }}
-        name: Draw the gallery of the charter
+      - run: 'cargo test --locked --workspace --exclude bathynomos-emu -- --skip state::conformance::'
+      - name: Draw the gallery of the charter
         env:
           QT_QPA_PLATFORM: offscreen
           QT_FATAL_WARNINGS: 1
           LC_ALL: C.UTF-8
         # The tests have built it.
         run: target/debug/examples/gallery --out target/gallery --size 1920x1080 --size 1280x800 --size 640x480
-      - if: ${{ matrix.crates == 'all others' }}
-        name: Listen to a virtual controller
+      - name: Listen to a virtual controller
         run: |
           sudo modprobe uinput
           sudo chmod a+rw /dev/uinput

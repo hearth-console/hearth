@@ -1,0 +1,54 @@
+name: Find whether a check passed on the same files
+description: >-
+  A check that passed gives the same answer as long as nothing that it reads changes. This
+  looks for the record that an earlier run left, a pull request's or the queue's, when the
+  files that the check reads were the same. Runs on main and by hand never rely on one: they
+  check everything again, with what changed outside the repository (ADR 0033).
+
+inputs:
+  check:
+    description: The name of the check, and of the system it runs on
+    required: true
+  crates:
+    description: The crates that it builds, if it reads only them, what they depend on and `files`
+    default: ""
+  files:
+    description: Regular expressions, one per line, that match the paths of the other files it reads
+    default: ""
+  unrelated:
+    description: Without `crates`, a regular expression that matches the paths of the files it does not read
+    default: ^$
+
+outputs:
+  record:
+    description: The name of the artifact to leave once the check has passed
+    value: ${{ steps.find.outputs.record }}
+  passed:
+    description: Whether the check has passed on the same files
+    value: ${{ steps.find.outputs.passed }}
+
+runs:
+  using: composite
+  steps:
+    - id: find
+      shell: bash
+      env:
+        CHECK: ${{ inputs.check }}
+        CRATES: ${{ inputs.crates }}
+        FILES: ${{ inputs.files }}
+        GH_TOKEN: ${{ github.token }}
+        INPUTS: ${{ github.action_path }}/inputs.py
+        UNRELATED: ${{ inputs.unrelated }}
+      run: |
+        digest=$(python3 -B "$INPUTS" digest --crates="$CRATES" --files="$FILES" --unrelated="$UNRELATED")
+        record=passed-$CHECK-$digest
+        passed=false
+        case $GITHUB_EVENT_NAME in
+          pull_request | merge_group)
+            # A record from a fork is not one: its run may have left it without the check.
+            passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$record&per_page=100" --jq '
+              any(.artifacts[];
+                (.expired | not) and .workflow_run.head_repository_id == .workflow_run.repository_id)')
+            ;;
+        esac
+        printf 'record=%s\npassed=%s\n' "$record" "$passed" | tee -a "$GITHUB_OUTPUT"

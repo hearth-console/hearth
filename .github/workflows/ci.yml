@@ -31,23 +31,31 @@ env:
 
 jobs:
   scope:
-    name: Does it change the code?
+    name: What is to check?
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
+      actions: read
       contents: read
       pull-requests: read
     outputs:
-      code: ${{ steps.changes.outputs.related }}
-      computer: ${{ steps.computer.outputs.related }}
-      media: ${{ steps.media.outputs.related }}
+      code: ${{ steps.changes.outputs.related == 'true' && steps.tested.outputs.passed == 'false' }}
+      computer: ${{ steps.computer.outputs.related == 'true' && steps.tested.outputs.passed == 'false' }}
+      media: ${{ steps.media.outputs.related == 'true' && steps.tested.outputs.passed == 'false' }}
+      record: ${{ steps.tested.outputs.record }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # The shell's tests read the navigation graph, docs/design/navigation.toml.
       - id: changes
         uses: ./.github/actions/changes
         with:
-          unrelated: ^(docs/images|tools/(design|navigation)|LICENSES)/|\.md$|^REUSE\.toml$
+          unrelated: &no-code ^(docs/images|tools/(design|navigation)|LICENSES)/|\.md$|^REUSE\.toml$
+      # What the queue tests is often, to the byte, what the pull request tested.
+      - id: tested
+        uses: ./.github/actions/tested
+        with:
+          check: ci
+          unrelated: *no-code
       # The programs for the player's computer, and what they are made of.
       - id: computer
         uses: ./.github/actions/changes
@@ -186,6 +194,7 @@ jobs:
     needs: scope
     if: ${{ needs.scope.outputs.code == 'true' }}
     permissions:
+      actions: read
       contents: read
       pull-requests: read
     uses: ./.github/workflows/tests.yml
@@ -349,6 +358,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Everything the change needs passed
         env:
           NEEDS: ${{ toJSON(needs) }}
@@ -363,3 +373,7 @@ jobs:
                   ({"computer": $changes.computer, "media-servers": $changes.media}[.key] // $changes.code) == "false")
               )
           ' <<< "$NEEDS"
+      - if: ${{ needs.scope.outputs.code == 'true' }}
+        uses: ./.github/actions/tested/record
+        with:
+          record: ${{ needs.scope.outputs.record }}

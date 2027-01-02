@@ -1,0 +1,22 @@
+name: Record that a check passed
+description: Leaves the record that the action `tested` looks for.
+
+inputs:
+  record:
+    description: The name that `tested` gave it
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      run: echo "$RUN" > "$RUNNER_TEMP/passed"
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: ${{ inputs.record }}
+        path: ${{ runner.temp }}/passed
+        overwrite: true
+        # The runners change too, outside the repository.
+        retention-days: 7
